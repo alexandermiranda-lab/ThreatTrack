@@ -1,3 +1,6 @@
+/* Import Uppy styles first */
+@import url('https://releases.transloadit.com/uppy/v4.7.0/uppy.min.css');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
