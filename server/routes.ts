@@ -1,10 +1,20 @@
 // Reference: javascript_object_storage integration - public file uploading
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
 import { insertVideoAnalysisSchema } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
+import { randomUUID } from "crypto";
+
+// Configure multer for memory storage
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 500 * 1024 * 1024, // 500MB
+  },
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const objectStorageService = new ObjectStorageService();
@@ -23,43 +33,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get upload URL for video
-  app.post("/api/objects/upload", async (req, res) => {
+  // Upload video file directly and create analysis
+  app.post("/api/video-upload", upload.single('video'), async (req, res) => {
     try {
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-      res.json({ uploadURL });
-    } catch (error) {
-      console.error("Error getting upload URL:", error);
-      res.status(500).json({ error: "Failed to get upload URL" });
-    }
-  });
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
 
-  // Create new video analysis
-  app.post("/api/video-analyses", async (req, res) => {
-    try {
-      const validatedData = insertVideoAnalysisSchema.parse({
-        ...req.body,
+      // Upload file to object storage
+      const objectPath = await objectStorageService.uploadFile(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype
+      );
+
+      // Create video analysis
+      const analysis = await storage.createVideoAnalysis({
+        filename: req.file.originalname,
+        videoUrl: objectPath,
         status: "processing",
         progress: 0,
       });
 
-      // Normalize the video URL
-      const videoUrl = objectStorageService.normalizeObjectEntityPath(validatedData.videoUrl);
-
-      const analysis = await storage.createVideoAnalysis({
-        ...validatedData,
-        videoUrl,
-      });
-
       // Start video processing in background
-      processVideo(analysis.id, videoUrl).catch(error => {
+      processVideo(analysis.id, objectPath).catch(error => {
         console.error("Background processing error:", error);
       });
 
       res.status(201).json(analysis);
     } catch (error) {
-      console.error("Error creating video analysis:", error);
-      res.status(400).json({ error: "Failed to create video analysis" });
+      console.error("Error uploading video:", error);
+      res.status(500).json({ error: "Failed to upload video" });
     }
   });
 

@@ -46,34 +46,24 @@ export class ObjectStorageService {
     return bucketId;
   }
 
-  async getObjectEntityUploadURL(): Promise<string> {
+  async uploadFile(buffer: Buffer, filename: string, contentType: string): Promise<string> {
     const bucketId = this.getBucketId();
     const privateDir = this.getPrivateObjectDir();
-    const objectPath = `${privateDir}/${randomUUID()}`;
+    const uniqueId = randomUUID();
+    const extension = filename.split('.').pop() || 'mp4';
+    const objectPath = `${privateDir}/${uniqueId}.${extension}`;
 
     const bucket = objectStorageClient.bucket(bucketId);
     const file = bucket.file(objectPath);
 
-    const [signedUrl] = await file.getSignedUrl({
-      version: "v4",
-      action: "write",
-      expires: Date.now() + 15 * 60 * 1000, // 15 minutes
-      contentType: "video/*",
+    await file.save(buffer, {
+      contentType,
+      metadata: {
+        originalName: filename,
+      },
     });
 
-    return signedUrl;
-  }
-
-  normalizeObjectEntityPath(uploadURL: string): string {
-    const url = new URL(uploadURL);
-    const bucketId = this.getBucketId();
-    const pathMatch = url.pathname.match(new RegExp(`/${bucketId}/(.+)`));
-    
-    if (!pathMatch) {
-      throw new Error("Invalid upload URL format");
-    }
-
-    return `/objects/${pathMatch[1].split('?')[0]}`;
+    return `/objects/${objectPath}`;
   }
 
   async getObjectEntityFile(objectPath: string): Promise<File> {
