@@ -6,7 +6,10 @@ import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
 import { insertVideoAnalysisSchema } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
+import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
+import { writeFile, unlink } from "fs/promises";
+import path from "path";
 
 // Configure multer for memory storage
 const upload = multer({
@@ -55,10 +58,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         progress: 0,
       });
 
-      // Start video processing in background
-      processVideo(analysis.id, objectPath).catch(error => {
-        console.error("Background processing error:", error);
-      });
+      // Use AI-powered processing with real video analysis
+      // Save video temporarily for ffmpeg processing
+      const tmpVideoPath = path.join('/tmp', `video-${analysis.id}.mp4`);
+      await writeFile(tmpVideoPath, req.file.buffer);
+
+      // Start AI video processing in background
+      processVideoWithAI(analysis.id, tmpVideoPath)
+        .catch(error => {
+          console.error("Background AI processing error:", error);
+        })
+        .finally(async () => {
+          // Clean up temporary video file
+          try {
+            await unlink(tmpVideoPath);
+          } catch (cleanupError) {
+            console.warn("Failed to cleanup temp video:", cleanupError);
+          }
+        });
 
       res.status(201).json(analysis);
     } catch (error) {

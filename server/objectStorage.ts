@@ -92,4 +92,36 @@ export class ObjectStorageService {
 
     readStream.pipe(res);
   }
+
+  /**
+   * Upload a buffer directly to object storage
+   * Returns the public URL path
+   */
+  async uploadBuffer(
+    objectPath: string,
+    buffer: Buffer,
+    contentType: string
+  ): Promise<string> {
+    const bucketId = this.getBucketId();
+    const bucket = objectStorageClient.bucket(bucketId);
+    const file = bucket.file(objectPath);
+
+    await file.save(buffer, {
+      contentType,
+    });
+
+    return `/objects/${objectPath}`;
+  }
+}
+
+/**
+ * Helper function to upload an object
+ */
+export async function uploadObject(
+  objectPath: string,
+  buffer: Buffer,
+  contentType: string
+): Promise<string> {
+  const service = new ObjectStorageService();
+  return service.uploadBuffer(objectPath, buffer, contentType);
 }
