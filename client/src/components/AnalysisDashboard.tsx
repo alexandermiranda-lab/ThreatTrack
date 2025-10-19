@@ -83,6 +83,24 @@ export function AnalysisDashboard({ analysis }: AnalysisDashboardProps) {
         )}
       </Card>
 
+      {/* Video Player */}
+      {analysis.videoUrl && analysis.status === "completed" && (
+        <Card className="p-6">
+          <h3 className="text-lg font-semibold mb-4">Video Playback</h3>
+          <div className="w-full aspect-video bg-black rounded-lg overflow-hidden">
+            <video 
+              className="w-full h-full"
+              controls
+              preload="metadata"
+              data-testid="video-player"
+            >
+              <source src={analysis.videoUrl} type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        </Card>
+      )}
+
       {/* Analysis Results */}
       {analysis.status === "completed" && analysis.vehicles.length > 0 && (
         <Tabs defaultValue="vehicles" className="w-full">
