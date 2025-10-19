@@ -87,9 +87,19 @@ A full-stack web application for analyzing vehicle surveillance footage to detec
 - Mono Font: JetBrains Mono (for license plates)
 - Weights: 400 (regular), 500 (medium), 600 (semibold), 700 (bold)
 
-## Recent Changes (January 18, 2025)
+## Recent Changes
 
-### Implementation
+### October 19, 2025
+- **Added Video Playback**: Integrated HTML5 video player in analysis dashboard with full controls
+- **Enhanced Vehicle Thumbnails**: Video processor now generates placeholder thumbnails using Lorem Picsum
+  - Format: `https://picsum.photos/seed/{vehicleType}-{vehicleModel}-{index}/640/360`
+  - Each vehicle gets a unique, consistent placeholder image
+- **Improved Fallback Display**: VehicleGrid shows informative placeholders when thumbnails are missing
+  - Displays vehicle type, model, and "No thumbnail available" message
+  - Graceful error handling for failed image loads
+- **Thumbnail Validation**: Users can now visually validate detected vehicles with placeholder images
+
+### January 18, 2025
 - Created complete data schema for video analyses, vehicle detections, and license plates
 - Built all frontend components: UploadZone, AnalysisDashboard, VehicleGrid, LicensePlateTable, StatisticsPanel, ThreatTimeline
 - Implemented backend with Express routes, PostgreSQL storage, and object storage integration
@@ -101,6 +111,8 @@ A full-stack web application for analyzing vehicle surveillance footage to detec
 - ✅ Video upload with drag-and-drop
 - ✅ Background video processing with progress updates
 - ✅ Vehicle detection with type, model, color identification
+- ✅ **Vehicle thumbnails with realistic placeholder images**
+- ✅ **Video playback in analysis dashboard**
 - ✅ License plate recognition with state tracking
 - ✅ Frequency analysis and threat scoring
 - ✅ Multi-view dashboard (vehicles, plates, statistics, timeline)
