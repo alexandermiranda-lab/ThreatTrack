@@ -73,6 +73,12 @@ export async function processVideo(analysisId: string, videoUrl: string) {
       const color = VEHICLE_COLORS[Math.floor(Math.random() * VEHICLE_COLORS.length)];
       const confidence = 0.65 + Math.random() * 0.34; // 0.65 - 0.99
 
+      // Generate realistic placeholder thumbnail URL
+      // In production, this would be actual frame captures from the video
+      // Using picsum.photos with a seed based on vehicle characteristics for consistent images
+      const seed = `${vehicleType}-${vehicleModel}-${i}`.replace(/\s/g, '-').toLowerCase();
+      const thumbnailUrl = `https://picsum.photos/seed/${seed}/640/360`;
+
       const vehicleData: InsertDetectedVehicle = {
         analysisId,
         frameNumber,
@@ -81,6 +87,7 @@ export async function processVideo(analysisId: string, videoUrl: string) {
         vehicleModel,
         color,
         confidence,
+        thumbnailUrl,
         boundingBox: {
           x: Math.floor(Math.random() * 800),
           y: Math.floor(Math.random() * 600),
