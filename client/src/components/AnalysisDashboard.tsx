@@ -6,6 +6,7 @@ import { VehicleGrid } from "./VehicleGrid";
 import { LicensePlateTable } from "./LicensePlateTable";
 import { StatisticsPanel } from "./StatisticsPanel";
 import { ThreatTimeline } from "./ThreatTimeline";
+import { ThreatAnalysis } from "./ThreatAnalysis";
 import type { AnalysisWithVehicles } from "@shared/schema";
 import { Clock, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
 
@@ -103,13 +104,18 @@ export function AnalysisDashboard({ analysis }: AnalysisDashboardProps) {
 
       {/* Analysis Results */}
       {analysis.status === "completed" && analysis.vehicles.length > 0 && (
-        <Tabs defaultValue="vehicles" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 lg:w-auto">
+        <Tabs defaultValue="threats" className="w-full">
+          <TabsList className="grid w-full grid-cols-5 lg:w-auto">
+            <TabsTrigger value="threats" data-testid="tab-threats">Threat Analysis</TabsTrigger>
             <TabsTrigger value="vehicles" data-testid="tab-vehicles">Vehicles</TabsTrigger>
             <TabsTrigger value="plates" data-testid="tab-plates">License Plates</TabsTrigger>
             <TabsTrigger value="statistics" data-testid="tab-statistics">Statistics</TabsTrigger>
             <TabsTrigger value="timeline" data-testid="tab-timeline">Timeline</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="threats" className="mt-6">
+            <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
+          </TabsContent>
 
           <TabsContent value="vehicles" className="mt-6">
             <VehicleGrid vehicles={analysis.vehicles} />
