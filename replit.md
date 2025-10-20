@@ -1,7 +1,7 @@
 # Vehicle Threat Analysis System
 
 ## Overview
-A production-ready AI-powered web application for real-time vehicle detection and license plate recognition from surveillance footage. It leverages GPT-4 Vision to identify vehicles, read license plates, track frequency patterns, and assess threat levels based on appearance rates and behavioral patterns. The system aims to provide comprehensive threat analysis with authentic computer vision capabilities, generating detailed reports for security and surveillance applications.
+A **commercial SaaS application** for AI-powered vehicle threat analysis from surveillance footage. The platform uses GPT-4 Vision for vehicle detection, license plate recognition, and behavioral pattern analysis. It features user authentication via Replit Auth, three tiered pricing plans with usage-based limits, Square payment integration (ready for configuration), and a comprehensive Super Admin backend for complete site management.
 
 ## User Preferences
 I want iterative development.
@@ -30,20 +30,60 @@ Ask before making major changes.
     - **Multi-Factor Scoring**: Combines appearance count, temporal patterns, and time span analysis.
 
 ### Feature Specifications
-- **Video Upload**: Drag-and-drop interface supporting MP4, AVI, MOV, MKV, WebM (up to 750MB).
+
+#### Core Analysis Features
+- **Video Upload**: Drag-and-drop interface supporting MP4, AVI, MOV, MKV, WebM (up to 750MB), with subscription-based limits enforced automatically.
 - **Intelligent Threat Analysis**: Advanced pattern detection for high-frequency appearances, following behavior, and surveillance patterns, leading to classified threat levels and detailed reports.
 - **PDF Report Generation**: Comprehensive reports including analysis summary, threat assessment overview, vehicle detection statistics, license plate frequency, and detailed vehicle information.
 - **Data Visualization**: Dedicated dashboards for threat analysis (default view), vehicle grids, sortable license plate tables, statistics, and a timeline view of detection events.
 - **Real-time Updates**: Progress tracking during video processing.
 
+#### Commercial SaaS Features
+- **User Authentication**: Replit Auth with support for Google, GitHub, and email/password login.
+- **Subscription Management**: Three tiered pricing plans with automatic video limit enforcement.
+  - **Starter**: $29/month (5 videos/month) - Entry-level plan for small teams
+  - **Professional**: $99/month (20 videos/month) - Advanced features for growing businesses
+  - **Enterprise**: $299/month (unlimited videos) - Premium features for large organizations
+- **Usage Tracking**: Automatic tracking of video uploads per billing cycle with remaining quota display.
+- **Payment Integration**: Square payment system ready for configuration (currently stubbed for development).
+- **Super Admin Dashboard**: Complete site management including:
+  - User management with admin role assignment
+  - Subscription overview and management
+  - Site-wide analytics (total users, active subscriptions, video analyses)
+  - Pricing plan management
+- **Protected Routes**: Authentication-aware routing that shows landing page to visitors and dashboard to authenticated users.
+- **Landing Page**: Professional marketing site with feature highlights, how-it-works section, and CTAs.
+- **Pricing Page**: Dynamic pricing display with monthly/yearly toggle (20% yearly discount).
+
 ### System Design Choices
-- **Database Schema**: `video_analyses` (videos, status), `detected_vehicles` (individual detections), `license_plates` (readings).
-- **API Endpoints**: CRUD operations for video analyses, and endpoints for object storage and PDF report generation.
-- **Video Processing Flow**: User upload → Backend receives → AI background processing (frame extraction, GPT-4 Vision analysis, thumbnail storage) → Frontend polls for updates → Displays complete analysis.
+- **Database Schema**:
+  - **Users**: `users` table with email, firstName, lastName, isAdmin flag
+  - **Subscriptions**: `subscription_plans`, `user_subscriptions`, `video_usage` for billing and limits
+  - **Analysis**: `video_analyses` (videos, status, userId), `detected_vehicles`, `license_plates`
+- **API Endpoints**:
+  - **Public**: `/api/subscription-plans` (pricing info)
+  - **Authenticated**: `/api/auth/user`, `/api/user/subscription`, `/api/user/usage`, `/api/video-upload`, `/api/video-analyses`
+  - **Admin**: `/api/admin/users`, `/api/admin/subscriptions`, `/api/admin/plans`, `/api/admin/video-analyses`
+- **Authentication Flow**: Replit Auth (OpenID Connect) → Session-based with PostgreSQL → User record auto-created on first login.
+- **Subscription Enforcement**: Video upload checks current period usage against plan limit before processing.
+- **Video Processing Flow**: User upload → Subscription check → Backend receives → AI background processing (frame extraction, GPT-4 Vision analysis, thumbnail storage) → Usage increment → Frontend polls for updates → Displays complete analysis.
 
 ## External Dependencies
 - **Replit Object Storage**: For video files and vehicle thumbnails.
 - **GPT-4 Vision**: Via Replit AI Integrations for AI-powered analysis.
+- **Replit Auth**: For user authentication (Google, GitHub, email/password).
+- **PostgreSQL (Neon)**: For database storage with Drizzle ORM.
+- **Square** (Ready): Payment processing integration (API keys to be configured).
 - **FFmpeg**: For frame extraction from video files.
 - **Uppy**: For robust video file upload handling.
 - **PDFKit**: For server-side PDF generation.
+
+## Recent Changes (October 20, 2025)
+- ✅ Implemented complete authentication system using Replit Auth
+- ✅ Built subscription management with three pricing tiers
+- ✅ Created Super Admin dashboard for site management
+- ✅ Added usage tracking and subscription-based video limits
+- ✅ Built commercial frontend (landing page, pricing page, user dashboard)
+- ✅ Implemented protected routing based on authentication status
+- ✅ Added seed script for initial pricing plans
+- ✅ Integrated Square payment system (ready for API key configuration)
