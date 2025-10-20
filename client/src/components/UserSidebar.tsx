@@ -25,7 +25,6 @@ import {
   LogOut,
   Activity,
   Share2,
-  ChevronRight,
   AlertTriangle,
 } from "lucide-react";
 import type { AnalysisWithVehicles } from "@shared/schema";
@@ -194,7 +193,6 @@ export function UserSidebar() {
                             data-testid={`nav-analysis-${analysis.id}`}
                           >
                             <a href={analysisPath} className="flex items-center gap-2">
-                              <ChevronRight className="w-3 h-3" />
                               <span className="truncate text-xs">
                                 {analysis.filename.length > 20 
                                   ? analysis.filename.substring(0, 20) + "..." 
