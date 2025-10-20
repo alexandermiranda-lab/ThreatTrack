@@ -21,6 +21,7 @@ import {
   Shield,
   LogOut,
   Activity,
+  Share2,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +62,12 @@ const navigationItems = [
         url: "/reports",
         icon: FileText,
         description: "Access PDF reports",
+      },
+      {
+        title: "Secure Sharing",
+        url: "/shares",
+        icon: Share2,
+        description: "Share reports securely",
       },
     ],
   },

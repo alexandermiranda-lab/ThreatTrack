@@ -49,6 +49,7 @@ export function UserLayout({ children }: UserLayoutProps) {
       reports: "Reports",
       subscription: "Subscription",
       settings: "Settings",
+      shares: "Secure Sharing",
     };
 
     if (segments.length === 0 || location === "/") {

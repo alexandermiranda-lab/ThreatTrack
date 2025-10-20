@@ -19,6 +19,8 @@ import ReportPage from "@/pages/ReportPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
 import SettingsPage from "@/pages/user/SettingsPage";
+import SecureSharesPage from "@/pages/user/SecureSharesPage";
+import ShareAccessPage from "@/pages/ShareAccessPage";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -32,6 +34,7 @@ function Router() {
       <Route path="/features" component={Features} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
+      <Route path="/share/:shareId" component={ShareAccessPage} />
       
       {/* Admin routes - protected by AdminDashboard component */}
       <Route path="/admin" component={AdminDashboard} />
@@ -59,6 +62,9 @@ function Router() {
       </Route>
       <Route path="/settings">
         <UserLayout><SettingsPage /></UserLayout>
+      </Route>
+      <Route path="/shares">
+        <UserLayout><SecureSharesPage /></UserLayout>
       </Route>
       
       {/* Home route - shows Landing if not authenticated, Dashboard if authenticated */}
