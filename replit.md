@@ -35,6 +35,15 @@ Ask before making major changes.
     - **Password Management**: Secure password change for local auth users with strong password requirements and current password verification.
     - **Secure File Sharing**: One-time password (OTP) protection, AES-256-GCM encryption, time-based expiration (default 7 days), access tracking, and manual deactivation.
 
+### Production Domain Configuration
+- **Production Domain**: whoisfollowingme.com
+- **File Sharing URLs**: Automatically use production domain (whoisfollowingme.com) in production environment
+- **Environment Variable Support**: 
+  - `APP_DOMAIN`: Custom domain override (if set, takes precedence)
+  - `NODE_ENV=production`: Automatically uses whoisfollowingme.com
+  - Development: Uses REPLIT_DOMAINS or localhost fallback
+- **Share URL Format**: `https://whoisfollowingme.com/share/{shareId}` (production) or development equivalent
+
 ### System Design Choices
 - **Database Schema**: Tables for `users`, `subscription_plans`, `user_subscriptions`, `video_usage`, `video_analyses`, `detected_vehicles`, `license_plates`, `threat_types`, `intelligence_features`, `analysis_configurations`, and `secure_file_shares`.
 - **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Admin, and Threat Management, covering all core functionalities.
