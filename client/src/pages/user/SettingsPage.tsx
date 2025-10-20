@@ -9,6 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -37,8 +44,12 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Settings,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { format } from "date-fns";
+import type { UserPreferences } from "@shared/schema";
 
 // Password change schema
 const passwordChangeSchema = z.object({
@@ -80,6 +91,12 @@ export default function SettingsPage() {
   // Fetch 2FA status
   const { data: twoFactorStatus } = useQuery({
     queryKey: ["/api/user/2fa/status"],
+    enabled: !!user,
+  });
+
+  // Fetch user preferences
+  const { data: preferences } = useQuery<UserPreferences>({
+    queryKey: ["/api/user/preferences"],
     enabled: !!user,
   });
 
@@ -196,6 +213,28 @@ export default function SettingsPage() {
       toast({
         title: "Error",
         description: error.message || "Failed to disable 2FA",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update preferences mutation
+  const updatePreferencesMutation = useMutation({
+    mutationFn: async (data: Partial<UserPreferences>) => {
+      return apiRequest("/api/user/preferences", "PUT", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/preferences"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
+      toast({
+        title: "Preferences updated",
+        description: "Your display preferences have been saved.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update preferences",
         variant: "destructive",
       });
     },
@@ -423,6 +462,122 @@ export default function SettingsPage() {
                 {setup2FAMutation.isPending ? "Setting up..." : "Enable"}
               </Button>
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Analysis Display Preferences */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Analysis Display Preferences</CardTitle>
+          <CardDescription>
+            Customize how your analyses are organized and displayed
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Group By */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Settings className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium">Group Analyses By</p>
+                <p className="text-sm text-muted-foreground">
+                  Organize your analyses by date, month, year, status, or none
+                </p>
+              </div>
+            </div>
+            <div className="w-48">
+              <Select
+                value={preferences?.analysisGroupBy || 'none'}
+                onValueChange={(value) => updatePreferencesMutation.mutate({ analysisGroupBy: value })}
+                data-testid="select-group-by"
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="date">By Date</SelectItem>
+                  <SelectItem value="month">By Month</SelectItem>
+                  <SelectItem value="year">By Year</SelectItem>
+                  <SelectItem value="status">By Status</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Sort By */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium">Sort Order</p>
+                <p className="text-sm text-muted-foreground">
+                  Choose how to sort your analyses
+                </p>
+              </div>
+            </div>
+            <div className="w-48">
+              <Select
+                value={preferences?.analysisSortBy || 'date_desc'}
+                onValueChange={(value) => updatePreferencesMutation.mutate({ analysisSortBy: value })}
+                data-testid="select-sort-by"
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="date_desc">Newest First</SelectItem>
+                  <SelectItem value="date_asc">Oldest First</SelectItem>
+                  <SelectItem value="name_asc">Name (A-Z)</SelectItem>
+                  <SelectItem value="name_desc">Name (Z-A)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* View Mode */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <LayoutGrid className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium">View Mode</p>
+                <p className="text-sm text-muted-foreground">
+                  Display analyses in grid or list view
+                </p>
+              </div>
+            </div>
+            <div className="w-48">
+              <Select
+                value={preferences?.analysisViewMode || 'grid'}
+                onValueChange={(value) => updatePreferencesMutation.mutate({ analysisViewMode: value })}
+                data-testid="select-view-mode"
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="grid">
+                    <div className="flex items-center gap-2">
+                      <LayoutGrid className="w-4 h-4" />
+                      Grid
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="list">
+                    <div className="flex items-center gap-2">
+                      <List className="w-4 h-4" />
+                      List
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </CardContent>
       </Card>
