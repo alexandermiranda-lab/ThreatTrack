@@ -59,7 +59,7 @@ export class PDFReportGenerator {
     // Footer
     this.addFooter();
 
-    this.doc.end();
+    // Don't call doc.end() here - let the caller do it after piping
     return this.doc;
   }
 

@@ -1118,12 +1118,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate PDF report for a video analysis
-  app.get("/api/video-analyses/:id/report", async (req, res) => {
+  app.get("/api/video-analyses/:id/report", isAuthenticatedCombined, async (req: any, res) => {
     try {
       const analysis = await storage.getVideoAnalysisWithVehicles(req.params.id);
       
       if (!analysis) {
         return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      // Verify the analysis belongs to the current user (unless admin)
+      const userId = req.user.id || req.user.claims?.sub;
+      if (analysis.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this analysis" });
       }
 
       const pdfGenerator = new PDFReportGenerator();
@@ -1133,8 +1139,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="threat-analysis-${analysis.id}.pdf"`);
 
-      // Pipe the PDF document to the response
+      // Pipe the PDF document to the response FIRST, then end it
       pdfDoc.pipe(res);
+      pdfDoc.end();
     } catch (error) {
       console.error("Error generating PDF report:", error);
       res.status(500).json({ error: "Failed to generate PDF report" });
