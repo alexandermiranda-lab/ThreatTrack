@@ -8,10 +8,11 @@ import { Footer } from "@/components/Footer";
 
 export default function Landing() {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-background">
       <Header />
-      {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-background via-background to-primary/5 py-20 px-4 sm:px-6 lg:px-8">
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="relative bg-gradient-to-br from-background via-background to-primary/5 py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="text-center space-y-8">
             <Badge variant="secondary" className="text-sm px-4 py-1.5" data-testid="badge-ai-powered">
@@ -196,10 +197,10 @@ export default function Landing() {
             </div>
           </div>
         </div>
-      </section>
+        </section>
 
-      {/* CTA Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
+        {/* CTA Section */}
+        <section className="py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto text-center">
           <Card className="border-2 border-primary/20 bg-primary/5">
             <CardContent className="py-12 px-6 space-y-6">
@@ -224,7 +225,8 @@ export default function Landing() {
             </CardContent>
           </Card>
         </div>
-      </section>
+        </section>
+      </main>
 
       <Footer />
     </div>
