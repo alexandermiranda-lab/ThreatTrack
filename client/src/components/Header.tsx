@@ -25,58 +25,61 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 items-center justify-between px-4">
-        {/* Logo */}
-        <Link href="/">
-          <div className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3 cursor-pointer" data-testid="link-logo">
-            <img src={logoUrl} alt="Counter-Surveillance Platform" className="h-10 w-10" />
-            <div className="flex flex-col">
-              <span className="font-bold text-lg leading-tight">VehicleThreat</span>
-              <span className="text-xs text-muted-foreground leading-tight">Intelligence Platform</span>
-            </div>
-          </div>
-        </Link>
-
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-6">
-          {navigation.map((item) => (
-            <Link key={item.name} href={item.href}>
-              <span
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                data-testid={`nav-${item.name.toLowerCase()}`}
-              >
-                {item.name}
-              </span>
+      <div className="container mx-auto px-4">
+        <div className="flex h-16 items-center justify-between">
+          {/* Logo */}
+          <div className="flex-shrink-0">
+            <Link href="/">
+              <div className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3 cursor-pointer" data-testid="link-logo">
+                <img src={logoUrl} alt="Counter-Surveillance Platform" className="h-10 w-10" />
+                <div className="flex flex-col">
+                  <span className="font-bold text-lg leading-tight">VehicleThreat</span>
+                  <span className="text-xs text-muted-foreground leading-tight">Intelligence Platform</span>
+                </div>
+              </div>
             </Link>
-          ))}
-        </nav>
+          </div>
 
-        {/* Desktop CTA */}
-        <div className="hidden md:flex items-center gap-3">
-          {isAuthenticated ? (
-            <Button asChild data-testid="button-dashboard-header">
-              <Link href="/dashboard">Dashboard</Link>
-            </Button>
-          ) : (
-            <>
-              <Button variant="ghost" asChild data-testid="button-signin-header">
-                <Link href="/login">Sign In</Link>
-              </Button>
-              <Button asChild data-testid="button-getstarted-header">
-                <Link href="/pricing">Get Started</Link>
-              </Button>
-            </>
-          )}
-        </div>
+          {/* Desktop Navigation - Centered */}
+          <nav className="hidden md:flex items-center gap-8 absolute left-1/2 transform -translate-x-1/2">
+            {navigation.map((item) => (
+              <Link key={item.name} href={item.href}>
+                <span
+                  className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  data-testid={`nav-${item.name.toLowerCase()}`}
+                >
+                  {item.name}
+                </span>
+              </Link>
+            ))}
+          </nav>
 
-        {/* Mobile Menu */}
-        <Sheet open={isOpen} onOpenChange={setIsOpen}>
-          <SheetTrigger asChild className="md:hidden">
-            <Button variant="ghost" size="icon" data-testid="button-mobile-menu">
-              <Menu className="h-5 w-5" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right" className="w-[300px]">
+          {/* Desktop CTA */}
+          <div className="hidden md:flex items-center gap-3 flex-shrink-0">
+            {isAuthenticated ? (
+              <Button asChild data-testid="button-dashboard-header">
+                <Link href="/dashboard">Dashboard</Link>
+              </Button>
+            ) : (
+              <>
+                <Button variant="ghost" asChild data-testid="button-signin-header">
+                  <Link href="/login">Sign In</Link>
+                </Button>
+                <Button asChild data-testid="button-getstarted-header">
+                  <Link href="/pricing">Get Started</Link>
+                </Button>
+              </>
+            )}
+          </div>
+
+          {/* Mobile Menu */}
+          <Sheet open={isOpen} onOpenChange={setIsOpen}>
+            <SheetTrigger asChild className="md:hidden">
+              <Button variant="ghost" size="icon" data-testid="button-mobile-menu">
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[300px]">
             <div className="flex flex-col gap-6 mt-6">
               <div className="flex items-center gap-3 pb-4 border-b">
                 <img src={logoUrl} alt="Logo" className="h-10 w-10" />
@@ -116,8 +119,9 @@ export function Header() {
                 )}
               </div>
             </div>
-          </SheetContent>
-        </Sheet>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
     </header>
   );
