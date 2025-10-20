@@ -113,12 +113,9 @@ export default function SettingsPage() {
   // Change password mutation
   const changePasswordMutation = useMutation({
     mutationFn: async (data: z.infer<typeof passwordChangeSchema>) => {
-      return apiRequest("/api/user/change-password", {
-        method: "POST",
-        body: JSON.stringify({
-          currentPassword: data.currentPassword,
-          newPassword: data.newPassword,
-        }),
+      return apiRequest("/api/user/change-password", "POST", {
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
       });
     },
     onSuccess: () => {
@@ -141,9 +138,8 @@ export default function SettingsPage() {
   // Setup 2FA mutation
   const setup2FAMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/user/2fa/setup", {
-        method: "POST",
-      });
+      const res = await apiRequest("/api/user/2fa/setup", "POST");
+      return res.json();
     },
     onSuccess: (data: any) => {
       setSetupData(data);
@@ -162,10 +158,7 @@ export default function SettingsPage() {
   // Enable 2FA mutation
   const enable2FAMutation = useMutation({
     mutationFn: async (data: z.infer<typeof twoFactorEnableSchema>) => {
-      return apiRequest("/api/user/2fa/enable", {
-        method: "POST",
-        body: JSON.stringify({ token: data.token }),
-      });
+      return apiRequest("/api/user/2fa/enable", "POST", { token: data.token });
     },
     onSuccess: () => {
       toast({
@@ -188,10 +181,7 @@ export default function SettingsPage() {
   // Disable 2FA mutation
   const disable2FAMutation = useMutation({
     mutationFn: async (data: z.infer<typeof twoFactorDisableSchema>) => {
-      return apiRequest("/api/user/2fa/disable", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
+      return apiRequest("/api/user/2fa/disable", "POST", data);
     },
     onSuccess: () => {
       toast({
