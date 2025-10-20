@@ -1,18 +1,43 @@
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tantml:query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@/hooks/useAuth";
+import Landing from "@/pages/landing";
+import Pricing from "@/pages/pricing";
+import Dashboard from "@/pages/dashboard";
+import AdminDashboard from "@/pages/admin";
 import Home from "@/pages/Home";
 import ReportPage from "@/pages/ReportPage";
 import NotFound from "@/pages/not-found";
 
 function Router() {
+  const { isAuthenticated, isLoading } = useAuth();
+
   return (
     <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/reports" component={ReportPage} />
-      <Route component={NotFound} />
+      {/* Public routes (shown when logged out or loading) */}
+      {isLoading || !isAuthenticated ? (
+        <>
+          <Route path="/" component={Landing} />
+          <Route path="/pricing" component={Pricing} />
+          <Route component={NotFound} />
+        </>
+      ) : (
+        /* Authenticated routes (shown when logged in) */
+        <>
+          <Route path="/" component={Dashboard} />
+          <Route path="/dashboard" component={Dashboard} />
+          <Route path="/pricing" component={Pricing} />
+          <Route path="/admin" component={AdminDashboard} />
+          <Route path="/upload" component={Home} />
+          <Route path="/analysis/:id" component={Home} />
+          <Route path="/analyses" component={Home} />
+          <Route path="/reports" component={ReportPage} />
+          <Route component={NotFound} />
+        </>
+      )}
     </Switch>
   );
 }
