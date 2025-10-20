@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
-import { FileText, Download, Shield, TrendingUp, CheckCircle2, AlertTriangle, AlertCircle } from "lucide-react";
+import { FileText, Download, Shield, TrendingUp, CheckCircle2, AlertTriangle, AlertCircle, ArrowLeft } from "lucide-react";
+import { Link } from "wouter";
 
 interface FrequencyData {
   plate: string;
@@ -85,6 +86,17 @@ export default function ReportPage() {
                 </p>
               </div>
             </div>
+
+            <Link href="/">
+              <Button 
+                variant="outline" 
+                className="gap-2"
+                data-testid="button-back-home"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back to Dashboard
+              </Button>
+            </Link>
           </div>
         </div>
       </header>

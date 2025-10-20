@@ -13,7 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { AnalysisWithVehicles } from "@shared/schema";
-import { Shield, ArrowLeft, RefreshCw, FileVideo, Clock, TrendingUp, Eye } from "lucide-react";
+import { Shield, ArrowLeft, RefreshCw, FileVideo, Clock, TrendingUp, Eye, FileText } from "lucide-react";
+import { Link } from "wouter";
 
 export default function Home() {
   const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(null);
@@ -71,6 +72,17 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-3">
+              <Link href="/reports">
+                <Button 
+                  variant="outline" 
+                  className="gap-2"
+                  data-testid="button-reports"
+                >
+                  <FileText className="w-4 h-4" />
+                  PDF Reports
+                </Button>
+              </Link>
+
               {selectedAnalysisId && (
                 <Button 
                   variant="outline" 
