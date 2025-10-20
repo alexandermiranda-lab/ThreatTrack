@@ -16,6 +16,7 @@ import AnalysisConfigPage from "@/pages/admin/AnalysisConfigPage";
 import UsersPage from "@/pages/admin/UsersPage";
 import SubscriptionsPage from "@/pages/admin/SubscriptionsPage";
 import VideoAnalysesPage from "@/pages/admin/VideoAnalysesPage";
+import UserPlanOverridesPage from "@/pages/admin/UserPlanOverridesPage";
 
 const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin": { title: "Dashboard" },
@@ -25,6 +26,7 @@ const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin/features": { title: "Intelligence Features", parent: "Intelligence & Threats" },
   "/admin/analysis-config": { title: "Analysis Configuration", parent: "Intelligence & Threats" },
   "/admin/analyses": { title: "Video Analyses", parent: "System" },
+  "/admin/user-plan-overrides": { title: "User Plan Overrides", parent: "System" },
   "/admin/activity": { title: "Activity Logs", parent: "Overview" },
   "/admin/reports": { title: "Reports", parent: "System" },
   "/admin/database": { title: "Database", parent: "System" },
@@ -132,6 +134,7 @@ export default function AdminDashboard() {
               <Route path="/admin/users" component={UsersPage} />
               <Route path="/admin/subscriptions" component={SubscriptionsPage} />
               <Route path="/admin/analyses" component={VideoAnalysesPage} />
+              <Route path="/admin/user-plan-overrides" component={UserPlanOverridesPage} />
               <Route path="/admin/threat-types" component={ThreatTypesPage} />
               <Route path="/admin/features" component={IntelligenceFeaturesPage} />
               <Route path="/admin/analysis-config" component={AnalysisConfigPage} />

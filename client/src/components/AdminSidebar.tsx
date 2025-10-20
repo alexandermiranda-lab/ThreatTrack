@@ -98,6 +98,12 @@ const navigationItems = [
         description: "View all analysis results",
       },
       {
+        title: "User Plan Overrides",
+        url: "/admin/user-plan-overrides",
+        icon: Settings,
+        description: "Customize user limits and features",
+      },
+      {
         title: "Reports",
         url: "/admin/reports",
         icon: FileText,
