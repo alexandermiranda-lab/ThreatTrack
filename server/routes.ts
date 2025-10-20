@@ -18,6 +18,28 @@ import { twoFactorAuthService } from "./twoFactorAuth";
 import { secureFileShareService } from "./secureFileShare";
 import bcrypt from "bcryptjs";
 
+// Helper function to get the base URL for file sharing
+function getBaseUrl(): string {
+  // Check for custom domain environment variable first
+  if (process.env.APP_DOMAIN) {
+    return process.env.APP_DOMAIN;
+  }
+  
+  // In production, use whoisfollowingme.com
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://whoisfollowingme.com';
+  }
+  
+  // In development, use Replit domain or localhost
+  if (process.env.REPLIT_DOMAINS) {
+    const domains = process.env.REPLIT_DOMAINS.split(',');
+    return `https://${domains[0]}`;
+  }
+  
+  // Fallback to localhost
+  return 'http://localhost:5000';
+}
+
 // Configure multer for memory storage
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -510,11 +532,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Return share info with OTP (only time it's ever shown)
+      const baseUrl = getBaseUrl();
       res.json({
         shareId: share.id,
         otp,
         expiresAt: share.expiresAt,
-        shareUrl: `/share/${share.id}`,
+        shareUrl: `${baseUrl}/share/${share.id}`,
       });
     } catch (error) {
       console.error("Error creating file share:", error);
