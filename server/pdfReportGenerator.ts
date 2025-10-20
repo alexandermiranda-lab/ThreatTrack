@@ -15,15 +15,27 @@ interface VehicleTypeStats {
 
 export class PDFReportGenerator {
   private doc: PDFKit.PDFDocument;
+  private pageNumber: number = 0;
 
   constructor() {
     this.doc = new PDFDocument({
       size: 'LETTER',
-      margins: { top: 50, bottom: 50, left: 50, right: 50 }
+      margins: { top: 50, bottom: 50, left: 50, right: 50 },
+      bufferPages: true
+    });
+
+    // Add page numbers as pages are created
+    this.doc.on('pageAdded', () => {
+      this.pageNumber++;
+      this.addPageNumber(this.pageNumber);
     });
   }
 
   async generateReport(analysis: AnalysisWithVehicles): Promise<PDFKit.PDFDocument> {
+    // Initialize first page and add page number
+    this.pageNumber = 1;
+    this.addPageNumber(1);
+
     // Title Page
     this.addHeader();
     this.addTitle('Vehicle Threat Analysis Report');
@@ -55,9 +67,6 @@ export class PDFReportGenerator {
       this.addSection('Detected Vehicles Detail');
       this.addVehicleDetails(analysis.vehicles);
     }
-
-    // Footer
-    this.addFooter();
 
     // Don't call doc.end() here - let the caller do it after piping
     return this.doc;
@@ -239,20 +248,17 @@ export class PDFReportGenerator {
     }
   }
 
-  private addFooter() {
-    const pageCount = this.doc.bufferedPageRange().count;
-    for (let i = 0; i < pageCount; i++) {
-      this.doc.switchToPage(i);
-      this.doc
-        .fontSize(9)
-        .fillColor('#6B7280')
-        .text(
-          `Page ${i + 1} of ${pageCount}`,
-          50,
-          this.doc.page.height - 50,
-          { align: 'center' }
-        );
-    }
+  private addPageNumber(pageNum: number) {
+    const bottom = this.doc.page.height - 50;
+    this.doc
+      .fontSize(9)
+      .fillColor('#6B7280')
+      .text(
+        `Page ${pageNum}`,
+        50,
+        bottom,
+        { align: 'center', width: this.doc.page.width - 100 }
+      );
   }
 
   private calculateFrequencyData(vehicles: VehicleWithPlates[]): FrequencyData[] {
