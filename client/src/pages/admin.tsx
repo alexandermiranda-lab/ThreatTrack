@@ -1,16 +1,50 @@
 import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, CreditCard, FileVideo, Settings } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import type { User, SubscriptionPlan } from "@shared/schema";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AdminSidebar } from "@/components/AdminSidebar";
+import { Breadcrumb, type BreadcrumbItem } from "@/components/Breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import { Bell, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Route, Switch, useLocation } from "wouter";
+import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
+import ThreatTypesPage from "@/pages/admin/ThreatTypesPage";
+import IntelligenceFeaturesPage from "@/pages/admin/IntelligenceFeaturesPage";
+import AnalysisConfigPage from "@/pages/admin/AnalysisConfigPage";
+
+const routeTitles: Record<string, { title: string; parent?: string }> = {
+  "/admin": { title: "Dashboard" },
+  "/admin/users": { title: "Users", parent: "User Management" },
+  "/admin/subscriptions": { title: "Subscriptions", parent: "User Management" },
+  "/admin/threat-types": { title: "Threat Types", parent: "Intelligence & Threats" },
+  "/admin/features": { title: "Intelligence Features", parent: "Intelligence & Threats" },
+  "/admin/analysis-config": { title: "Analysis Configuration", parent: "Intelligence & Threats" },
+  "/admin/analyses": { title: "Video Analyses", parent: "System" },
+  "/admin/activity": { title: "Activity Logs", parent: "Overview" },
+  "/admin/reports": { title: "Reports", parent: "System" },
+  "/admin/database": { title: "Database", parent: "System" },
+  "/admin/notifications": { title: "Notifications", parent: "System" },
+};
+
+function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
+  const route = routeTitles[pathname];
+  if (!route) return [];
+
+  const breadcrumbs: BreadcrumbItem[] = [];
+  if (route.parent) {
+    breadcrumbs.push({ label: route.parent });
+  }
+  breadcrumbs.push({ label: route.title });
+  
+  return breadcrumbs;
+}
 
 export default function AdminDashboard() {
   const { user, isLoading, isAuthenticated, isAdmin } = useAuth();
   const { toast } = useToast();
+  const [location] = useLocation();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -38,31 +72,6 @@ export default function AdminDashboard() {
     }
   }, [isAuthenticated, isAdmin, isLoading, toast]);
 
-  const { data: users } = useQuery<User[]>({
-    queryKey: ["/api/admin/users"],
-    enabled: isAuthenticated && isAdmin,
-  });
-
-  const { data: subscriptions } = useQuery<Array<{
-    user: User;
-    plan: SubscriptionPlan;
-    status: string;
-    billingCycle: string;
-  }>>({
-    queryKey: ["/api/admin/subscriptions"],
-    enabled: isAuthenticated && isAdmin,
-  });
-
-  const { data: plans } = useQuery<SubscriptionPlan[]>({
-    queryKey: ["/api/admin/plans"],
-    enabled: isAuthenticated && isAdmin,
-  });
-
-  const { data: analyses } = useQuery({
-    queryKey: ["/api/admin/video-analyses"],
-    enabled: isAuthenticated && isAdmin,
-  });
-
   if (isLoading || !user || !isAdmin) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -74,222 +83,100 @@ export default function AdminDashboard() {
     );
   }
 
+  const style = {
+    "--sidebar-width": "16rem",
+    "--sidebar-width-icon": "3rem",
+  };
+
+  const breadcrumbs = getBreadcrumbs(location);
+
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header */}
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-            <Badge variant="destructive">Admin</Badge>
-          </div>
-          <p className="text-muted-foreground">
-            Manage users, subscriptions, and system settings
-          </p>
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full bg-background">
+        <AdminSidebar />
+        
+        <div className="flex flex-col flex-1 overflow-hidden">
+          {/* Top Navigation Bar */}
+          <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-10">
+            <div className="flex items-center gap-4 px-6 py-3">
+              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <Separator orientation="vertical" className="h-6" />
+              <Breadcrumb items={breadcrumbs} />
+              
+              <div className="flex-1" />
+              
+              {/* Search and Actions */}
+              <div className="flex items-center gap-2">
+                <div className="relative hidden md:block">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search..."
+                    className="w-64 pl-9"
+                    data-testid="input-search"
+                  />
+                </div>
+                <Button size="icon" variant="ghost" data-testid="button-notifications">
+                  <Bell className="w-5 h-5" />
+                </Button>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Content Area */}
+          <main className="flex-1 overflow-y-auto p-6">
+            <Switch>
+              <Route path="/admin" component={AdminDashboardPage} />
+              <Route path="/admin/threat-types" component={ThreatTypesPage} />
+              <Route path="/admin/features" component={IntelligenceFeaturesPage} />
+              <Route path="/admin/analysis-config" component={AnalysisConfigPage} />
+              
+              {/* Placeholder routes for future pages */}
+              <Route path="/admin/users">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">User Management</h2>
+                  <p className="text-muted-foreground">Coming soon - Manage users and roles</p>
+                </div>
+              </Route>
+              <Route path="/admin/subscriptions">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">Subscriptions</h2>
+                  <p className="text-muted-foreground">Coming soon - Monitor subscriptions and billing</p>
+                </div>
+              </Route>
+              <Route path="/admin/analyses">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">Video Analyses</h2>
+                  <p className="text-muted-foreground">Coming soon - View all analysis results</p>
+                </div>
+              </Route>
+              <Route path="/admin/activity">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">Activity Logs</h2>
+                  <p className="text-muted-foreground">Coming soon - System audit trail</p>
+                </div>
+              </Route>
+              <Route path="/admin/reports">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">Reports</h2>
+                  <p className="text-muted-foreground">Coming soon - Generate system reports</p>
+                </div>
+              </Route>
+              <Route path="/admin/database">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">Database Management</h2>
+                  <p className="text-muted-foreground">Coming soon - Database health and backups</p>
+                </div>
+              </Route>
+              <Route path="/admin/notifications">
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold mb-2">Notifications</h2>
+                  <p className="text-muted-foreground">Coming soon - System alerts and notifications</p>
+                </div>
+              </Route>
+            </Switch>
+          </main>
         </div>
-
-        {/* Stats Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Total Users</p>
-                  <p className="text-3xl font-bold mt-2" data-testid="stat-total-users">
-                    {users?.length || 0}
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Users className="w-6 h-6 text-primary" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Active Subscriptions</p>
-                  <p className="text-3xl font-bold mt-2" data-testid="stat-active-subs">
-                    {subscriptions?.filter(s => s.status === 'active').length || 0}
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-lg bg-success/10 flex items-center justify-center">
-                  <CreditCard className="w-6 h-6 text-success" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Total Analyses</p>
-                  <p className="text-3xl font-bold mt-2" data-testid="stat-total-analyses">
-                    {analyses?.length || 0}
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-lg bg-warning/10 flex items-center justify-center">
-                  <FileVideo className="w-6 h-6 text-warning" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Plans Available</p>
-                  <p className="text-3xl font-bold mt-2" data-testid="stat-plans">
-                    {plans?.filter(p => p.isActive).length || 0}
-                  </p>
-                </div>
-                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Settings className="w-6 h-6 text-primary" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Detailed Views */}
-        <Tabs defaultValue="users" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 lg:w-auto">
-            <TabsTrigger value="users" data-testid="tab-users">Users</TabsTrigger>
-            <TabsTrigger value="subscriptions" data-testid="tab-subscriptions">Subscriptions</TabsTrigger>
-            <TabsTrigger value="plans" data-testid="tab-plans">Plans</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="users" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>All Users</CardTitle>
-                <CardDescription>Manage user accounts and permissions</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {users?.map((u) => (
-                    <div
-                      key={u.id}
-                      className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-lg border"
-                      data-testid={`user-${u.id}`}
-                    >
-                      <div className="flex items-center gap-4">
-                        {u.profileImageUrl && (
-                          <img
-                            src={u.profileImageUrl}
-                            alt={u.email || 'User'}
-                            className="w-10 h-10 rounded-full"
-                          />
-                        )}
-                        <div>
-                          <p className="font-medium">
-                            {u.firstName && u.lastName ? `${u.firstName} ${u.lastName}` : u.email}
-                          </p>
-                          <p className="text-sm text-muted-foreground">{u.email}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {u.isAdmin && <Badge variant="destructive">Admin</Badge>}
-                        <Badge variant="secondary">
-                          {new Date(u.createdAt).toLocaleDateString()}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="subscriptions" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Active Subscriptions</CardTitle>
-                <CardDescription>Monitor user subscriptions and billing</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {subscriptions?.map((sub, idx) => (
-                    <div
-                      key={idx}
-                      className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-lg border"
-                      data-testid={`subscription-${idx}`}
-                    >
-                      <div>
-                        <p className="font-medium">{sub.user.email}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {sub.plan.displayName} - {sub.billingCycle}
-                        </p>
-                      </div>
-                      <Badge 
-                        variant={sub.status === 'active' ? 'default' : 'secondary'}
-                      >
-                        {sub.status}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="plans" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Subscription Plans</CardTitle>
-                <CardDescription>Manage pricing tiers and features</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {plans?.map((plan) => (
-                    <div
-                      key={plan.id}
-                      className="p-4 rounded-lg border"
-                      data-testid={`plan-${plan.name}`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
-                        <div>
-                          <h3 className="font-semibold text-lg">{plan.displayName}</h3>
-                          <p className="text-sm text-muted-foreground">{plan.description}</p>
-                        </div>
-                        <Badge variant={plan.isActive ? 'default' : 'secondary'}>
-                          {plan.isActive ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </div>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">Monthly</p>
-                          <p className="font-semibold">${plan.priceMonthly / 100}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Yearly</p>
-                          <p className="font-semibold">
-                            {plan.priceYearly ? `$${plan.priceYearly / 100}` : 'N/A'}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Video Limit</p>
-                          <p className="font-semibold">
-                            {plan.videoLimit === -1 ? 'Unlimited' : plan.videoLimit}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Sort Order</p>
-                          <p className="font-semibold">{plan.sortOrder}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
       </div>
-    </div>
+    </SidebarProvider>
   );
 }
