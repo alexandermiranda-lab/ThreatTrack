@@ -19,30 +19,30 @@ import NotFound from "@/pages/not-found";
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading || !isAuthenticated) {
-    return (
-      <Switch>
-        <Route path="/" component={Landing} />
-        <Route path="/features" component={Features} />
-        <Route path="/pricing" component={Pricing} />
-        <Route path="/about" component={About} />
-        <Route path="/contact" component={Contact} />
-        <Route path="/login" component={Login} />
-        <Route component={NotFound} />
-      </Switch>
-    );
-  }
-
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/dashboard" component={Dashboard} />
+      {/* Public routes */}
+      <Route path="/login" component={Login} />
+      <Route path="/features" component={Features} />
+      <Route path="/about" component={About} />
+      <Route path="/contact" component={Contact} />
+      
+      {/* Admin routes - protected by AdminDashboard component */}
+      <Route path="/admin/:rest*" component={AdminDashboard} />
+      
+      {/* Protected routes */}
       <Route path="/pricing" component={Pricing} />
-      <Route path="/admin" component={AdminDashboard} />
+      <Route path="/dashboard" component={Dashboard} />
       <Route path="/upload" component={Home} />
       <Route path="/analysis/:id" component={Home} />
       <Route path="/analyses" component={Home} />
       <Route path="/reports" component={ReportPage} />
+      
+      {/* Home route - shows Landing if not authenticated, Dashboard if authenticated */}
+      <Route path="/">
+        {!isLoading && isAuthenticated ? <Dashboard /> : <Landing />}
+      </Route>
+      
       <Route component={NotFound} />
     </Switch>
   );

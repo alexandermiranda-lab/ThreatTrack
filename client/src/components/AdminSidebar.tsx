@@ -157,9 +157,8 @@ export function AdminSidebar() {
                         asChild
                         isActive={isActive}
                         tooltip={item.description}
-                        data-testid={`sidebar-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
                       >
-                        <a href={item.url} className="flex items-center gap-3">
+                        <a href={item.url} className="flex items-center gap-3" data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
                           <item.icon className="w-4 h-4" />
                           <span>{item.title}</span>
                         </a>

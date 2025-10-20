@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, CreditCard, FileVideo, Settings, Activity, Shield } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import type { User, SubscriptionPlan } from "@shared/schema";
+import type { User, SubscriptionPlan, VideoAnalysis } from "@shared/schema";
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -24,7 +24,7 @@ export default function AdminDashboardPage() {
     queryKey: ["/api/admin/plans"],
   });
 
-  const { data: analyses } = useQuery({
+  const { data: analyses } = useQuery<VideoAnalysis[]>({
     queryKey: ["/api/admin/video-analyses"],
   });
 
