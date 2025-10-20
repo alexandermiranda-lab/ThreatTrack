@@ -1,12 +1,78 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, jsonb, real } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, jsonb, real, boolean, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
-// Video analysis records
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (required for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  isAdmin: boolean("is_admin").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Subscription plans (pricing tiers)
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // "Starter", "Professional", "Enterprise"
+  displayName: text("display_name").notNull(),
+  description: text("description").notNull(),
+  priceMonthly: integer("price_monthly").notNull(), // in cents
+  priceYearly: integer("price_yearly"), // in cents, null if not available
+  videoLimit: integer("video_limit").notNull(), // max videos per month, -1 for unlimited
+  features: jsonb("features").notNull(), // array of feature descriptions
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// User subscriptions
+export const userSubscriptions = pgTable("user_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  planId: varchar("plan_id").notNull().references(() => subscriptionPlans.id),
+  status: text("status").notNull(), // 'active', 'canceled', 'expired', 'past_due'
+  billingCycle: text("billing_cycle").notNull(), // 'monthly', 'yearly'
+  currentPeriodStart: timestamp("current_period_start").notNull(),
+  currentPeriodEnd: timestamp("current_period_end").notNull(),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  squareSubscriptionId: varchar("square_subscription_id"),
+  squareCustomerId: varchar("square_customer_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Video upload usage tracking
+export const videoUsage = pgTable("video_usage", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  videoCount: integer("video_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Video analysis records (updated to include user reference)
 export const videoAnalyses = pgTable("video_analyses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'set null' }), // null for guest/demo uploads
   filename: text("filename").notNull(),
   videoUrl: text("video_url").notNull(),
   status: text("status").notNull(), // 'processing', 'completed', 'failed'
@@ -41,7 +107,39 @@ export const licensePlates = pgTable("license_plates", {
 });
 
 // Relations
-export const videoAnalysesRelations = relations(videoAnalyses, ({ many }) => ({
+export const usersRelations = relations(users, ({ many }) => ({
+  subscriptions: many(userSubscriptions),
+  videoUsages: many(videoUsage),
+  videoAnalyses: many(videoAnalyses),
+}));
+
+export const subscriptionPlansRelations = relations(subscriptionPlans, ({ many }) => ({
+  subscriptions: many(userSubscriptions),
+}));
+
+export const userSubscriptionsRelations = relations(userSubscriptions, ({ one }) => ({
+  user: one(users, {
+    fields: [userSubscriptions.userId],
+    references: [users.id],
+  }),
+  plan: one(subscriptionPlans, {
+    fields: [userSubscriptions.planId],
+    references: [subscriptionPlans.id],
+  }),
+}));
+
+export const videoUsageRelations = relations(videoUsage, ({ one }) => ({
+  user: one(users, {
+    fields: [videoUsage.userId],
+    references: [users.id],
+  }),
+}));
+
+export const videoAnalysesRelations = relations(videoAnalyses, ({ one, many }) => ({
+  user: one(users, {
+    fields: [videoAnalyses.userId],
+    references: [users.id],
+  }),
   vehicles: many(detectedVehicles),
 }));
 
@@ -61,6 +159,29 @@ export const licensePlatesRelations = relations(licensePlates, ({ one }) => ({
 }));
 
 // Zod schemas for inserts
+export const upsertUserSchema = createInsertSchema(users).omit({
+  createdAt: true,
+  updatedAt: true,
+  isAdmin: true,
+});
+
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertVideoUsageSchema = createInsertSchema(videoUsage).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertVideoAnalysisSchema = createInsertSchema(videoAnalyses).omit({
   id: true,
   uploadedAt: true,
@@ -76,6 +197,18 @@ export const insertLicensePlateSchema = createInsertSchema(licensePlates).omit({
 });
 
 // Types
+export type User = typeof users.$inferSelect;
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
+
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+
+export type UserSubscription = typeof userSubscriptions.$inferSelect;
+export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
+
+export type VideoUsage = typeof videoUsage.$inferSelect;
+export type InsertVideoUsage = z.infer<typeof insertVideoUsageSchema>;
+
 export type VideoAnalysis = typeof videoAnalyses.$inferSelect;
 export type InsertVideoAnalysis = z.infer<typeof insertVideoAnalysisSchema>;
 
@@ -85,11 +218,20 @@ export type InsertDetectedVehicle = z.infer<typeof insertDetectedVehicleSchema>;
 export type LicensePlate = typeof licensePlates.$inferSelect;
 export type InsertLicensePlate = z.infer<typeof insertLicensePlateSchema>;
 
-// Analysis result types for API responses
+// Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
   plates: LicensePlate[];
 };
 
 export type AnalysisWithVehicles = VideoAnalysis & {
   vehicles: VehicleWithPlates[];
+};
+
+export type UserWithSubscription = User & {
+  subscription: (UserSubscription & { plan: SubscriptionPlan }) | null;
+  videoUsage: VideoUsage | null;
+};
+
+export type SubscriptionWithPlan = UserSubscription & {
+  plan: SubscriptionPlan;
 };
