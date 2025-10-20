@@ -27,15 +27,22 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 1. **Video Upload**: Drag-and-drop interface with support for MP4, AVI, MOV, MKV, WebM (up to 750MB)
 2. **Vehicle Detection**: Identifies vehicle types, models, colors with confidence scores
 3. **License Plate Recognition**: OCR-based plate reading with state identification
-4. **Frequency Analysis**: Tracks recurring vehicles and plates across video timeline
-5. **Threat Assessment**: Confidence scoring based on appearance frequency
-6. **PDF Report Generation**: Professional threat analysis reports with comprehensive data
+4. **Intelligent Threat Analysis**: Advanced pattern detection to identify potential threats
+   - **High-Frequency Detection**: Vehicles appearing multiple times (3+ appearances)
+   - **Following Pattern Recognition**: Identifies vehicles in consecutive frames suggesting following behavior
+   - **Surveillance Pattern Detection**: Recognizes vehicles appearing at regular intervals
+   - **Threat Level Classification**: Critical (5+ appearances), High (3-4 appearances + patterns), Medium (2 appearances)
+   - **Detailed Threat Reports**: Individual threat cards with indicators, timeline, and evidence
+5. **Frequency Analysis**: Tracks recurring vehicles and plates across video timeline
+6. **Threat Assessment**: Multi-factor scoring based on appearance frequency and behavioral patterns
+7. **PDF Report Generation**: Professional threat analysis reports with comprehensive data
    - Analysis summary with video metadata
    - Threat assessment overview with severity levels
    - Vehicle detection statistics (types, colors, percentages)
    - License plate frequency table with threat levels
    - Detailed vehicle information with plate numbers
-7. **Data Visualization**: 
+8. **Data Visualization**: 
+   - Dedicated Threat Analysis dashboard (default view)
    - Vehicle grid with thumbnails
    - Sortable license plate table
    - Statistics dashboard with charts
@@ -84,9 +91,17 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 
 ## Threat Assessment Logic
 
-- **High Threat**: Vehicle/plate appears 5+ times
-- **Medium Threat**: Vehicle/plate appears 3-4 times
-- **Low Threat**: Vehicle/plate appears 1-2 times
+### Threat Levels
+- **Critical Threat**: Vehicle appears 5+ times OR shows following patterns with high frequency
+- **High Threat**: Vehicle appears 3-4 times AND/OR displays suspicious patterns (following, surveillance)
+- **Medium Threat**: Vehicle appears 2 times with no additional suspicious patterns
+- **No Threat**: Vehicle appears only once or shows normal traffic patterns
+
+### Threat Indicators
+1. **High Frequency**: Multiple appearances throughout video duration
+2. **Following Pattern**: Appears in consecutive or near-consecutive frames (within 3 frames/6 seconds)
+3. **Surveillance Pattern**: Appears at regular intervals with consistent timing (20% variance threshold)
+4. **Persistent Presence**: Long time span between first and last appearance
 
 ## Design System
 
@@ -104,6 +119,33 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 - Weights: 400 (regular), 500 (medium), 600 (semibold), 700 (bold)
 
 ## Recent Changes
+
+### October 20, 2025 - Intelligent Threat Analysis System
+- **🎯 THREAT ANALYSIS FEATURE**: Advanced pattern detection to identify potential threats
+- **Following Pattern Detection**: Identifies vehicles appearing in consecutive frames
+  - Analyzes frame-to-frame proximity (within 3 frames/6 seconds)
+  - Flags vehicles showing following behavior
+  - Escalates threat level for confirmed patterns
+- **Surveillance Pattern Recognition**: Detects vehicles at regular intervals
+  - Analyzes time intervals between appearances
+  - Identifies patterns with consistent timing (20% variance threshold)
+  - Requires minimum 10-second intervals to avoid false positives
+- **Multi-Factor Threat Scoring**: Combines multiple indicators
+  - Frequency analysis (appearance count)
+  - Temporal patterns (following, surveillance)
+  - Time span analysis (first seen to last seen)
+  - Automatic threat level escalation based on combined factors
+- **Threat Analysis Dashboard**: New dedicated tab (default view) with:
+  - Alert banner showing total threat count
+  - Summary statistics (Critical/High threats, Following patterns)
+  - Individual threat cards with detailed information
+  - Threat level badges (Critical/High/Medium) with color coding
+  - Comprehensive threat indicators and explanations
+  - Appearance timeline for each threat
+  - Vehicle images and plate numbers
+  - Time range display (first/last seen)
+- **Smart Grouping**: Groups vehicles by license plate for accurate tracking
+- **No Threats State**: Clear messaging when no suspicious patterns detected
 
 ### October 20, 2025 - PDF Report Generation
 - **📄 PDF REPORTING FEATURE**: Implemented professional threat analysis report generation
@@ -169,12 +211,15 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 - ✅ **Actual vehicle detection** with AI vision models
 - ✅ **Real license plate OCR** reading plate numbers from frames
 - ✅ **Authentic vehicle thumbnails** - real frame captures stored in object storage
+- ✅ **Intelligent Threat Analysis** - Advanced pattern detection for following/surveillance behavior
 - ✅ **PDF Report Generation** - Professional threat analysis reports
 - ✅ Video playback in analysis dashboard
 - ✅ Vehicle make/model identification (Toyota Camry, Honda Accord, etc.)
 - ✅ Color detection and analysis
-- ✅ Frequency analysis and threat scoring (High/Medium/Low)
-- ✅ Multi-view dashboard (vehicles, plates, statistics, timeline)
+- ✅ Multi-factor threat scoring (frequency + patterns)
+- ✅ Following pattern detection (consecutive frame analysis)
+- ✅ Surveillance pattern recognition (regular interval detection)
+- ✅ Multi-view dashboard (threat analysis, vehicles, plates, statistics, timeline)
 - ✅ Real-time progress updates during AI processing
 - ✅ Confidence scores for all detections
 - ✅ Data visualization with charts and statistics
