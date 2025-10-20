@@ -75,6 +75,11 @@ export default function ThreatsPage() {
     }> = [];
 
     analyses.forEach(analysis => {
+      // Skip analyses without vehicles data
+      if (!analysis.vehicles || analysis.vehicles.length === 0) {
+        return;
+      }
+
       const plateMap = new Map<string, number>();
       
       analysis.vehicles.forEach(vehicle => {
@@ -372,7 +377,7 @@ export default function ThreatsPage() {
                               </div>
                               <div>
                                 <p className="text-muted-foreground">Vehicles</p>
-                                <p>{analysis.vehicles.length}</p>
+                                <p>{analysis.vehicles?.length || 0}</p>
                               </div>
                               <div>
                                 <p className="text-muted-foreground">Duration</p>
@@ -425,7 +430,7 @@ export default function ThreatsPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-3xl font-bold">
-                    {analyses?.reduce((sum, a) => sum + a.vehicles.length, 0) || 0}
+                    {analyses?.reduce((sum, a) => sum + (a.vehicles?.length || 0), 0) || 0}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Across all analyses
@@ -545,7 +550,7 @@ export default function ThreatsPage() {
                                 <span>Vehicles</span>
                               </div>
                               <p className="font-medium">
-                                {analysis.vehicles.length}
+                                {analysis.vehicles?.length || 0}
                               </p>
                             </div>
 
