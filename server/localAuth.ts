@@ -143,6 +143,40 @@ export function setupLocalAuth(app: Express) {
         })
         .returning();
 
+      // Auto-assign Starter subscription to new users
+      // Get Starter plan
+      const { subscriptionPlans, userSubscriptions, videoUsage } = await import("@shared/schema");
+      const [starterPlan] = await db
+        .select()
+        .from(subscriptionPlans)
+        .where(eq(subscriptionPlans.name, "starter"))
+        .limit(1);
+
+      if (starterPlan) {
+        // Create subscription (30-day trial period)
+        const now = new Date();
+        const periodEnd = new Date(now);
+        periodEnd.setDate(periodEnd.getDate() + 30);
+
+        await db.insert(userSubscriptions).values({
+          userId: newUser.id,
+          planId: starterPlan.id,
+          status: "active",
+          billingCycle: "monthly",
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          cancelAtPeriodEnd: false,
+        });
+
+        // Initialize video usage tracking
+        await db.insert(videoUsage).values({
+          userId: newUser.id,
+          periodStart: now,
+          periodEnd: periodEnd,
+          videoCount: 0,
+        });
+      }
+
       // Log the user in immediately
       req.logIn(newUser, (err) => {
         if (err) {
