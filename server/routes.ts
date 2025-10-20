@@ -306,6 +306,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // THREAT MANAGEMENT ROUTES (Admin Only)
+  // ============================================================================
+
+  // Threat Types
+  app.get("/api/admin/threat-types", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const threatTypes = await storage.getAllThreatTypes();
+      res.json(threatTypes);
+    } catch (error) {
+      console.error("Error fetching threat types:", error);
+      res.status(500).json({ error: "Failed to fetch threat types" });
+    }
+  });
+
+  app.post("/api/admin/threat-types", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const threatType = await storage.createThreatType(req.body);
+      res.status(201).json(threatType);
+    } catch (error) {
+      console.error("Error creating threat type:", error);
+      res.status(500).json({ error: "Failed to create threat type" });
+    }
+  });
+
+  app.patch("/api/admin/threat-types/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.updateThreatType(req.params.id, req.body);
+      res.json({ message: "Threat type updated successfully" });
+    } catch (error) {
+      console.error("Error updating threat type:", error);
+      res.status(500).json({ error: "Failed to update threat type" });
+    }
+  });
+
+  app.delete("/api/admin/threat-types/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.deleteThreatType(req.params.id);
+      res.json({ message: "Threat type deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting threat type:", error);
+      res.status(500).json({ error: "Failed to delete threat type" });
+    }
+  });
+
+  // Intelligence Features
+  app.get("/api/admin/intelligence-features", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const features = await storage.getAllIntelligenceFeatures();
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching intelligence features:", error);
+      res.status(500).json({ error: "Failed to fetch intelligence features" });
+    }
+  });
+
+  app.post("/api/admin/intelligence-features", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const feature = await storage.createIntelligenceFeature(req.body);
+      res.status(201).json(feature);
+    } catch (error) {
+      console.error("Error creating intelligence feature:", error);
+      res.status(500).json({ error: "Failed to create intelligence feature" });
+    }
+  });
+
+  app.patch("/api/admin/intelligence-features/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.updateIntelligenceFeature(req.params.id, req.body);
+      res.json({ message: "Intelligence feature updated successfully" });
+    } catch (error) {
+      console.error("Error updating intelligence feature:", error);
+      res.status(500).json({ error: "Failed to update intelligence feature" });
+    }
+  });
+
+  app.delete("/api/admin/intelligence-features/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.deleteIntelligenceFeature(req.params.id);
+      res.json({ message: "Intelligence feature deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting intelligence feature:", error);
+      res.status(500).json({ error: "Failed to delete intelligence feature" });
+    }
+  });
+
+  // Analysis Configurations
+  app.get("/api/admin/analysis-configurations", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const configs = await storage.getAllAnalysisConfigurations();
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching analysis configurations:", error);
+      res.status(500).json({ error: "Failed to fetch analysis configurations" });
+    }
+  });
+
+  app.post("/api/admin/analysis-configurations", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const config = await storage.createAnalysisConfiguration(req.body);
+      res.status(201).json(config);
+    } catch (error) {
+      console.error("Error creating analysis configuration:", error);
+      res.status(500).json({ error: "Failed to create analysis configuration" });
+    }
+  });
+
+  app.patch("/api/admin/analysis-configurations/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.updateAnalysisConfiguration(req.params.id, req.body);
+      res.json({ message: "Analysis configuration updated successfully" });
+    } catch (error) {
+      console.error("Error updating analysis configuration:", error);
+      res.status(500).json({ error: "Failed to update analysis configuration" });
+    }
+  });
+
+  app.delete("/api/admin/analysis-configurations/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.deleteAnalysisConfiguration(req.params.id);
+      res.json({ message: "Analysis configuration deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting analysis configuration:", error);
+      res.status(500).json({ error: "Failed to delete analysis configuration" });
+    }
+  });
+
+  // ============================================================================
   // VIDEO UPLOAD & ANALYSIS ROUTES
   // ============================================================================
 

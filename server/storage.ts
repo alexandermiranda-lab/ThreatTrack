@@ -6,6 +6,9 @@ import {
   videoAnalyses,
   detectedVehicles,
   licensePlates,
+  threatTypes,
+  intelligenceFeatures,
+  analysisConfigurations,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -20,6 +23,12 @@ import {
   type InsertDetectedVehicle,
   type LicensePlate,
   type InsertLicensePlate,
+  type ThreatType,
+  type InsertThreatType,
+  type IntelligenceFeature,
+  type InsertIntelligenceFeature,
+  type AnalysisConfiguration,
+  type InsertAnalysisConfiguration,
   type AnalysisWithVehicles,
   type VehicleWithPlates,
   type UserWithSubscription,
@@ -356,6 +365,64 @@ export class DatabaseStorage implements IStorage {
       .values(insertPlate)
       .returning();
     return plate;
+  }
+
+  // ============================================================================
+  // THREAT MANAGEMENT METHODS
+  // ============================================================================
+
+  // Threat Types
+  async getAllThreatTypes() {
+    return await db.select().from(threatTypes).orderBy(threatTypes.sortOrder);
+  }
+
+  async createThreatType(data: InsertThreatType) {
+    const [threatType] = await db.insert(threatTypes).values(data).returning();
+    return threatType;
+  }
+
+  async updateThreatType(id: string, data: Partial<InsertThreatType>) {
+    await db.update(threatTypes).set(data).where(eq(threatTypes.id, id));
+  }
+
+  async deleteThreatType(id: string) {
+    await db.delete(threatTypes).where(eq(threatTypes.id, id));
+  }
+
+  // Intelligence Features
+  async getAllIntelligenceFeatures() {
+    return await db.select().from(intelligenceFeatures).orderBy(intelligenceFeatures.sortOrder);
+  }
+
+  async createIntelligenceFeature(data: InsertIntelligenceFeature) {
+    const [feature] = await db.insert(intelligenceFeatures).values(data).returning();
+    return feature;
+  }
+
+  async updateIntelligenceFeature(id: string, data: Partial<InsertIntelligenceFeature>) {
+    await db.update(intelligenceFeatures).set(data).where(eq(intelligenceFeatures.id, id));
+  }
+
+  async deleteIntelligenceFeature(id: string) {
+    await db.delete(intelligenceFeatures).where(eq(intelligenceFeatures.id, id));
+  }
+
+  // Analysis Configurations
+  async getAllAnalysisConfigurations() {
+    return await db.select().from(analysisConfigurations).orderBy(analysisConfigurations.createdAt);
+  }
+
+  async createAnalysisConfiguration(data: InsertAnalysisConfiguration) {
+    const [config] = await db.insert(analysisConfigurations).values(data).returning();
+    return config;
+  }
+
+  async updateAnalysisConfiguration(id: string, data: Partial<InsertAnalysisConfiguration>) {
+    await db.update(analysisConfigurations).set(data).where(eq(analysisConfigurations.id, id));
+  }
+
+  async deleteAnalysisConfiguration(id: string) {
+    await db.delete(analysisConfigurations).where(eq(analysisConfigurations.id, id));
   }
 }
 
