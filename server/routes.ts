@@ -10,6 +10,7 @@ import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
 import { writeFile, unlink } from "fs/promises";
 import path from "path";
+import { PDFReportGenerator } from "./pdfReportGenerator";
 
 // Configure multer for memory storage
 const upload = multer({
@@ -108,6 +109,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching video analysis:", error);
       res.status(500).json({ error: "Failed to fetch video analysis" });
+    }
+  });
+
+  // Generate PDF report for a video analysis
+  app.get("/api/video-analyses/:id/report", async (req, res) => {
+    try {
+      const analysis = await storage.getVideoAnalysisWithVehicles(req.params.id);
+      
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      const pdfGenerator = new PDFReportGenerator();
+      const pdfDoc = await pdfGenerator.generateReport(analysis);
+
+      // Set response headers for PDF download
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="threat-analysis-${analysis.id}.pdf"`);
+
+      // Pipe the PDF document to the response
+      pdfDoc.pipe(res);
+    } catch (error) {
+      console.error("Error generating PDF report:", error);
+      res.status(500).json({ error: "Failed to generate PDF report" });
     }
   });
 
