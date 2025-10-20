@@ -46,6 +46,11 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   priceYearly: integer("price_yearly"), // in cents, null if not available
   videoLimit: integer("video_limit").notNull(), // max videos per month, -1 for unlimited
   features: jsonb("features").notNull(), // array of feature descriptions
+  // Premium features
+  allowCustomThreatSettings: boolean("allow_custom_threat_settings").notNull().default(false), // can customize threat detection (PREMIUM)
+  allowAdvancedAnalytics: boolean("allow_advanced_analytics").notNull().default(false), // access to advanced analytics
+  allowApiAccess: boolean("allow_api_access").notNull().default(false), // API access for integrations
+  priorityProcessing: boolean("priority_processing").notNull().default(false), // faster video processing
   isActive: boolean("is_active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -91,7 +96,7 @@ export const userPlanOverrides = pgTable("user_plan_overrides", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-// Video analysis records (updated to include user reference)
+// Video analysis records (updated to include user reference and metadata)
 export const videoAnalyses = pgTable("video_analyses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: 'set null' }), // null for guest/demo uploads
@@ -101,6 +106,15 @@ export const videoAnalyses = pgTable("video_analyses", {
   progress: integer("progress").notNull().default(0), // 0-100
   duration: real("duration"), // video duration in seconds
   frameCount: integer("frame_count"),
+  // Metadata fields (available to all users)
+  latitude: real("latitude"), // GPS latitude
+  longitude: real("longitude"), // GPS longitude
+  locationName: text("location_name"), // friendly location name
+  recordedAt: timestamp("recorded_at"), // when video was actually recorded (vs uploaded)
+  cameraSource: text("camera_source"), // camera identifier/name
+  weatherConditions: text("weather_conditions"), // weather during recording
+  tags: jsonb("tags").default(sql`'[]'::jsonb`), // custom user tags
+  notes: text("notes"), // user notes about the video
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
 });
@@ -183,6 +197,34 @@ export const auditLogs = pgTable("audit_logs", {
   timestamp: timestamp("timestamp").notNull().defaultNow(),
 });
 
+// User threat settings - customizable threat detection parameters (PREMIUM FEATURE)
+export const userThreatSettings = pgTable("user_threat_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  // Frequency thresholds
+  highThreatFrequency: integer("high_threat_frequency").notNull().default(5), // appearances for high threat (default: 5)
+  mediumThreatFrequency: integer("medium_threat_frequency").notNull().default(3), // appearances for medium threat (default: 3)
+  lowThreatFrequency: integer("low_threat_frequency").notNull().default(2), // appearances for low threat (default: 2)
+  // Following pattern detection
+  followingPatternMinFrames: integer("following_pattern_min_frames").notNull().default(3), // min consecutive frames (default: 3)
+  followingConfidenceThreshold: real("following_confidence_threshold").notNull().default(0.75), // 0.0-1.0 (default: 0.75)
+  // Sensitivity settings
+  detectionSensitivity: text("detection_sensitivity").notNull().default('medium'), // 'low', 'medium', 'high', 'maximum'
+  plateRecognitionMinConfidence: real("plate_recognition_min_confidence").notNull().default(0.7), // min confidence for plate detection
+  vehicleMatchingThreshold: real("vehicle_matching_threshold").notNull().default(0.85), // threshold for matching same vehicle
+  // Time-based analysis
+  surveillanceTimeWindow: integer("surveillance_time_window").notNull().default(300), // seconds to consider surveillance (default: 5 min)
+  persistentPresenceThreshold: integer("persistent_presence_threshold").notNull().default(600), // seconds for persistent presence
+  // Alert preferences
+  alertOnHighThreat: boolean("alert_on_high_threat").notNull().default(true),
+  alertOnFollowingPattern: boolean("alert_on_following_pattern").notNull().default(true),
+  alertOnPersistentVehicle: boolean("alert_on_persistent_vehicle").notNull().default(false),
+  // Custom threat indicators
+  customIndicators: jsonb("custom_indicators").default(sql`'[]'::jsonb`), // user-defined threat patterns
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Secure file shares - one-time password protected file sharing
 export const secureFileShares = pgTable("secure_file_shares", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -211,8 +253,13 @@ export const usersRelations = relations(users, ({ one, many }) => ({
     fields: [users.id],
     references: [userPlanOverrides.userId],
   }),
+  threatSettings: one(userThreatSettings, {
+    fields: [users.id],
+    references: [userThreatSettings.userId],
+  }),
   videoAnalyses: many(videoAnalyses),
   auditLogs: many(auditLogs),
+  fileShares: many(secureFileShares),
 }));
 
 export const subscriptionPlansRelations = relations(subscriptionPlans, ({ many }) => ({
@@ -346,6 +393,23 @@ export const insertSecureFileShareSchema = createInsertSchema(secureFileShares).
   accessCount: true,
 });
 
+export const insertUserThreatSettingsSchema = createInsertSchema(userThreatSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateVideoMetadataSchema = createInsertSchema(videoAnalyses).pick({
+  latitude: true,
+  longitude: true,
+  locationName: true,
+  recordedAt: true,
+  cameraSource: true,
+  weatherConditions: true,
+  tags: true,
+  notes: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -385,6 +449,11 @@ export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 export type SecureFileShare = typeof secureFileShares.$inferSelect;
 export type InsertSecureFileShare = z.infer<typeof insertSecureFileShareSchema>;
+
+export type UserThreatSettings = typeof userThreatSettings.$inferSelect;
+export type InsertUserThreatSettings = z.infer<typeof insertUserThreatSettingsSchema>;
+
+export type VideoMetadata = z.infer<typeof updateVideoMetadataSchema>;
 
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
