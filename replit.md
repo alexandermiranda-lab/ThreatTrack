@@ -65,13 +65,15 @@ Ask before making major changes.
 
 ### System Design Choices
 - **Database Schema**:
-  - **Users**: `users` table with email, firstName, lastName, isAdmin flag
+  - **Users**: `users` table with email, firstName, lastName, isAdmin flag, role
   - **Subscriptions**: `subscription_plans`, `user_subscriptions`, `video_usage` for billing and limits
   - **Analysis**: `video_analyses` (videos, status, userId), `detected_vehicles`, `license_plates`
+  - **Threat Management**: `threat_types` (threat classifications), `intelligence_features` (analysis capabilities), `analysis_configurations` (algorithm settings)
 - **API Endpoints**:
   - **Public**: `/api/subscription-plans` (pricing info)
   - **Authenticated**: `/api/auth/user`, `/api/user/subscription`, `/api/user/usage`, `/api/video-upload`, `/api/video-analyses`
   - **Admin**: `/api/admin/users`, `/api/admin/subscriptions`, `/api/admin/plans`, `/api/admin/video-analyses`
+  - **Threat Management**: `/api/admin/threat-types`, `/api/admin/intelligence-features`, `/api/admin/analysis-configurations` (full CRUD operations)
 - **Authentication Flow**: Replit Auth (OpenID Connect) → Session-based with PostgreSQL → User record auto-created on first login.
 - **Subscription Enforcement**: Video upload checks current period usage against plan limit before processing.
 - **Video Processing Flow**: User upload → Subscription check → Backend receives → AI background processing (frame extraction, GPT-4 Vision analysis, thumbnail storage) → Usage increment → Frontend polls for updates → Displays complete analysis.
@@ -102,6 +104,15 @@ Ask before making major changes.
 - ✅ **Built professional commercial website structure with Header and Footer**
 - ✅ **Added Features, About, and Contact pages**
 - ✅ **Implemented responsive navigation with mobile menu**
+- ✅ **Built comprehensive admin backend with dynamic threat management**:
+  - Created AdminSidebar with collapsible navigation (4 sections: Overview, User Management, Intelligence & Threats, System)
+  - Added Breadcrumb component for contextual navigation
+  - Implemented Threat Types management page (configure threat classifications)
+  - Implemented Intelligence Features management page (manage analysis capabilities)
+  - Implemented Analysis Configuration management page (fine-tune detection algorithms)
+  - Added complete CRUD API endpoints for threat management features
+  - Fixed authentication bug: upsertUser now preserves admin privileges during OIDC login
+  - Updated router to support nested admin routes
 
 ## Admin Accounts
 - **Super Admin**: alexander.miranda@noxmon.com (Password: Password123@)
