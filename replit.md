@@ -29,7 +29,13 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 3. **License Plate Recognition**: OCR-based plate reading with state identification
 4. **Frequency Analysis**: Tracks recurring vehicles and plates across video timeline
 5. **Threat Assessment**: Confidence scoring based on appearance frequency
-6. **Data Visualization**: 
+6. **PDF Report Generation**: Professional threat analysis reports with comprehensive data
+   - Analysis summary with video metadata
+   - Threat assessment overview with severity levels
+   - Vehicle detection statistics (types, colors, percentages)
+   - License plate frequency table with threat levels
+   - Detailed vehicle information with plate numbers
+7. **Data Visualization**: 
    - Vehicle grid with thumbnails
    - Sortable license plate table
    - Statistics dashboard with charts
@@ -52,6 +58,7 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 - `GET /api/video-analyses` - List all analyses
 - `GET /api/video-analyses/:id` - Get specific analysis with vehicles
 - `POST /api/video-analyses` - Create new analysis (triggers processing)
+- `GET /api/video-analyses/:id/report` - Generate and download PDF report
 
 ### Object Storage
 - `POST /api/objects/upload` - Get presigned URL for video upload
@@ -98,6 +105,26 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 
 ## Recent Changes
 
+### October 20, 2025 - PDF Report Generation
+- **📄 PDF REPORTING FEATURE**: Implemented professional threat analysis report generation
+- **PDFKit Integration**: Installed and configured pdfkit library for server-side PDF generation
+- **Report Generator Service**: Built comprehensive PDF report generator with:
+  - Analysis summary section (video info, duration, detection counts)
+  - Threat assessment overview with High/Medium/Low threat counts
+  - Vehicle detection statistics by type and color with percentages
+  - License plate frequency table with threat level indicators
+  - Detailed vehicle information with make/model, color, and plates
+  - Professional formatting with headers, footers, and page numbers
+- **Report Page UI**: Created dedicated `/reports` page with:
+  - Analysis selection dropdown for completed analyses
+  - Report preview showing all sections that will be included
+  - Download PDF button to generate and save reports
+  - Threat level visualization with color-coded badges
+  - Navigation between dashboard and reports page
+- **API Endpoint**: Added `GET /api/video-analyses/:id/report` for PDF generation
+- **User Navigation**: Added "PDF Reports" button to main dashboard header
+- **File Size Update**: Increased maximum upload limit to 750MB (frontend validation fixed)
+
 ### October 19, 2025 - Production AI Integration
 - **🚀 FULLY OPERATIONAL**: Implemented complete AI-powered video analysis pipeline
 - **Real Computer Vision**: Integrated GPT-4 Vision via Replit AI Integrations
@@ -142,6 +169,7 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 - ✅ **Actual vehicle detection** with AI vision models
 - ✅ **Real license plate OCR** reading plate numbers from frames
 - ✅ **Authentic vehicle thumbnails** - real frame captures stored in object storage
+- ✅ **PDF Report Generation** - Professional threat analysis reports
 - ✅ Video playback in analysis dashboard
 - ✅ Vehicle make/model identification (Toyota Camry, Honda Accord, etc.)
 - ✅ Color detection and analysis
@@ -152,6 +180,7 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 - ✅ Data visualization with charts and statistics
 - ✅ Background processing with automatic cleanup
 - ✅ Production-ready object storage integration
+- ✅ Report preview and download functionality
 
 ## Development Commands
 
@@ -172,10 +201,11 @@ All required environment variables are automatically configured:
 ### Phase 2 (Potential Improvements)
 - Real-time video stream processing (currently batch analysis)
 - Watchlist functionality for specific plates/vehicles with alerts
-- Export reports (PDF, CSV) for case management
+- CSV export for spreadsheet analysis
 - Multi-video batch processing for large-scale surveillance
 - Historical pattern analysis across multiple videos
 - Automated alert system for high-threat detections
+- Email delivery of PDF reports
 - User authentication and role-based access control
 - Advanced ML models (YOLO, Tesseract) for even faster processing
 - Face detection and recognition (if legally permitted)
