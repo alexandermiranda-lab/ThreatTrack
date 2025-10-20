@@ -159,18 +159,13 @@ export default function Pricing() {
                   <div className="pt-4">
                     <div className="flex items-baseline gap-2">
                       <span className="text-4xl font-bold">
-                        {formatPrice(price, billingCycle)}
+                        FREE
                       </span>
                     </div>
-                    {billingCycle === "yearly" && savings && (
-                      <p className="text-sm text-success mt-1">
-                        Save {savings}% with yearly billing
-                      </p>
-                    )}
                     <p className="text-sm text-muted-foreground mt-2">
                       {plan.videoLimit === -1 
                         ? "Unlimited videos per month"
-                        : `${plan.videoLimit} video${plan.videoLimit > 1 ? 's' : ''} per month`
+                        : `${plan.videoLimit} video${plan.videoLimit > 1 ? 's' : ''} included`
                       }
                     </p>
                   </div>
@@ -184,6 +179,13 @@ export default function Pricing() {
                         <span className="text-sm">{feature}</span>
                       </div>
                     ))}
+                  </div>
+
+                  <div className="pt-3 border-t">
+                    <p className="text-sm text-muted-foreground">
+                      {plan.videoLimit !== -1 && `$29.89/month after ${plan.videoLimit} videos`}
+                      {plan.videoLimit === -1 && "Premium unlimited plan"}
+                    </p>
                   </div>
 
                   {currentPlan ? (
