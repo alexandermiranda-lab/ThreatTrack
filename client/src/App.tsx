@@ -28,6 +28,7 @@ function Router() {
       <Route path="/contact" component={Contact} />
       
       {/* Admin routes - protected by AdminDashboard component */}
+      <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/:rest*" component={AdminDashboard} />
       
       {/* Protected routes */}
