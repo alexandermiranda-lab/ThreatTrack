@@ -470,6 +470,161 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // SECURE FILE SHARING ROUTES
+  // ============================================================================
+
+  // Create a secure file share with OTP
+  app.post("/api/user/file-shares", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { analysisId, fileUrl, fileName, fileType, recipientEmail, expirationDays } = req.body;
+
+      if (!fileUrl || !fileName || !fileType) {
+        return res.status(400).json({ error: "File URL, name, and type are required" });
+      }
+
+      // Generate OTP and encryption key
+      const otp = await secureFileShareService.generateOTP();
+      const hashedOTP = await secureFileShareService.hashOTP(otp);
+      
+      // Generate file encryption key and encrypt it
+      const fileKey = await secureFileShareService.generateFileKey();
+      const encryptedFileKey = await secureFileShareService.encryptFileKey(fileKey);
+
+      // Calculate expiration
+      const expiresAt = secureFileShareService.calculateExpirationDate(expirationDays || 7);
+
+      // Create file share record
+      const share = await storage.createSecureFileShare({
+        userId,
+        analysisId: analysisId || null,
+        fileUrl,
+        fileName,
+        fileType,
+        encryptionKey: encryptedFileKey,
+        oneTimePassword: hashedOTP,
+        recipientEmail: recipientEmail || null,
+        maxAccess: 1, // One-time access by default
+        expiresAt,
+        isActive: true,
+      });
+
+      // Return share info with OTP (only time it's ever shown)
+      res.json({
+        shareId: share.id,
+        otp,
+        expiresAt: share.expiresAt,
+        shareUrl: `/share/${share.id}`,
+      });
+    } catch (error) {
+      console.error("Error creating file share:", error);
+      res.status(500).json({ error: "Failed to create file share" });
+    }
+  });
+
+  // Get user's file shares
+  app.get("/api/user/file-shares", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const shares = await storage.getUserFileShares(userId);
+      
+      // Don't send sensitive data
+      const sanitizedShares = shares.map(share => ({
+        id: share.id,
+        fileName: share.fileName,
+        fileType: share.fileType,
+        recipientEmail: share.recipientEmail,
+        accessCount: share.accessCount,
+        maxAccess: share.maxAccess,
+        expiresAt: share.expiresAt,
+        lastAccessedAt: share.lastAccessedAt,
+        isActive: share.isActive,
+        createdAt: share.createdAt,
+      }));
+
+      res.json(sanitizedShares);
+    } catch (error) {
+      console.error("Error fetching file shares:", error);
+      res.status(500).json({ error: "Failed to fetch file shares" });
+    }
+  });
+
+  // Deactivate a file share
+  app.post("/api/user/file-shares/:shareId/deactivate", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { shareId } = req.params;
+
+      const share = await storage.getSecureFileShare(shareId);
+      if (!share) {
+        return res.status(404).json({ error: "File share not found" });
+      }
+
+      if (share.userId !== userId) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+
+      await storage.deactivateFileShare(shareId);
+      res.json({ message: "File share deactivated successfully" });
+    } catch (error) {
+      console.error("Error deactivating file share:", error);
+      res.status(500).json({ error: "Failed to deactivate file share" });
+    }
+  });
+
+  // Access a secure file share (public route - requires OTP)
+  app.post("/api/share/:shareId/access", async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      const { otp } = req.body;
+
+      if (!otp) {
+        return res.status(400).json({ error: "One-time password is required" });
+      }
+
+      const share = await storage.getSecureFileShare(shareId);
+      if (!share) {
+        return res.status(404).json({ error: "File share not found or expired" });
+      }
+
+      // Check if share is still valid
+      if (!share.isActive) {
+        return res.status(403).json({ error: "This file share has been deactivated" });
+      }
+
+      if (new Date() > new Date(share.expiresAt)) {
+        return res.status(403).json({ error: "This file share has expired" });
+      }
+
+      if (share.accessCount >= share.maxAccess) {
+        return res.status(403).json({ error: "This file share has reached its access limit" });
+      }
+
+      // Verify OTP
+      const isValid = await secureFileShareService.verifyOTP(otp, share.oneTimePassword);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid one-time password" });
+      }
+
+      // Increment access count
+      const ipAddress = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+      await storage.incrementFileShareAccess(shareId, ipAddress as string);
+
+      // Return file information (frontend will handle download)
+      res.json({
+        fileName: share.fileName,
+        fileType: share.fileType,
+        fileUrl: share.fileUrl,
+        accessCount: share.accessCount + 1,
+        maxAccess: share.maxAccess,
+      });
+    } catch (error) {
+      console.error("Error accessing file share:", error);
+      res.status(500).json({ error: "Failed to access file share" });
+    }
+  });
+
+  // ============================================================================
   // ADMIN ROUTES (Admin Only)
   // ============================================================================
 
