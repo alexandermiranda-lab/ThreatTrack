@@ -75,6 +75,19 @@ export const videoUsage = pgTable("video_usage", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// User plan overrides - custom limits per user that override subscription plan defaults
+export const userPlanOverrides = pgTable("user_plan_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  videoLimitOverride: integer("video_limit_override"), // null = use plan default, -1 = unlimited
+  featuresOverride: jsonb("features_override"), // null = use plan features, array = custom features
+  reportingFeaturesOverride: jsonb("reporting_features_override"), // null = use plan default, array = custom reporting features
+  notes: text("notes"), // admin notes about why override was applied
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: 'set null' }), // admin who created the override
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Video analysis records (updated to include user reference)
 export const videoAnalyses = pgTable("video_analyses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -168,9 +181,13 @@ export const auditLogs = pgTable("audit_logs", {
 });
 
 // Relations
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
   videoUsages: many(videoUsage),
+  planOverride: one(userPlanOverrides, {
+    fields: [users.id],
+    references: [userPlanOverrides.userId],
+  }),
   videoAnalyses: many(videoAnalyses),
   auditLogs: many(auditLogs),
 }));
@@ -193,6 +210,17 @@ export const userSubscriptionsRelations = relations(userSubscriptions, ({ one })
 export const videoUsageRelations = relations(videoUsage, ({ one }) => ({
   user: one(users, {
     fields: [videoUsage.userId],
+    references: [users.id],
+  }),
+}));
+
+export const userPlanOverridesRelations = relations(userPlanOverrides, ({ one }) => ({
+  user: one(users, {
+    fields: [userPlanOverrides.userId],
+    references: [users.id],
+  }),
+  creator: one(users, {
+    fields: [userPlanOverrides.createdBy],
     references: [users.id],
   }),
 }));
@@ -239,6 +267,12 @@ export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions
 });
 
 export const insertVideoUsageSchema = createInsertSchema(videoUsage).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUserPlanOverrideSchema = createInsertSchema(userPlanOverrides).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -294,6 +328,9 @@ export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema
 export type VideoUsage = typeof videoUsage.$inferSelect;
 export type InsertVideoUsage = z.infer<typeof insertVideoUsageSchema>;
 
+export type UserPlanOverride = typeof userPlanOverrides.$inferSelect;
+export type InsertUserPlanOverride = z.infer<typeof insertUserPlanOverrideSchema>;
+
 export type VideoAnalysis = typeof videoAnalyses.$inferSelect;
 export type InsertVideoAnalysis = z.infer<typeof insertVideoAnalysisSchema>;
 
@@ -327,6 +364,7 @@ export type AnalysisWithVehicles = VideoAnalysis & {
 export type UserWithSubscription = User & {
   subscription: (UserSubscription & { plan: SubscriptionPlan }) | null;
   videoUsage: VideoUsage | null;
+  planOverride: UserPlanOverride | null;
 };
 
 export type SubscriptionWithPlan = UserSubscription & {
