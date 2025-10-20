@@ -26,10 +26,24 @@ Ask before making major changes.
     - **User Authentication**: Replit Auth (OAuth: Google, GitHub, email/password) and Local Authentication (email/password for admins).
     - **Role-Based Access Control**: Four roles (Super Admin, Administrator, Threat Analyst, User) with distinct permissions.
     - **Subscription Management**: Three tiered pricing plans (Starter, Professional, Enterprise) with usage-based video limits and automatic enforcement.
+    - **Premium Features System**: Plan-based feature flags (allowCustomThreatSettings, allowAdvancedAnalytics, allowApiAccess, priorityProcessing).
     - **Usage Tracking**: Automatic video upload tracking per billing cycle.
     - **Super Admin Dashboard**: Full site management, including user, subscription, analytics, and pricing plan management.
     - **Protected Routes**: Authentication-aware routing for landing page vs. dashboard access.
     - **Marketing Pages**: Professional landing and pricing pages.
+- **Premium Analysis Features**:
+    - **Custom Threat Sensitivity (PREMIUM)**: Per-user threat detection settings for Professional/Enterprise plans.
+      - Configurable appearance thresholds (how many times a vehicle must appear).
+      - Time window settings (analysis duration in minutes).
+      - Following confidence thresholds (0.0-1.0 scale).
+      - Persistent vehicle alerts (automatic notifications).
+      - Custom threat indicators (user-defined patterns).
+    - **Video Metadata Tagging (ALL PLANS)**: Comprehensive metadata for all uploaded videos.
+      - Geolocation (latitude/longitude + location name).
+      - Recording date/time.
+      - Camera source identification.
+      - Weather conditions.
+      - Custom tags and notes.
 - **Enterprise Security Features**:
     - **Two-Factor Authentication (2FA)**: TOTP-based 2FA with QR code setup, backup codes (10), and flexible verification.
     - **Password Management**: Secure password change for local auth users with strong password requirements and current password verification.
@@ -45,11 +59,11 @@ Ask before making major changes.
 - **Share URL Format**: `https://whoisfollowingme.com/share/{shareId}` (production) or development equivalent
 
 ### System Design Choices
-- **Database Schema**: Tables for `users`, `subscription_plans`, `user_subscriptions`, `video_usage`, `video_analyses`, `detected_vehicles`, `license_plates`, `threat_types`, `intelligence_features`, `analysis_configurations`, and `secure_file_shares`.
-- **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Admin, and Threat Management, covering all core functionalities.
+- **Database Schema**: Tables for `users`, `subscription_plans` (with premium feature flags), `user_subscriptions`, `video_usage`, `video_analyses` (with metadata fields), `detected_vehicles`, `license_plates`, `threat_types`, `intelligence_features`, `analysis_configurations`, `secure_file_shares`, and `user_threat_settings` (premium).
+- **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Premium Features (threat settings), Video Metadata, Admin, and Threat Management, covering all core functionalities.
 - **Authentication Flow**: Replit Auth (OpenID Connect) → Session-based with PostgreSQL → User record creation on first login.
-- **Subscription Enforcement**: Video upload checks usage against plan limits.
-- **Video Processing Flow**: User upload → Subscription check → Backend processing (AI analysis, thumbnail storage) → Usage increment → Frontend updates.
+- **Subscription Enforcement**: Video upload checks usage against plan limits. Premium features gated by subscription plan flags.
+- **Video Processing Flow**: User upload → Subscription check → Backend processing (AI analysis with custom settings, thumbnail storage) → Usage increment → Frontend updates.
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.
