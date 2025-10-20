@@ -3,10 +3,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Shield, Car, FileText, TrendingUp, Zap, Lock, CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 
 export default function Landing() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen flex flex-col">
+      <Header />
       {/* Hero Section */}
       <section className="relative bg-gradient-to-br from-background via-background to-primary/5 py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
@@ -222,6 +225,8 @@ export default function Landing() {
           </Card>
         </div>
       </section>
+
+      <Footer />
     </div>
   );
 }

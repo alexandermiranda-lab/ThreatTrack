@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import type { SubscriptionPlan } from "@shared/schema";
 import { useState } from "react";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 
 export default function Pricing() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -95,8 +97,10 @@ export default function Pricing() {
   }
 
   return (
-    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <div className="flex-1 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
           <Badge variant="secondary" className="mb-4">
@@ -211,7 +215,9 @@ export default function Pricing() {
             Need a custom solution? <a href="/api/login" className="text-primary hover:underline">Contact us</a>.
           </p>
         </div>
+        </div>
       </div>
+      <Footer />
     </div>
   );
 }

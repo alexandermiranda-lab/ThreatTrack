@@ -1,0 +1,124 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Menu, Shield } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import logoUrl from "@assets/generated_images/DIA-inspired_counter-surveillance_logo_5d9992d9.png";
+
+export function Header() {
+  const { isAuthenticated } = useAuth();
+  const [isOpen, setIsOpen] = useState(false);
+
+  const navigation = isAuthenticated
+    ? [
+        { name: "Dashboard", href: "/dashboard" },
+        { name: "Upload", href: "/upload" },
+        { name: "Analyses", href: "/analyses" },
+      ]
+    : [
+        { name: "Features", href: "/features" },
+        { name: "Pricing", href: "/pricing" },
+        { name: "About", href: "/about" },
+        { name: "Contact", href: "/contact" },
+      ];
+
+  return (
+    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container flex h-16 items-center justify-between px-4">
+        {/* Logo */}
+        <Link href="/">
+          <a className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3" data-testid="link-logo">
+            <img src={logoUrl} alt="Counter-Surveillance Platform" className="h-10 w-10" />
+            <div className="flex flex-col">
+              <span className="font-bold text-lg leading-tight">VehicleThreat</span>
+              <span className="text-xs text-muted-foreground leading-tight">Intelligence Platform</span>
+            </div>
+          </a>
+        </Link>
+
+        {/* Desktop Navigation */}
+        <nav className="hidden md:flex items-center gap-6">
+          {navigation.map((item) => (
+            <Link key={item.name} href={item.href}>
+              <a
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                data-testid={`nav-${item.name.toLowerCase()}`}
+              >
+                {item.name}
+              </a>
+            </Link>
+          ))}
+        </nav>
+
+        {/* Desktop CTA */}
+        <div className="hidden md:flex items-center gap-3">
+          {isAuthenticated ? (
+            <Button asChild data-testid="button-dashboard-header">
+              <Link href="/dashboard">Dashboard</Link>
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" asChild data-testid="button-signin-header">
+                <Link href="/login">Sign In</Link>
+              </Button>
+              <Button asChild data-testid="button-getstarted-header">
+                <Link href="/pricing">Get Started</Link>
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* Mobile Menu */}
+        <Sheet open={isOpen} onOpenChange={setIsOpen}>
+          <SheetTrigger asChild className="md:hidden">
+            <Button variant="ghost" size="icon" data-testid="button-mobile-menu">
+              <Menu className="h-5 w-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="w-[300px]">
+            <div className="flex flex-col gap-6 mt-6">
+              <div className="flex items-center gap-3 pb-4 border-b">
+                <img src={logoUrl} alt="Logo" className="h-10 w-10" />
+                <div className="flex flex-col">
+                  <span className="font-bold text-base">VehicleThreat</span>
+                  <span className="text-xs text-muted-foreground">Intelligence Platform</span>
+                </div>
+              </div>
+
+              <nav className="flex flex-col gap-3">
+                {navigation.map((item) => (
+                  <Link key={item.name} href={item.href}>
+                    <a
+                      onClick={() => setIsOpen(false)}
+                      className="text-sm font-medium py-2 px-3 rounded-md hover-elevate active-elevate-2"
+                    >
+                      {item.name}
+                    </a>
+                  </Link>
+                ))}
+              </nav>
+
+              <div className="flex flex-col gap-2 pt-4 border-t">
+                {isAuthenticated ? (
+                  <Button asChild onClick={() => setIsOpen(false)}>
+                    <Link href="/dashboard">Dashboard</Link>
+                  </Button>
+                ) : (
+                  <>
+                    <Button variant="outline" asChild onClick={() => setIsOpen(false)}>
+                      <Link href="/login">Sign In</Link>
+                    </Button>
+                    <Button asChild onClick={() => setIsOpen(false)}>
+                      <Link href="/pricing">Get Started</Link>
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </header>
+  );
+}
