@@ -13,6 +13,7 @@ import { writeFile, unlink } from "fs/promises";
 import path from "path";
 import { PDFReportGenerator } from "./pdfReportGenerator";
 import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
+import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdministrator, isThreatAnalyst } from "./localAuth";
 
 // Configure multer for memory storage
 const upload = multer({
@@ -23,8 +24,9 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Setup Replit Auth (required for user authentication)
+  // Setup authentication (both Replit Auth and Local Auth)
   await setupAuth(app);
+  setupLocalAuth(app);
   
   const objectStorageService = new ObjectStorageService();
 
@@ -32,17 +34,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AUTH ROUTES
   // ============================================================================
 
-  // Get current user (authenticated)
-  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+  // Get current user (supports both Replit Auth and Local Auth)
+  app.get('/api/auth/user', async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUserWithSubscription(userId);
-      res.json(user);
+      // Check if authenticated via passport (local or session)
+      if (req.isAuthenticated && req.isAuthenticated()) {
+        const user = await storage.getUserWithSubscription(req.user.id);
+        return res.json(user);
+      }
+      
+      // Check if authenticated via Replit Auth
+      if (req.user?.claims?.sub) {
+        const userId = req.user.claims.sub;
+        const user = await storage.getUserWithSubscription(userId);
+        return res.json(user);
+      }
+
+      res.status(401).json({ message: "Unauthorized" });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
   });
+
+  // Combined authentication middleware (works with both auth methods)
+  const isAuthenticatedCombined = (req: any, res: any, next: any) => {
+    // Check passport authentication (local)
+    if (req.isAuthenticated && req.isAuthenticated()) {
+      return next();
+    }
+    // Check Replit Auth
+    if (req.user?.claims?.sub) {
+      return next();
+    }
+    res.status(401).json({ error: "Unauthorized" });
+  };
+
+  // Combined admin check
+  const isAdminCombined = (req: any, res: any, next: any) => {
+    const user = req.user;
+    // Check local auth user
+    if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.isAdmin)) {
+      return next();
+    }
+    // Check Replit Auth user  
+    if (req.user?.claims?.sub) {
+      // For Replit Auth, we need to check the database
+      return isAdmin(req, res, next);
+    }
+    res.status(403).json({ error: "Forbidden - Admin access required" });
+  };
 
   // ============================================================================
   // SUBSCRIPTION PLAN ROUTES (Public)
@@ -78,9 +119,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================================
 
   // Get user's current subscription
-  app.get("/api/user/subscription", isAuthenticated, async (req: any, res) => {
+  app.get("/api/user/subscription", isAuthenticatedCombined, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
       const subscription = await storage.getUserSubscription(userId);
       res.json(subscription);
     } catch (error) {
@@ -90,9 +131,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create/Update user subscription (placeholder for Square integration)
-  app.post("/api/user/subscription", isAuthenticated, async (req: any, res) => {
+  app.post("/api/user/subscription", isAuthenticatedCombined, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
       const { planId, billingCycle } = req.body;
 
       if (!planId || !billingCycle) {
@@ -127,9 +168,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Cancel user subscription
-  app.post("/api/user/subscription/cancel", isAuthenticated, async (req: any, res) => {
+  app.post("/api/user/subscription/cancel", isAuthenticatedCombined, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
       const subscription = await storage.getUserSubscription(userId);
       
       if (!subscription) {
@@ -145,9 +186,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get user's video usage
-  app.get("/api/user/usage", isAuthenticated, async (req: any, res) => {
+  app.get("/api/user/usage", isAuthenticatedCombined, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
       const usage = await storage.getCurrentVideoUsage(userId);
       const subscription = await storage.getUserSubscription(userId);
       
@@ -171,7 +212,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================================
 
   // Get all users (admin only)
-  app.get("/api/admin/users", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/admin/users", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const users = await storage.getAllUsers();
       res.json(users);
@@ -182,7 +223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user admin status (admin only)
-  app.patch("/api/admin/users/:userId/admin", isAuthenticated, isAdmin, async (req, res) => {
+  app.patch("/api/admin/users/:userId/admin", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const { isAdmin: makeAdmin } = req.body;
       await storage.updateUserAdmin(req.params.userId, makeAdmin);
@@ -194,7 +235,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all subscriptions (admin only)
-  app.get("/api/admin/subscriptions", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/admin/subscriptions", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const subscriptions = await storage.getAllUserSubscriptions();
       res.json(subscriptions);
@@ -205,7 +246,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all subscription plans (admin only - includes inactive)
-  app.get("/api/admin/plans", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/admin/plans", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const plans = await storage.getAllSubscriptionPlans();
       res.json(plans);
@@ -216,7 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create subscription plan (admin only)
-  app.post("/api/admin/plans", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/admin/plans", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const validation = insertSubscriptionPlanSchema.safeParse(req.body);
       if (!validation.success) {
@@ -232,7 +273,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update subscription plan (admin only)
-  app.patch("/api/admin/plans/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.patch("/api/admin/plans/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       await storage.updateSubscriptionPlan(req.params.id, req.body);
       res.json({ message: "Plan updated successfully" });
@@ -243,7 +284,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete subscription plan (admin only)
-  app.delete("/api/admin/plans/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.delete("/api/admin/plans/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       await storage.deleteSubscriptionPlan(req.params.id);
       res.json({ message: "Plan deleted successfully" });
@@ -254,7 +295,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all video analyses (admin only)
-  app.get("/api/admin/video-analyses", isAuthenticated, isAdmin, async (req, res) => {
+  app.get("/api/admin/video-analyses", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const analyses = await storage.getAllVideoAnalyses();
       res.json(analyses);
@@ -283,13 +324,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Upload video file directly and create analysis
-  app.post("/api/video-upload", upload.single('video'), isAuthenticated, async (req: any, res) => {
+  app.post("/api/video-upload", upload.single('video'), isAuthenticatedCombined, async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
 
       // Check subscription and video limits
       const subscription = await storage.getUserSubscription(userId);
@@ -357,9 +398,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all video analyses (for current user)
-  app.get("/api/video-analyses", isAuthenticated, async (req: any, res) => {
+  app.get("/api/video-analyses", isAuthenticatedCombined, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
       const analyses = await storage.getVideoAnalysesByUserId(userId);
       res.json(analyses);
     } catch (error) {

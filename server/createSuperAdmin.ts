@@ -58,8 +58,11 @@ async function createSuperAdmin() {
   }
 }
 
-// Run if called directly
-if (require.main === module) {
+export { createSuperAdmin };
+
+// Run if called directly (ES module)
+const isMainModule = import.meta.url === `file://${process.argv[1]}`;
+if (isMainModule) {
   createSuperAdmin()
     .then(() => process.exit(0))
     .catch((error) => {
@@ -67,5 +70,3 @@ if (require.main === module) {
       process.exit(1);
     });
 }
-
-export { createSuperAdmin };
