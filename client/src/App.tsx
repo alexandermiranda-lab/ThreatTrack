@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { UserLayout } from "@/components/UserLayout";
 import Landing from "@/pages/landing";
 import Features from "@/pages/features";
 import Pricing from "@/pages/pricing";
@@ -15,6 +16,9 @@ import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin";
 import Home from "@/pages/Home";
 import ReportPage from "@/pages/ReportPage";
+import AnalysesPage from "@/pages/user/AnalysesPage";
+import SubscriptionPage from "@/pages/user/SubscriptionPage";
+import SettingsPage from "@/pages/user/SettingsPage";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -33,17 +37,37 @@ function Router() {
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/:rest*" component={AdminDashboard} />
       
-      {/* Protected routes */}
+      {/* Protected user routes with UserLayout */}
       <Route path="/pricing" component={Pricing} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/upload" component={Home} />
-      <Route path="/analysis/:id" component={Home} />
-      <Route path="/analyses" component={Home} />
-      <Route path="/reports" component={ReportPage} />
+      <Route path="/dashboard">
+        <UserLayout><Dashboard /></UserLayout>
+      </Route>
+      <Route path="/upload">
+        <UserLayout><Home /></UserLayout>
+      </Route>
+      <Route path="/analysis/:id">
+        <UserLayout><Home /></UserLayout>
+      </Route>
+      <Route path="/analyses">
+        <UserLayout><AnalysesPage /></UserLayout>
+      </Route>
+      <Route path="/reports">
+        <UserLayout><ReportPage /></UserLayout>
+      </Route>
+      <Route path="/subscription">
+        <UserLayout><SubscriptionPage /></UserLayout>
+      </Route>
+      <Route path="/settings">
+        <UserLayout><SettingsPage /></UserLayout>
+      </Route>
       
       {/* Home route - shows Landing if not authenticated, Dashboard if authenticated */}
       <Route path="/">
-        {!isLoading && isAuthenticated ? <Dashboard /> : <Landing />}
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><Dashboard /></UserLayout>
+        ) : (
+          <Landing />
+        )}
       </Route>
       
       <Route component={NotFound} />
