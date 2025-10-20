@@ -92,7 +92,7 @@ export function Footer() {
               <li className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Mail className="h-4 w-4 flex-shrink-0" />
                 <span className="hover:text-foreground transition-colors cursor-pointer">
-                  support@vehiclethreat.com
+                  support@whoisfollowingme.com
                 </span>
               </li>
               <li className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -50,8 +50,8 @@ export default function Contact() {
                       <Mail className="w-5 h-5 text-primary mt-0.5" />
                       <div>
                         <p className="font-medium text-sm mb-1">Email</p>
-                        <a href="mailto:support@vehiclethreat.com" className="text-sm text-muted-foreground hover:text-foreground">
-                          support@vehiclethreat.com
+                        <a href="mailto:support@whoisfollowingme.com" className="text-sm text-muted-foreground hover:text-foreground">
+                          support@whoisfollowingme.com
                         </a>
                       </div>
                     </div>
@@ -87,8 +87,8 @@ export default function Contact() {
                     <p className="text-sm text-muted-foreground mb-4">
                       Looking for custom solutions or volume pricing? Contact our enterprise team.
                     </p>
-                    <a href="mailto:enterprise@vehiclethreat.com" className="text-sm text-primary hover:underline">
-                      enterprise@vehiclethreat.com
+                    <a href="mailto:enterprise@whoisfollowingme.com" className="text-sm text-primary hover:underline">
+                      enterprise@whoisfollowingme.com
                     </a>
                   </CardContent>
                 </Card>
@@ -177,7 +177,7 @@ export default function Contact() {
                 <CardContent className="pt-6">
                   <h3 className="font-semibold mb-2">Can I schedule a demo?</h3>
                   <p className="text-sm text-muted-foreground">
-                    Absolutely. Email us at demo@vehiclethreat.com to schedule a personalized
+                    Absolutely. Email us at demo@whoisfollowingme.com to schedule a personalized
                     demonstration of our platform with one of our security experts.
                   </p>
                 </CardContent>
