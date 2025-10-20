@@ -39,7 +39,10 @@ Ask before making major changes.
 - **Real-time Updates**: Progress tracking during video processing.
 
 #### Commercial SaaS Features
-- **User Authentication**: Replit Auth with support for Google, GitHub, and email/password login.
+- **User Authentication**: 
+  - **Replit Auth** (OAuth): Google, GitHub, and email/password login for standard users
+  - **Local Authentication**: Email/password login for admin accounts and internal users
+  - **Role-Based Access Control**: Four user roles (Super Admin, Administrator, Threat Analyst, User)
 - **Subscription Management**: Three tiered pricing plans with automatic video limit enforcement.
   - **Starter**: $29/month (5 videos/month) - Entry-level plan for small teams
   - **Professional**: $99/month (20 videos/month) - Advanced features for growing businesses
@@ -47,10 +50,15 @@ Ask before making major changes.
 - **Usage Tracking**: Automatic tracking of video uploads per billing cycle with remaining quota display.
 - **Payment Integration**: Square payment system ready for configuration (currently stubbed for development).
 - **Super Admin Dashboard**: Complete site management including:
-  - User management with admin role assignment
+  - User management with role assignment (Super Admin, Administrator, Threat Analyst, User)
   - Subscription overview and management
   - Site-wide analytics (total users, active subscriptions, video analyses)
   - Pricing plan management
+- **Role Permissions**:
+  - **Super Admin**: Full system access, user/role management, pricing plan configuration
+  - **Administrator**: User management, subscription viewing, analytics access (no pricing changes)
+  - **Threat Analyst**: Advanced analysis features, enhanced reporting (no admin access)
+  - **User**: Standard video upload and analysis (subject to subscription limits)
 - **Protected Routes**: Authentication-aware routing that shows landing page to visitors and dashboard to authenticated users.
 - **Landing Page**: Professional marketing site with feature highlights, how-it-works section, and CTAs.
 - **Pricing Page**: Dynamic pricing display with monthly/yearly toggle (20% yearly discount).
@@ -79,11 +87,19 @@ Ask before making major changes.
 - **PDFKit**: For server-side PDF generation.
 
 ## Recent Changes (October 20, 2025)
-- ✅ Implemented complete authentication system using Replit Auth
+- ✅ Implemented complete authentication system using Replit Auth and Local Auth
 - ✅ Built subscription management with three pricing tiers
 - ✅ Created Super Admin dashboard for site management
+- ✅ **Added role-based access control (Super Admin, Administrator, Threat Analyst, User)**
+- ✅ **Created Super Admin account (alexander.miranda@noxmon.com)**
+- ✅ **Implemented dual authentication: OAuth (Replit Auth) + Local (email/password)**
 - ✅ Added usage tracking and subscription-based video limits
-- ✅ Built commercial frontend (landing page, pricing page, user dashboard)
+- ✅ Built commercial frontend (landing page, pricing page, user dashboard, login page)
 - ✅ Implemented protected routing based on authentication status
 - ✅ Added seed script for initial pricing plans
 - ✅ Integrated Square payment system (ready for API key configuration)
+
+## Admin Accounts
+- **Super Admin**: alexander.miranda@noxmon.com (Password: Password123@)
+  - Login at: `/login` using local authentication
+  - Full system access and configuration permissions
