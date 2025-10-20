@@ -43,6 +43,7 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
   updateUserAdmin(userId: string, isAdmin: boolean): Promise<void>;
+  updateUserRole(userId: string, role: string): Promise<void>;
   getUserWithSubscription(userId: string): Promise<UserWithSubscription | undefined>;
 
   // Subscription Plans
@@ -123,6 +124,13 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(users)
       .set({ isAdmin, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  async updateUserRole(userId: string, role: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ role, updatedAt: new Date() })
       .where(eq(users.id, userId));
   }
 

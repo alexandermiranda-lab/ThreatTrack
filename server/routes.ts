@@ -234,6 +234,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update user role (admin only)
+  app.patch("/api/admin/users/:userId/role", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const { role } = req.body;
+      await storage.updateUserRole(req.params.userId, role);
+      res.json({ message: "User role updated" });
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ error: "Failed to update user role" });
+    }
+  });
+
   // Get all subscriptions (admin only)
   app.get("/api/admin/subscriptions", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {

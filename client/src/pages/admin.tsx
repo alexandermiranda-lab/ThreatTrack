@@ -13,6 +13,9 @@ import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
 import ThreatTypesPage from "@/pages/admin/ThreatTypesPage";
 import IntelligenceFeaturesPage from "@/pages/admin/IntelligenceFeaturesPage";
 import AnalysisConfigPage from "@/pages/admin/AnalysisConfigPage";
+import UsersPage from "@/pages/admin/UsersPage";
+import SubscriptionsPage from "@/pages/admin/SubscriptionsPage";
+import VideoAnalysesPage from "@/pages/admin/VideoAnalysesPage";
 
 const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin": { title: "Dashboard" },
@@ -126,29 +129,14 @@ export default function AdminDashboard() {
           <main className="flex-1 overflow-y-auto p-6">
             <Switch>
               <Route path="/admin" component={AdminDashboardPage} />
+              <Route path="/admin/users" component={UsersPage} />
+              <Route path="/admin/subscriptions" component={SubscriptionsPage} />
+              <Route path="/admin/analyses" component={VideoAnalysesPage} />
               <Route path="/admin/threat-types" component={ThreatTypesPage} />
               <Route path="/admin/features" component={IntelligenceFeaturesPage} />
               <Route path="/admin/analysis-config" component={AnalysisConfigPage} />
               
               {/* Placeholder routes for future pages */}
-              <Route path="/admin/users">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">User Management</h2>
-                  <p className="text-muted-foreground">Coming soon - Manage users and roles</p>
-                </div>
-              </Route>
-              <Route path="/admin/subscriptions">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">Subscriptions</h2>
-                  <p className="text-muted-foreground">Coming soon - Monitor subscriptions and billing</p>
-                </div>
-              </Route>
-              <Route path="/admin/analyses">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">Video Analyses</h2>
-                  <p className="text-muted-foreground">Coming soon - View all analysis results</p>
-                </div>
-              </Route>
               <Route path="/admin/activity">
                 <div className="text-center py-12">
                   <h2 className="text-2xl font-bold mb-2">Activity Logs</h2>
@@ -159,18 +147,6 @@ export default function AdminDashboard() {
                 <div className="text-center py-12">
                   <h2 className="text-2xl font-bold mb-2">Reports</h2>
                   <p className="text-muted-foreground">Coming soon - Generate system reports</p>
-                </div>
-              </Route>
-              <Route path="/admin/database">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">Database Management</h2>
-                  <p className="text-muted-foreground">Coming soon - Database health and backups</p>
-                </div>
-              </Route>
-              <Route path="/admin/notifications">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">Notifications</h2>
-                  <p className="text-muted-foreground">Coming soon - System alerts and notifications</p>
                 </div>
               </Route>
             </Switch>
