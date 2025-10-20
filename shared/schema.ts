@@ -197,34 +197,6 @@ export const auditLogs = pgTable("audit_logs", {
   timestamp: timestamp("timestamp").notNull().defaultNow(),
 });
 
-// User threat settings - customizable threat detection parameters (PREMIUM FEATURE)
-export const userThreatSettings = pgTable("user_threat_settings", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
-  // Frequency thresholds
-  highThreatFrequency: integer("high_threat_frequency").notNull().default(5), // appearances for high threat (default: 5)
-  mediumThreatFrequency: integer("medium_threat_frequency").notNull().default(3), // appearances for medium threat (default: 3)
-  lowThreatFrequency: integer("low_threat_frequency").notNull().default(2), // appearances for low threat (default: 2)
-  // Following pattern detection
-  followingPatternMinFrames: integer("following_pattern_min_frames").notNull().default(3), // min consecutive frames (default: 3)
-  followingConfidenceThreshold: real("following_confidence_threshold").notNull().default(0.75), // 0.0-1.0 (default: 0.75)
-  // Sensitivity settings
-  detectionSensitivity: text("detection_sensitivity").notNull().default('medium'), // 'low', 'medium', 'high', 'maximum'
-  plateRecognitionMinConfidence: real("plate_recognition_min_confidence").notNull().default(0.7), // min confidence for plate detection
-  vehicleMatchingThreshold: real("vehicle_matching_threshold").notNull().default(0.85), // threshold for matching same vehicle
-  // Time-based analysis
-  surveillanceTimeWindow: integer("surveillance_time_window").notNull().default(300), // seconds to consider surveillance (default: 5 min)
-  persistentPresenceThreshold: integer("persistent_presence_threshold").notNull().default(600), // seconds for persistent presence
-  // Alert preferences
-  alertOnHighThreat: boolean("alert_on_high_threat").notNull().default(true),
-  alertOnFollowingPattern: boolean("alert_on_following_pattern").notNull().default(true),
-  alertOnPersistentVehicle: boolean("alert_on_persistent_vehicle").notNull().default(false),
-  // Custom threat indicators
-  customIndicators: jsonb("custom_indicators").default(sql`'[]'::jsonb`), // user-defined threat patterns
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
-
 // Secure file shares - one-time password protected file sharing
 export const secureFileShares = pgTable("secure_file_shares", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -264,10 +236,6 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   planOverride: one(userPlanOverrides, {
     fields: [users.id],
     references: [userPlanOverrides.userId],
-  }),
-  threatSettings: one(userThreatSettings, {
-    fields: [users.id],
-    references: [userThreatSettings.userId],
   }),
   preferences: one(userPreferences, {
     fields: [users.id],
@@ -409,12 +377,6 @@ export const insertSecureFileShareSchema = createInsertSchema(secureFileShares).
   accessCount: true,
 });
 
-export const insertUserThreatSettingsSchema = createInsertSchema(userThreatSettings).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
 export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({
   id: true,
   createdAt: true,
@@ -471,9 +433,6 @@ export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 export type SecureFileShare = typeof secureFileShares.$inferSelect;
 export type InsertSecureFileShare = z.infer<typeof insertSecureFileShareSchema>;
-
-export type UserThreatSettings = typeof userThreatSettings.$inferSelect;
-export type InsertUserThreatSettings = z.infer<typeof insertUserThreatSettingsSchema>;
 
 export type UserPreferences = typeof userPreferences.$inferSelect;
 export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;

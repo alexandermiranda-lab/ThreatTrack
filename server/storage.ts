@@ -11,7 +11,6 @@ import {
   intelligenceFeatures,
   analysisConfigurations,
   secureFileShares,
-  userThreatSettings,
   userPreferences,
   type User,
   type UpsertUser,
@@ -37,8 +36,6 @@ import {
   type InsertAnalysisConfiguration,
   type SecureFileShare,
   type InsertSecureFileShare,
-  type UserThreatSettings,
-  type InsertUserThreatSettings,
   type UserPreferences,
   type InsertUserPreferences,
   type VideoMetadata,
@@ -119,10 +116,6 @@ export interface IStorage {
   incrementFileShareAccess(id: string, ipAddress: string): Promise<void>;
   deactivateFileShare(id: string): Promise<void>;
   cleanupExpiredFileShares(): Promise<void>;
-
-  // User Threat Settings (Premium Feature)
-  getUserThreatSettings(userId: string): Promise<UserThreatSettings | undefined>;
-  upsertUserThreatSettings(userId: string, settings: Partial<InsertUserThreatSettings>): Promise<UserThreatSettings>;
   
   // User Preferences
   getUserPreferences(userId: string): Promise<UserPreferences | undefined>;
@@ -669,45 +662,6 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(secureFileShares)
       .where(lte(secureFileShares.expiresAt, now));
-  }
-
-  // User Threat Settings (Premium Feature)
-  async getUserThreatSettings(userId: string): Promise<UserThreatSettings | undefined> {
-    const [settings] = await db
-      .select()
-      .from(userThreatSettings)
-      .where(eq(userThreatSettings.userId, userId));
-    return settings;
-  }
-
-  async upsertUserThreatSettings(
-    userId: string,
-    settingsData: Partial<InsertUserThreatSettings>
-  ): Promise<UserThreatSettings> {
-    const existing = await this.getUserThreatSettings(userId);
-
-    if (existing) {
-      // Update existing settings
-      const [updated] = await db
-        .update(userThreatSettings)
-        .set({
-          ...settingsData,
-          updatedAt: new Date(),
-        })
-        .where(eq(userThreatSettings.userId, userId))
-        .returning();
-      return updated;
-    } else {
-      // Create new settings with defaults
-      const [created] = await db
-        .insert(userThreatSettings)
-        .values({
-          userId,
-          ...settingsData,
-        })
-        .returning();
-      return created;
-    }
   }
 
   // User Preferences
