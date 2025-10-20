@@ -12,6 +12,7 @@ import {
   analysisConfigurations,
   secureFileShares,
   userThreatSettings,
+  userPreferences,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -38,6 +39,8 @@ import {
   type InsertSecureFileShare,
   type UserThreatSettings,
   type InsertUserThreatSettings,
+  type UserPreferences,
+  type InsertUserPreferences,
   type VideoMetadata,
   type AnalysisWithVehicles,
   type VehicleWithPlates,
@@ -120,6 +123,10 @@ export interface IStorage {
   // User Threat Settings (Premium Feature)
   getUserThreatSettings(userId: string): Promise<UserThreatSettings | undefined>;
   upsertUserThreatSettings(userId: string, settings: Partial<InsertUserThreatSettings>): Promise<UserThreatSettings>;
+  
+  // User Preferences
+  getUserPreferences(userId: string): Promise<UserPreferences | undefined>;
+  upsertUserPreferences(userId: string, preferences: Partial<InsertUserPreferences>): Promise<UserPreferences>;
   
   // Video Metadata Management
   updateVideoMetadata(analysisId: string, metadata: VideoMetadata): Promise<void>;
@@ -697,6 +704,45 @@ export class DatabaseStorage implements IStorage {
         .values({
           userId,
           ...settingsData,
+        })
+        .returning();
+      return created;
+    }
+  }
+
+  // User Preferences
+  async getUserPreferences(userId: string): Promise<UserPreferences | undefined> {
+    const [preferences] = await db
+      .select()
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId));
+    return preferences;
+  }
+
+  async upsertUserPreferences(
+    userId: string,
+    preferencesData: Partial<InsertUserPreferences>
+  ): Promise<UserPreferences> {
+    const existing = await this.getUserPreferences(userId);
+
+    if (existing) {
+      // Update existing preferences
+      const [updated] = await db
+        .update(userPreferences)
+        .set({
+          ...preferencesData,
+          updatedAt: new Date(),
+        })
+        .where(eq(userPreferences.userId, userId))
+        .returning();
+      return updated;
+    } else {
+      // Create new preferences with defaults
+      const [created] = await db
+        .insert(userPreferences)
+        .values({
+          userId,
+          ...preferencesData,
         })
         .returning();
       return created;
