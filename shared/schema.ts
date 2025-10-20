@@ -15,14 +15,20 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
-// User storage table (required for Replit Auth)
+// User roles enum
+export const userRoleEnum = ["super_admin", "administrator", "threat_analyst", "user"] as const;
+export type UserRole = typeof userRoleEnum[number];
+
+// User storage table (supports both Replit Auth and local authentication)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey(),
   email: varchar("email").unique(),
+  passwordHash: varchar("password_hash"), // for local authentication, null for OAuth users
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  isAdmin: boolean("is_admin").notNull().default(false),
+  role: text("role").notNull().default("user"), // 'super_admin', 'administrator', 'threat_analyst', 'user'
+  isAdmin: boolean("is_admin").notNull().default(false), // kept for backward compatibility
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
