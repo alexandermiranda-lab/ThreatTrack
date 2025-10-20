@@ -14,6 +14,9 @@ import path from "path";
 import { PDFReportGenerator } from "./pdfReportGenerator";
 import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdministrator, isThreatAnalyst } from "./localAuth";
+import { twoFactorAuthService } from "./twoFactorAuth";
+import { secureFileShareService } from "./secureFileShare";
+import bcrypt from "bcryptjs";
 
 // Configure multer for memory storage
 const upload = multer({
@@ -236,6 +239,233 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching usage:", error);
       res.status(500).json({ error: "Failed to fetch usage" });
+    }
+  });
+
+  // ============================================================================
+  // SECURITY ROUTES (Password & 2FA)
+  // ============================================================================
+
+  // Change password (local auth users only)
+  app.post("/api/user/change-password", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { currentPassword, newPassword } = req.body;
+
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ error: "Current and new password are required" });
+      }
+
+      if (newPassword.length < 8) {
+        return res.status(400).json({ error: "Password must be at least 8 characters long" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || !user.passwordHash) {
+        return res.status(400).json({ error: "Password change not available for OAuth users" });
+      }
+
+      // Verify current password
+      const isValid = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!isValid) {
+        return res.status(401).json({ error: "Current password is incorrect" });
+      }
+
+      // Hash new password
+      const newPasswordHash = await bcrypt.hash(newPassword, 10);
+      await storage.updateUserPassword(userId, newPasswordHash);
+
+      res.json({ message: "Password changed successfully" });
+    } catch (error) {
+      console.error("Error changing password:", error);
+      res.status(500).json({ error: "Failed to change password" });
+    }
+  });
+
+  // Get 2FA status
+  app.get("/api/user/2fa/status", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const status = await storage.get2FAStatus(userId);
+      
+      // Don't send secret to frontend
+      res.json({
+        enabled: status.enabled,
+        hasBackupCodes: status.backupCodes && status.backupCodes.length > 0,
+      });
+    } catch (error) {
+      console.error("Error fetching 2FA status:", error);
+      res.status(500).json({ error: "Failed to fetch 2FA status" });
+    }
+  });
+
+  // Setup 2FA (generate secret and QR code)
+  app.post("/api/user/2fa/setup", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user || !user.email) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Check if 2FA is already enabled
+      const status = await storage.get2FAStatus(userId);
+      if (status.enabled) {
+        return res.status(400).json({ error: "2FA is already enabled" });
+      }
+
+      // Generate new secret
+      const { secret, qrCodeDataURL, backupCodes } = await twoFactorAuthService.generateSecret(user.email);
+
+      // Save secret (but not enable yet - user must verify first)
+      await storage.update2FASecret(userId, secret, false, backupCodes);
+
+      res.json({
+        qrCode: qrCodeDataURL,
+        secret,
+        backupCodes,
+      });
+    } catch (error) {
+      console.error("Error setting up 2FA:", error);
+      res.status(500).json({ error: "Failed to setup 2FA" });
+    }
+  });
+
+  // Enable 2FA (verify token and enable)
+  app.post("/api/user/2fa/enable", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { token } = req.body;
+
+      if (!token) {
+        return res.status(400).json({ error: "Verification token is required" });
+      }
+
+      // Get current 2FA status
+      const status = await storage.get2FAStatus(userId);
+      if (status.enabled) {
+        return res.status(400).json({ error: "2FA is already enabled" });
+      }
+
+      if (!status.secret) {
+        return res.status(400).json({ error: "2FA setup not started. Call /api/user/2fa/setup first" });
+      }
+
+      // Verify token
+      const isValid = twoFactorAuthService.verifyToken(status.secret, token);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid verification token" });
+      }
+
+      // Enable 2FA
+      await storage.update2FASecret(userId, status.secret, true, status.backupCodes || []);
+
+      res.json({ message: "2FA enabled successfully" });
+    } catch (error) {
+      console.error("Error enabling 2FA:", error);
+      res.status(500).json({ error: "Failed to enable 2FA" });
+    }
+  });
+
+  // Disable 2FA (verify current password or token)
+  app.post("/api/user/2fa/disable", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { password, token } = req.body;
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const status = await storage.get2FAStatus(userId);
+      if (!status.enabled) {
+        return res.status(400).json({ error: "2FA is not enabled" });
+      }
+
+      // Verify either password (for local auth) or token
+      if (user.passwordHash && password) {
+        const isValid = await bcrypt.compare(password, user.passwordHash);
+        if (!isValid) {
+          return res.status(401).json({ error: "Invalid password" });
+        }
+      } else if (token) {
+        const isValid = twoFactorAuthService.verifyToken(status.secret!, token);
+        if (!isValid) {
+          return res.status(401).json({ error: "Invalid token" });
+        }
+      } else {
+        return res.status(400).json({ error: "Password or token required to disable 2FA" });
+      }
+
+      // Disable 2FA
+      await storage.update2FASecret(userId, null, false);
+
+      res.json({ message: "2FA disabled successfully" });
+    } catch (error) {
+      console.error("Error disabling 2FA:", error);
+      res.status(500).json({ error: "Failed to disable 2FA" });
+    }
+  });
+
+  // Verify 2FA token (for login)
+  app.post("/api/user/2fa/verify", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { token } = req.body;
+
+      if (!token) {
+        return res.status(400).json({ error: "Token is required" });
+      }
+
+      const status = await storage.get2FAStatus(userId);
+      if (!status.enabled || !status.secret) {
+        return res.status(400).json({ error: "2FA is not enabled" });
+      }
+
+      // Try verifying as TOTP token first
+      let isValid = twoFactorAuthService.verifyToken(status.secret, token);
+
+      // If TOTP fails, try as backup code
+      if (!isValid && status.backupCodes && status.backupCodes.length > 0) {
+        const result = twoFactorAuthService.verifyBackupCode(status.backupCodes, token);
+        if (result.valid && result.remainingCodes) {
+          // Update backup codes (remove used one)
+          await storage.use2FABackupCode(userId, result.remainingCodes);
+          isValid = true;
+        }
+      }
+
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid token" });
+      }
+
+      res.json({ valid: true });
+    } catch (error) {
+      console.error("Error verifying 2FA token:", error);
+      res.status(500).json({ error: "Failed to verify token" });
+    }
+  });
+
+  // Regenerate backup codes
+  app.post("/api/user/2fa/backup-codes/regenerate", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+
+      const status = await storage.get2FAStatus(userId);
+      if (!status.enabled) {
+        return res.status(400).json({ error: "2FA is not enabled" });
+      }
+
+      // Generate new backup codes
+      const backupCodes = twoFactorAuthService.generateBackupCodes();
+      await storage.update2FASecret(userId, status.secret, true, backupCodes);
+
+      res.json({ backupCodes });
+    } catch (error) {
+      console.error("Error regenerating backup codes:", error);
+      res.status(500).json({ error: "Failed to regenerate backup codes" });
     }
   });
 
