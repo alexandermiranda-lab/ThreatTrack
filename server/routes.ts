@@ -65,13 +65,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if authenticated via passport (local or session)
       if (req.isAuthenticated && req.isAuthenticated()) {
         const user = await storage.getUserWithSubscription(req.user.id);
+        if (!user) {
+          console.error(`User not found in database: ${req.user.id}`);
+          return res.status(404).json({ message: "User not found" });
+        }
         return res.json(user);
       }
       
       // Check if authenticated via Replit Auth
       if (req.user?.claims?.sub) {
         const userId = req.user.claims.sub;
+        console.log(`Fetching user with ID: ${userId}`);
         const user = await storage.getUserWithSubscription(userId);
+        if (!user) {
+          console.error(`User not found in database: ${userId}`);
+          return res.status(404).json({ message: "User not found" });
+        }
         return res.json(user);
       }
 
