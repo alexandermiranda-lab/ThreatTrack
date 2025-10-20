@@ -4,6 +4,19 @@
 A commercial SaaS application for AI-powered vehicle threat analysis from surveillance footage. The platform uses GPT-4 Vision for vehicle detection, license plate recognition, and behavioral pattern analysis. Key capabilities include dual authentication (Replit Auth + local), role-based access control (4 roles), three tiered pricing plans with usage-based limits, Square payment integration, and a comprehensive Super Admin backend for complete site management. It offers enterprise-grade security features like two-factor authentication (2FA) with TOTP and backup codes, password management for local auth users, and secure file sharing with one-time passwords and AES-256-GCM encryption. The project aims to provide an advanced, secure, and scalable solution for commercial vehicle threat analysis.
 
 ## Recent Changes (October 2025)
+- **UI/UX Improvements** (Latest - October 20, 2025):
+  - Removed ChevronRight arrows from Analysis submenu items in sidebar for cleaner navigation
+  - Completely redesigned AnalysesPage for better usability:
+    - Replaced large 4-card stats grid with compact inline statistics
+    - Streamlined header with condensed information
+    - Simplified filters into single clean row
+    - More scannable analysis cards with better visual hierarchy
+    - Removed complex grouping UI while maintaining sort preferences
+  - **Removed Features**: Eliminated userThreatSettings (threat detection management) feature
+    - Removed configurable threat detection parameters (occurrences, confidence thresholds)
+    - Simplified database schema by removing `user_threat_settings` table
+    - Removed related API endpoints: GET/PUT /api/threat-settings
+    - Cleaner codebase focused on core threat analysis functionality
 - **Analysis Display Preferences**: Added comprehensive user preferences system for customizing analysis display:
   - Grouping options: None, By Date, By Month, By Year, By Status
   - Sorting options: Newest First, Oldest First, Name (A-Z), Name (Z-A)
@@ -15,7 +28,7 @@ A commercial SaaS application for AI-powered vehicle threat analysis from survei
   - Dedicated video streaming endpoint with proper MIME types
   - ResizableVideoPlayer component ready for integration
   - Built with react-rnd for future resizable video player features
-- **Sidebar Navigation Redesign**: Changed "My Analyses" to "Analysis" with nested sub-menu displaying up to 5 recent completed analyses using Shadcn SidebarMenuSub components
+- **Sidebar Navigation Redesign**: Changed "My Analyses" to "Analysis" with nested sub-menu displaying up to 5 recent completed analyses using Shadcn SidebarMenuSub components (arrows removed for cleaner look)
 - **Comprehensive Threats Page**: Created feature-rich threat management page with 7 tabs:
   - Threats: Real-time threat detection based on vehicle appearance frequency (3+ = threat)
   - Sharing: Internal/external sharing capabilities with OTP-protected links
@@ -56,12 +69,6 @@ Ask before making major changes.
     - **Protected Routes**: Authentication-aware routing for landing page vs. dashboard access.
     - **Marketing Pages**: Professional landing and pricing pages.
 - **Premium Analysis Features**:
-    - **Custom Threat Sensitivity (PREMIUM)**: Per-user threat detection settings for Professional/Enterprise plans.
-      - Configurable appearance thresholds (how many times a vehicle must appear).
-      - Time window settings (analysis duration in minutes).
-      - Following confidence thresholds (0.0-1.0 scale).
-      - Persistent vehicle alerts (automatic notifications).
-      - Custom threat indicators (user-defined patterns).
     - **Video Metadata Tagging (ALL PLANS)**: Comprehensive metadata for all uploaded videos.
       - Geolocation (latitude/longitude + location name).
       - Recording date/time.
@@ -83,8 +90,8 @@ Ask before making major changes.
 - **Share URL Format**: `https://whoisfollowingme.com/share/{shareId}` (production) or development equivalent
 
 ### System Design Choices
-- **Database Schema**: Tables for `users`, `subscription_plans` (with premium feature flags), `user_subscriptions`, `video_usage`, `video_analyses` (with metadata fields), `detected_vehicles`, `license_plates`, `threat_types`, `intelligence_features`, `analysis_configurations`, `secure_file_shares`, `user_threat_settings` (premium), and `userPreferences` (analysis display settings).
-- **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Premium Features (threat settings), Video Metadata, User Preferences, Video Streaming, Admin, and Threat Management, covering all core functionalities.
+- **Database Schema**: Tables for `users`, `subscription_plans` (with premium feature flags), `user_subscriptions`, `video_usage`, `video_analyses` (with metadata fields), `detected_vehicles`, `license_plates`, `threat_types`, `intelligence_features`, `analysis_configurations`, `secure_file_shares`, and `userPreferences` (analysis display settings). Note: `user_threat_settings` table was removed in October 2025.
+- **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Video Metadata, User Preferences, Video Streaming, Admin, and Threat Management, covering all core functionalities.
 - **Authentication Flow**: Replit Auth (OpenID Connect) → Session-based with PostgreSQL → User record creation on first login.
 - **Subscription Enforcement**: Video upload checks usage against plan limits. Premium features gated by subscription plan flags.
 - **Video Processing Flow**: User upload → Subscription check → Backend processing (AI analysis with custom settings, thumbnail storage) → Usage increment → Frontend updates.
