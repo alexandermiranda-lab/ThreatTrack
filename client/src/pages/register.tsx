@@ -53,9 +53,35 @@ export default function RegisterPage() {
       // Redirect to dashboard
       setLocation("/dashboard");
     } catch (error: any) {
+      console.error("Registration error:", error);
+      console.error("Full error object:", JSON.stringify(error, null, 2));
+      
+      // Parse error message from server response
+      let errorMessage = "Failed to create account";
+      const errorString = error.message || error.toString();
+      
+      console.log("Error string:", errorString);
+      
+      // Try to extract JSON error message (format: "400: {"error":"message"}")
+      const jsonMatch = errorString.match(/\{.*\}/);
+      if (jsonMatch) {
+        try {
+          const errorJson = JSON.parse(jsonMatch[0]);
+          errorMessage = errorJson.error || errorMessage;
+          console.log("Parsed error message:", errorMessage);
+        } catch (e) {
+          console.error("Failed to parse error JSON:", e);
+          errorMessage = errorString;
+        }
+      } else if (errorString) {
+        errorMessage = errorString;
+      }
+      
+      console.log("Final error message for toast:", errorMessage);
+      
       toast({
         title: "Registration failed",
-        description: error.message || "Failed to create account",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
