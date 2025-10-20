@@ -40,18 +40,7 @@ export default function AnalysesPage() {
     queryKey: ["/api/user/preferences"],
   });
 
-  if (isLoading) {
-    return (
-      <div className="container max-w-7xl py-8">
-        <div className="text-center space-y-4">
-          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-muted-foreground">Loading analyses...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Apply filtering, sorting, and grouping
+  // Apply filtering, sorting, and grouping (must be called before any conditional returns)
   const { filteredAndSortedAnalyses, groupedAnalyses } = useMemo(() => {
     let filtered = analyses?.filter((analysis) => {
       const matchesSearch = analysis.filename.toLowerCase().includes(searchQuery.toLowerCase());
@@ -146,6 +135,19 @@ export default function AnalysesPage() {
         return <Badge variant="outline" className="gap-1">{getStatusIcon(status)} {status}</Badge>;
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1920px] mx-auto">
+          <div className="text-center space-y-4 py-16">
+            <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="text-muted-foreground">Loading analyses...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
