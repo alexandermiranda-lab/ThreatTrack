@@ -5,7 +5,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
-import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema } from "@shared/schema";
+import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
 import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
@@ -303,6 +303,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting plan:", error);
       res.status(500).json({ error: "Failed to delete plan" });
+    }
+  });
+
+  // ============================================================================
+  // USER PLAN OVERRIDES ROUTES (Admin Only)
+  // ============================================================================
+
+  // Get all user plan overrides
+  app.get("/api/admin/user-plan-overrides", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const overrides = await storage.getAllUserPlanOverrides();
+      res.json(overrides);
+    } catch (error) {
+      console.error("Error fetching user plan overrides:", error);
+      res.status(500).json({ error: "Failed to fetch user plan overrides" });
+    }
+  });
+
+  // Get user plan override for specific user
+  app.get("/api/admin/user-plan-overrides/:userId", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const override = await storage.getUserPlanOverride(req.params.userId);
+      res.json(override || null);
+    } catch (error) {
+      console.error("Error fetching user plan override:", error);
+      res.status(500).json({ error: "Failed to fetch user plan override" });
+    }
+  });
+
+  // Create or update user plan override
+  app.post("/api/admin/user-plan-overrides", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      const validation = insertUserPlanOverrideSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: validation.error });
+      }
+
+      // Get the admin user ID from request
+      const adminUserId = req.user?.id || req.user?.claims?.sub;
+
+      // Check if override already exists
+      const existing = await storage.getUserPlanOverride(validation.data.userId);
+      
+      if (existing) {
+        // Update existing override
+        await storage.updateUserPlanOverride(validation.data.userId, {
+          ...validation.data,
+          createdBy: adminUserId,
+        });
+        const updated = await storage.getUserPlanOverride(validation.data.userId);
+        res.json(updated);
+      } else {
+        // Create new override
+        const override = await storage.createUserPlanOverride({
+          ...validation.data,
+          createdBy: adminUserId,
+        });
+        res.status(201).json(override);
+      }
+    } catch (error) {
+      console.error("Error creating/updating user plan override:", error);
+      res.status(500).json({ error: "Failed to create/update user plan override" });
+    }
+  });
+
+  // Bulk create/update user plan overrides
+  app.post("/api/admin/user-plan-overrides/bulk", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      const { userIds, override } = req.body;
+      
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        return res.status(400).json({ error: "userIds must be a non-empty array" });
+      }
+
+      // Get the admin user ID from request
+      const adminUserId = req.user?.id || req.user?.claims?.sub;
+
+      // Process each user
+      const results = [];
+      for (const userId of userIds) {
+        const existing = await storage.getUserPlanOverride(userId);
+        
+        if (existing) {
+          // Update existing
+          await storage.updateUserPlanOverride(userId, {
+            videoLimitOverride: override.videoLimitOverride,
+            featuresOverride: override.featuresOverride,
+            reportingFeaturesOverride: override.reportingFeaturesOverride,
+            notes: override.notes,
+            createdBy: adminUserId,
+          });
+          const updated = await storage.getUserPlanOverride(userId);
+          results.push(updated);
+        } else {
+          // Create new
+          const newOverride = await storage.createUserPlanOverride({
+            userId,
+            videoLimitOverride: override.videoLimitOverride,
+            featuresOverride: override.featuresOverride,
+            reportingFeaturesOverride: override.reportingFeaturesOverride,
+            notes: override.notes,
+            createdBy: adminUserId,
+          });
+          results.push(newOverride);
+        }
+      }
+
+      res.json({ 
+        message: `Successfully updated ${results.length} user(s)`,
+        overrides: results 
+      });
+    } catch (error) {
+      console.error("Error bulk creating/updating user plan overrides:", error);
+      res.status(500).json({ error: "Failed to bulk create/update user plan overrides" });
+    }
+  });
+
+  // Delete user plan override (revert to plan defaults)
+  app.delete("/api/admin/user-plan-overrides/:userId", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.deleteUserPlanOverride(req.params.userId);
+      res.json({ message: "User plan override deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting user plan override:", error);
+      res.status(500).json({ error: "Failed to delete user plan override" });
     }
   });
 
