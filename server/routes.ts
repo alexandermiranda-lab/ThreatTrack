@@ -57,6 +57,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Unified logout endpoint (supports both Replit Auth and Local Auth)
+  app.post('/api/logout', (req: any, res) => {
+    req.logout((err: any) => {
+      if (err) {
+        console.error("Logout error:", err);
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      // Destroy the session
+      req.session.destroy((destroyErr: any) => {
+        if (destroyErr) {
+          console.error("Session destroy error:", destroyErr);
+        }
+        res.json({ message: "Logout successful" });
+      });
+    });
+  });
+
   // Combined authentication middleware (works with both auth methods)
   const isAuthenticatedCombined = (req: any, res: any, next: any) => {
     // Check passport authentication (local)
