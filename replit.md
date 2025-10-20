@@ -24,7 +24,7 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
   - **Frame Analysis**: Processes frames at 2-second intervals for comprehensive coverage
 
 ### Key Features
-1. **Video Upload**: Drag-and-drop interface with support for MP4, AVI, MOV, MKV, WebM (up to 500MB)
+1. **Video Upload**: Drag-and-drop interface with support for MP4, AVI, MOV, MKV, WebM (up to 750MB)
 2. **Vehicle Detection**: Identifies vehicle types, models, colors with confidence scores
 3. **License Plate Recognition**: OCR-based plate reading with state identification
 4. **Frequency Analysis**: Tracks recurring vehicles and plates across video timeline
@@ -136,7 +136,7 @@ A fully operational AI-powered web application for analyzing vehicle surveillanc
 - Set up real-time progress tracking during video analysis
 
 ### Features Completed
-- ✅ Video upload with drag-and-drop (up to 500MB)
+- ✅ Video upload with drag-and-drop (up to 750MB)
 - ✅ **Real AI-powered video analysis** using GPT-4 Vision
 - ✅ **FFmpeg frame extraction** from surveillance footage
 - ✅ **Actual vehicle detection** with AI vision models
@@ -192,6 +192,6 @@ All required environment variables are automatically configured:
 - FFmpeg handles video processing on server
 - AI analysis charges billed to Replit credits (no separate API key needed)
 - Supports common video formats: MP4, AVI, MOV, MKV, WebM
-- Maximum video size: 500MB
+- Maximum video size: 750MB
 - Frame extraction: 2-second intervals, up to 30 frames per video
 - Each analysis generates real vehicle detection data from AI vision models

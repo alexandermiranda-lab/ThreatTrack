@@ -15,7 +15,7 @@ import path from "path";
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 500 * 1024 * 1024, // 500MB
+    fileSize: 750 * 1024 * 1024, // 750MB
   },
 });
 
