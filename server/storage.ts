@@ -10,6 +10,7 @@ import {
   threatTypes,
   intelligenceFeatures,
   analysisConfigurations,
+  secureFileShares,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -32,6 +33,8 @@ import {
   type InsertIntelligenceFeature,
   type AnalysisConfiguration,
   type InsertAnalysisConfiguration,
+  type SecureFileShare,
+  type InsertSecureFileShare,
   type AnalysisWithVehicles,
   type VehicleWithPlates,
   type UserWithSubscription,
@@ -92,6 +95,23 @@ export interface IStorage {
 
   // License Plates
   createLicensePlate(plate: InsertLicensePlate): Promise<LicensePlate>;
+
+  // Security - Password Management
+  updateUserPassword(userId: string, passwordHash: string): Promise<void>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+
+  // Security - Two-Factor Authentication
+  update2FASecret(userId: string, secret: string | null, enabled: boolean, backupCodes?: string[]): Promise<void>;
+  get2FAStatus(userId: string): Promise<{ enabled: boolean; secret: string | null; backupCodes: string[] | null }>;
+  use2FABackupCode(userId: string, remainingCodes: string[]): Promise<void>;
+
+  // Security - Secure File Sharing
+  createSecureFileShare(share: InsertSecureFileShare): Promise<SecureFileShare>;
+  getSecureFileShare(id: string): Promise<SecureFileShare | undefined>;
+  getUserFileShares(userId: string): Promise<SecureFileShare[]>;
+  incrementFileShareAccess(id: string, ipAddress: string): Promise<void>;
+  deactivateFileShare(id: string): Promise<void>;
+  cleanupExpiredFileShares(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -102,6 +122,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    if (!userData.email) {
+      throw new Error("Email is required for user creation");
+    }
+    
     // First check if user exists
     const [existingUser] = await db.select().from(users).where(eq(users.email, userData.email));
     
@@ -510,6 +534,123 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAnalysisConfiguration(id: string) {
     await db.delete(analysisConfigurations).where(eq(analysisConfigurations.id, id));
+  }
+
+  // ============================================================================
+  // SECURITY METHODS
+  // ============================================================================
+
+  // Password Management
+  async updateUserPassword(userId: string, passwordHash: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ passwordHash, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  // Two-Factor Authentication
+  async update2FASecret(
+    userId: string,
+    secret: string | null,
+    enabled: boolean,
+    backupCodes?: string[]
+  ): Promise<void> {
+    await db
+      .update(users)
+      .set({
+        twoFactorSecret: secret,
+        twoFactorEnabled: enabled,
+        twoFactorBackupCodes: backupCodes ? backupCodes : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+  }
+
+  async get2FAStatus(userId: string): Promise<{
+    enabled: boolean;
+    secret: string | null;
+    backupCodes: string[] | null;
+  }> {
+    const user = await this.getUser(userId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    return {
+      enabled: user.twoFactorEnabled,
+      secret: user.twoFactorSecret,
+      backupCodes: user.twoFactorBackupCodes as string[] | null,
+    };
+  }
+
+  async use2FABackupCode(userId: string, remainingCodes: string[]): Promise<void> {
+    await db
+      .update(users)
+      .set({
+        twoFactorBackupCodes: remainingCodes,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+  }
+
+  // Secure File Sharing
+  async createSecureFileShare(shareData: InsertSecureFileShare): Promise<SecureFileShare> {
+    const [share] = await db
+      .insert(secureFileShares)
+      .values(shareData)
+      .returning();
+    return share;
+  }
+
+  async getSecureFileShare(id: string): Promise<SecureFileShare | undefined> {
+    const [share] = await db
+      .select()
+      .from(secureFileShares)
+      .where(eq(secureFileShares.id, id));
+    return share;
+  }
+
+  async getUserFileShares(userId: string): Promise<SecureFileShare[]> {
+    return await db
+      .select()
+      .from(secureFileShares)
+      .where(eq(secureFileShares.userId, userId))
+      .orderBy(desc(secureFileShares.createdAt));
+  }
+
+  async incrementFileShareAccess(id: string, ipAddress: string): Promise<void> {
+    const share = await this.getSecureFileShare(id);
+    if (!share) {
+      throw new Error("File share not found");
+    }
+
+    await db
+      .update(secureFileShares)
+      .set({
+        accessCount: share.accessCount + 1,
+        lastAccessedAt: new Date(),
+        lastAccessedIp: ipAddress,
+      })
+      .where(eq(secureFileShares.id, id));
+  }
+
+  async deactivateFileShare(id: string): Promise<void> {
+    await db
+      .update(secureFileShares)
+      .set({ isActive: false })
+      .where(eq(secureFileShares.id, id));
+  }
+
+  async cleanupExpiredFileShares(): Promise<void> {
+    const now = new Date();
+    await db
+      .delete(secureFileShares)
+      .where(lte(secureFileShares.expiresAt, now));
   }
 }
 
