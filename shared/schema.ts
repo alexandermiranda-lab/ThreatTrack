@@ -245,6 +245,18 @@ export const secureFileShares = pgTable("secure_file_shares", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// User preferences - UI and feature preferences
+export const userPreferences = pgTable("user_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  // Analysis display preferences
+  analysisGroupBy: text("analysis_group_by").notNull().default('none'), // 'none', 'date', 'month', 'year', 'status'
+  analysisSortBy: text("analysis_sort_by").notNull().default('date_desc'), // 'date_desc', 'date_asc', 'name_asc', 'name_desc'
+  analysisViewMode: text("analysis_view_mode").notNull().default('grid'), // 'grid', 'list'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -256,6 +268,10 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   threatSettings: one(userThreatSettings, {
     fields: [users.id],
     references: [userThreatSettings.userId],
+  }),
+  preferences: one(userPreferences, {
+    fields: [users.id],
+    references: [userPreferences.userId],
   }),
   videoAnalyses: many(videoAnalyses),
   auditLogs: many(auditLogs),
@@ -399,6 +415,12 @@ export const insertUserThreatSettingsSchema = createInsertSchema(userThreatSetti
   updatedAt: true,
 });
 
+export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const updateVideoMetadataSchema = createInsertSchema(videoAnalyses).pick({
   latitude: true,
   longitude: true,
@@ -452,6 +474,9 @@ export type InsertSecureFileShare = z.infer<typeof insertSecureFileShareSchema>;
 
 export type UserThreatSettings = typeof userThreatSettings.$inferSelect;
 export type InsertUserThreatSettings = z.infer<typeof insertUserThreatSettingsSchema>;
+
+export type UserPreferences = typeof userPreferences.$inferSelect;
+export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
 
 export type VideoMetadata = z.infer<typeof updateVideoMetadataSchema>;
 
