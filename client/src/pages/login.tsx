@@ -134,9 +134,13 @@ export default function Login() {
           <div className="text-center text-sm text-muted-foreground">
             <p>
               Don't have an account?{" "}
-              <a href="/api/login" className="text-primary hover:underline">
+              <button
+                onClick={() => setLocation("/register")}
+                className="text-primary hover:underline"
+                data-testid="link-register"
+              >
                 Sign up
-              </a>
+              </button>
             </p>
           </div>
         </CardContent>

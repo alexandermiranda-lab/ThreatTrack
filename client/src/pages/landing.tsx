@@ -36,14 +36,14 @@ export default function Landing() {
 
             <div className="flex flex-wrap items-center justify-center gap-4">
               <Button size="lg" asChild data-testid="button-get-started">
-                <Link href="/pricing">
-                  Get Started
+                <Link href="/register">
+                  Get Started Free
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild data-testid="button-login">
-                <a href="/api/login">
+                <Link href="/login">
                   Sign In
-                </a>
+                </Link>
               </Button>
             </div>
 

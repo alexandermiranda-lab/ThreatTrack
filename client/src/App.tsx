@@ -10,6 +10,7 @@ import Pricing from "@/pages/pricing";
 import About from "@/pages/about";
 import Contact from "@/pages/contact";
 import Login from "@/pages/login";
+import Register from "@/pages/register";
 import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin";
 import Home from "@/pages/Home";
@@ -23,6 +24,7 @@ function Router() {
     <Switch>
       {/* Public routes */}
       <Route path="/login" component={Login} />
+      <Route path="/register" component={Register} />
       <Route path="/features" component={Features} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />

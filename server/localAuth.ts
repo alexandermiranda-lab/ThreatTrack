@@ -96,6 +96,76 @@ export function setupLocalAuth(app: Express) {
     })(req, res, next);
   });
 
+  // Local registration endpoint
+  app.post("/api/auth/local/register", async (req, res) => {
+    try {
+      const { email, password, firstName, lastName } = req.body;
+
+      // Validate required fields
+      if (!email || !password || !firstName || !lastName) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return res.status(400).json({ error: "Invalid email format" });
+      }
+
+      // Validate password strength
+      if (password.length < 8) {
+        return res.status(400).json({ error: "Password must be at least 8 characters" });
+      }
+
+      // Check if user already exists
+      const existingUser = await db.query.users.findFirst({
+        where: eq(users.email, email),
+      });
+
+      if (existingUser) {
+        return res.status(400).json({ error: "An account with this email already exists" });
+      }
+
+      // Hash password
+      const passwordHash = await bcrypt.hash(password, 10);
+
+      // Create user
+      const [newUser] = await db
+        .insert(users)
+        .values({
+          id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          email,
+          passwordHash,
+          firstName,
+          lastName,
+          role: "user",
+          isAdmin: false,
+        })
+        .returning();
+
+      // Log the user in immediately
+      req.logIn(newUser, (err) => {
+        if (err) {
+          return res.status(500).json({ error: "Registration successful but login failed" });
+        }
+        return res.status(201).json({
+          message: "Registration successful",
+          user: {
+            id: newUser.id,
+            email: newUser.email,
+            firstName: newUser.firstName,
+            lastName: newUser.lastName,
+            role: newUser.role,
+            isAdmin: newUser.isAdmin,
+          },
+        });
+      });
+    } catch (error) {
+      console.error("Registration error:", error);
+      res.status(500).json({ error: "Registration failed" });
+    }
+  });
+
   // Local logout endpoint
   app.post("/api/auth/local/logout", (req, res) => {
     req.logout((err) => {
