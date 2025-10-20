@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedSubscriptionPlans } from "./seedPlans";
+import { seedThreatManagement } from "./seedThreatManagement";
 
 const app = express();
 app.use(express.json());
@@ -38,8 +39,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Seed subscription plans on startup
+  // Seed subscription plans and threat management data on startup
   await seedSubscriptionPlans();
+  await seedThreatManagement();
   
   const server = await registerRoutes(app);
 
