@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { FileText, Download, Shield, TrendingUp, CheckCircle2, AlertTriangle, AlertCircle, ArrowLeft } from "lucide-react";
 import { Link } from "wouter";
+import { VehicleFrequencyTimeline } from "@/components/VehicleFrequencyTimeline";
 
 interface FrequencyData {
   plate: string;
@@ -261,6 +262,12 @@ export default function ReportPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Vehicle Frequency Timeline */}
+              <VehicleFrequencyTimeline 
+                vehicles={selectedAnalysis.vehicles} 
+                videoDuration={selectedAnalysis.duration || undefined}
+              />
 
               {/* Report Contents Preview */}
               <Card>

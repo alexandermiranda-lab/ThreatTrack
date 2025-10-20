@@ -3,6 +3,7 @@ import type { InsertDetectedVehicle, InsertLicensePlate } from "@shared/schema";
 import { extractFrames, cleanupFrames, getVideoMetadata } from "./frameExtractor";
 import { analyzeFrameForVehicles } from "./aiVisionAnalyzer";
 import { uploadObject } from "./objectStorage";
+import { drawBoundingBox } from "./imageAnnotator";
 import path from 'path';
 
 /**
@@ -52,10 +53,6 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
 
         // Store each detected vehicle
         for (const detection of detections) {
-          // Upload thumbnail to object storage
-          const thumbnailFilename = `thumbnails/${analysisId}-frame${frame.frameNumber}-${Date.now()}.jpg`;
-          const thumbnailUrl = await uploadObject(thumbnailFilename, frame.imageBuffer, 'image/jpeg');
-
           // Convert percentage-based bounding box to pixel coordinates
           const boundingBox = {
             x: Math.round((detection.boundingBox.x / 100) * metadata.width),
@@ -63,6 +60,26 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
             width: Math.round((detection.boundingBox.width / 100) * metadata.width),
             height: Math.round((detection.boundingBox.height / 100) * metadata.height),
           };
+
+          // Create label for bounding box
+          const label = detection.licensePlate?.plateNumber 
+            ? detection.licensePlate.plateNumber 
+            : detection.vehicleModel || detection.vehicleType;
+
+          // Annotate frame with yellow bounding box
+          const annotatedFrame = await drawBoundingBox(
+            frame.imageBuffer,
+            boundingBox,
+            {
+              boxColor: '#FFFF00', // Yellow
+              boxWidth: 4,
+              label: label,
+            }
+          );
+
+          // Upload annotated thumbnail to object storage
+          const thumbnailFilename = `thumbnails/${analysisId}-frame${frame.frameNumber}-${Date.now()}.jpg`;
+          const thumbnailUrl = await uploadObject(thumbnailFilename, annotatedFrame, 'image/jpeg');
 
           const vehicleData: InsertDetectedVehicle = {
             analysisId,

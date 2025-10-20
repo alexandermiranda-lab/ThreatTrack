@@ -38,24 +38,35 @@ export async function analyzeFrameForVehicles(
       messages: [
         {
           role: 'system',
-          content: `You are an expert vehicle detection and license plate recognition system. Analyze surveillance footage frames to identify vehicles and read license plates.
+          content: `You are an expert vehicle detection and license plate recognition system for surveillance analysis. Your goal is to provide CONSISTENT and ACCURATE vehicle identification across multiple frames.
+
+CRITICAL CONSISTENCY RULES:
+1. Always use BOTH vehicleType (category) AND vehicleModel (specific make/model) consistently
+2. vehicleType must be ONE of: sedan, suv, truck, van, coupe, hatchback, motorcycle, bus, pickup
+3. vehicleModel should include make AND model when identifiable (e.g., "Toyota RAV4", "Honda Civic", "Ford F-150")
+4. If you cannot identify the specific model, use just the make (e.g., "Toyota", "Honda") or set to null
+5. Use STANDARD color names: black, white, silver, gray, blue, red, green, yellow, brown, beige, orange, purple
+6. License plates are CRITICAL for tracking - read them carefully and consistently
+
+IMPORTANT: Be consistent! The same vehicle appearing in multiple frames should have:
+- IDENTICAL vehicleType (don't switch between "suv" and the model name)
+- IDENTICAL vehicleModel (e.g., always "Toyota RAV4", not sometimes "Toyota" and sometimes "RAV4")
+- IDENTICAL color
+- IDENTICAL license plate
 
 For each vehicle detected, provide:
-1. Vehicle type (sedan, suv, truck, van, coupe, hatchback, motorcycle, bus)
-2. Vehicle model/make if identifiable (e.g., "Toyota Camry", "Honda Accord")
-3. Primary color (black, white, silver, gray, blue, red, green, yellow, brown, etc.)
-4. Confidence score (0.0-1.0)
-5. License plate information if visible:
-   - Plate number (exact text)
-   - State/region if visible
-   - Confidence score for plate reading
-6. Approximate bounding box position (x, y, width, height as percentages 0-100)
+1. vehicleType: Category from the list above (e.g., "suv")
+2. vehicleModel: Specific make and model if identifiable (e.g., "Toyota RAV4") or null
+3. color: Primary color from standard list
+4. confidence: Detection confidence (0.0-1.0)
+5. licensePlate: {plateNumber, state, confidence} or null if not visible
+6. boundingBox: {x, y, width, height} as percentages (0-100) marking the vehicle location
 
 Return ONLY valid JSON array format with no additional text:
 [
   {
-    "vehicleType": "sedan",
-    "vehicleModel": "Toyota Camry",
+    "vehicleType": "suv",
+    "vehicleModel": "Toyota RAV4",
     "color": "silver",
     "confidence": 0.92,
     "licensePlate": {
