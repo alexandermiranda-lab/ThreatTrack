@@ -118,12 +118,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // USER SUBSCRIPTION ROUTES (Authenticated)
   // ============================================================================
 
-  // Get user's current subscription
+  // Get user's current subscription (includes plan overrides for effective limits)
   app.get("/api/user/subscription", isAuthenticatedCombined, async (req: any, res) => {
     try {
       const userId = req.user.id || req.user.claims?.sub;
       const subscription = await storage.getUserSubscription(userId);
-      res.json(subscription);
+      const planOverride = await storage.getUserPlanOverride(userId);
+      
+      // Calculate effective limits considering overrides
+      const effectiveLimits = subscription ? {
+        videoLimit: planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
+          ? planOverride.videoLimitOverride
+          : subscription.plan.videoLimit,
+        features: planOverride?.featuresOverride || subscription.plan.features,
+        reportingFeatures: planOverride?.reportingFeaturesOverride || null,
+      } : null;
+
+      res.json({
+        ...subscription,
+        planOverride: planOverride || null,
+        effectiveLimits,
+      });
     } catch (error) {
       console.error("Error fetching user subscription:", error);
       res.status(500).json({ error: "Failed to fetch subscription" });
@@ -603,7 +618,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const usage = await storage.getCurrentVideoUsage(userId);
-      const videoLimit = subscription.plan.videoLimit;
+      
+      // Check for user-specific overrides FIRST, then fall back to plan defaults
+      const planOverride = await storage.getUserPlanOverride(userId);
+      const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
+        ? planOverride.videoLimitOverride
+        : subscription.plan.videoLimit;
       
       if (videoLimit !== -1) { // -1 means unlimited
         const currentCount = usage?.videoCount || 0;
