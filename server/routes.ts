@@ -350,10 +350,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create or update user plan override
   app.post("/api/admin/user-plan-overrides", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
     try {
+      console.log("=== POST /api/admin/user-plan-overrides ===");
+      console.log("Request body:", JSON.stringify(req.body, null, 2));
+      
       const validation = insertUserPlanOverrideSchema.safeParse(req.body);
       if (!validation.success) {
+        console.log("Validation failed:", validation.error);
         return res.status(400).json({ error: validation.error });
       }
+
+      console.log("Validation passed, data:", JSON.stringify(validation.data, null, 2));
 
       // Get the admin user ID from request
       const adminUserId = req.user?.id || req.user?.claims?.sub;

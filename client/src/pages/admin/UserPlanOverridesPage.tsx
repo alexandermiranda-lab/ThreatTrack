@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Settings, Trash2, Users, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Loader2, Settings, Trash2, Users, AlertCircle, CheckCircle2, Plus } from "lucide-react";
 
 type User = {
   id: string;
@@ -55,6 +55,7 @@ export default function UserPlanOverridesPage() {
   const { toast } = useToast();
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [editingOverride, setEditingOverride] = useState<UserPlanOverride | null>(null);
+  const [showDialog, setShowDialog] = useState(false);
   const [showBulkDialog, setShowBulkDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
@@ -97,6 +98,7 @@ export default function UserPlanOverridesPage() {
         title: "Success",
         description: "User plan override updated successfully",
       });
+      setShowDialog(false);
       setEditingOverride(null);
       setVideoLimitOverride("");
       setNotes("");
@@ -169,13 +171,22 @@ export default function UserPlanOverridesPage() {
   });
 
   const handleSaveOverride = (userId: string) => {
-    createOverrideMutation.mutate({
+    const parsedLimit = videoLimitOverride === "" ? null : videoLimitOverride === "-1" ? -1 : parseInt(videoLimitOverride);
+    console.log("=== handleSaveOverride ===");
+    console.log("Raw videoLimitOverride:", videoLimitOverride);
+    console.log("Parsed videoLimitOverride:", parsedLimit);
+    console.log("Is NaN:", isNaN(parsedLimit as any));
+    
+    const payload = {
       userId,
-      videoLimitOverride: videoLimitOverride === "" ? null : videoLimitOverride === "-1" ? -1 : parseInt(videoLimitOverride),
+      videoLimitOverride: parsedLimit,
       featuresOverride: null, // Can be extended later
       reportingFeaturesOverride: null, // Can be extended later
       notes: notes || null,
-    });
+    };
+    
+    console.log("Mutation payload:", JSON.stringify(payload, null, 2));
+    createOverrideMutation.mutate(payload);
   };
 
   const handleBulkSave = () => {
@@ -262,14 +273,28 @@ export default function UserPlanOverridesPage() {
                 </p>
               </div>
               
-              <Button
-                onClick={() => setShowBulkDialog(true)}
-                disabled={selectedUsers.length === 0}
-                data-testid="button-bulk-override"
-              >
-                <Users className="mr-2 h-4 w-4" />
-                Bulk Assign ({selectedUsers.length})
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => {
+                    setEditingOverride(null);
+                    setShowDialog(true);
+                  }}
+                  data-testid="button-create-override"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create Override
+                </Button>
+                
+                <Button
+                  onClick={() => setShowBulkDialog(true)}
+                  disabled={selectedUsers.length === 0}
+                  data-testid="button-bulk-override"
+                  variant="outline"
+                >
+                  <Users className="mr-2 h-4 w-4" />
+                  Bulk Assign ({selectedUsers.length})
+                </Button>
+              </div>
             </div>
 
             {/* Info Cards */}
@@ -463,6 +488,95 @@ export default function UserPlanOverridesPage() {
           </div>
         </main>
       </div>
+
+      {/* Create Override Dialog */}
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+        <DialogContent data-testid="dialog-create-override">
+          <DialogHeader>
+            <DialogTitle>Create User Plan Override</DialogTitle>
+            <DialogDescription>
+              Customize limits for an individual user. Overrides take precedence over plan defaults.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="select-user">Select User</Label>
+              <select
+                id="select-user"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                onChange={(e) => {
+                  const userId = e.target.value;
+                  if (userId) {
+                    const existingOverride = getOverrideForUser(userId);
+                    setEditingOverride(existingOverride || { userId } as any);
+                    setVideoLimitOverride(existingOverride?.videoLimitOverride?.toString() || "");
+                    setNotes(existingOverride?.notes || "");
+                  }
+                }}
+                data-testid="select-user"
+              >
+                <option value="">Select a user...</option>
+                {users.map(user => (
+                  <option key={user.id} value={user.id}>
+                    {user.firstName} {user.lastName} ({user.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="create-video-limit">Video Limit (per month)</Label>
+              <Input
+                id="create-video-limit"
+                type="number"
+                placeholder="Leave empty for plan default"
+                value={videoLimitOverride}
+                onChange={(e) => setVideoLimitOverride(e.target.value)}
+                data-testid="input-create-video-limit"
+              />
+              <p className="text-sm text-muted-foreground">
+                Use -1 for unlimited. Leave empty to use plan default.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="create-notes">Admin Notes</Label>
+              <Textarea
+                id="create-notes"
+                placeholder="Reason for override (optional)"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+                data-testid="input-create-notes"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowDialog(false);
+                setEditingOverride(null);
+                setVideoLimitOverride("");
+                setNotes("");
+              }} 
+              data-testid="button-cancel-create"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => editingOverride && handleSaveOverride(editingOverride.userId)}
+              disabled={createOverrideMutation.isPending || !editingOverride}
+              data-testid="button-save-override"
+            >
+              {createOverrideMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Override
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Override Dialog */}
       <Dialog open={editingOverride !== null} onOpenChange={(open) => !open && setEditingOverride(null)}>
