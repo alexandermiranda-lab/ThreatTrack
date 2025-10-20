@@ -44,12 +44,13 @@ export function UserLayout({ children }: UserLayoutProps) {
     const breadcrumbMap: Record<string, string> = {
       dashboard: "Dashboard",
       upload: "Upload Video",
-      analyses: "My Analyses",
+      analyses: "Analysis",
       analysis: "Analysis Details",
       reports: "Reports",
       subscription: "Subscription",
       settings: "Settings",
       shares: "Secure Sharing",
+      threats: "Threats",
     };
 
     if (segments.length === 0 || location === "/") {

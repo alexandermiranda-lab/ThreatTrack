@@ -20,6 +20,7 @@ import AnalysesPage from "@/pages/user/AnalysesPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
 import SettingsPage from "@/pages/user/SettingsPage";
 import SecureSharesPage from "@/pages/user/SecureSharesPage";
+import ThreatsPage from "@/pages/user/ThreatsPage";
 import ShareAccessPage from "@/pages/ShareAccessPage";
 import NotFound from "@/pages/not-found";
 
@@ -65,6 +66,9 @@ function Router() {
       </Route>
       <Route path="/shares">
         <UserLayout><SecureSharesPage /></UserLayout>
+      </Route>
+      <Route path="/threats">
+        <UserLayout><ThreatsPage /></UserLayout>
       </Route>
       
       {/* Home route - shows Landing if not authenticated, Dashboard if authenticated */}
