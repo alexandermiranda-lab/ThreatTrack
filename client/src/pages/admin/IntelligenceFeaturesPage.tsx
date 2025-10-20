@@ -29,6 +29,9 @@ import type { IntelligenceFeature } from "@shared/schema";
 
 const categoryIcons = {
   detection: Eye,
+  classification: FileText,
+  behavioral: BarChart3,
+  quality: Zap,
   analysis: BarChart3,
   reporting: FileText,
   automation: Zap,
@@ -36,7 +39,10 @@ const categoryIcons = {
 
 const categoryColors = {
   detection: { bg: "bg-blue-500/10", text: "text-blue-500" },
-  analysis: { bg: "bg-purple-500/10", text: "text-purple-500" },
+  classification: { bg: "bg-cyan-500/10", text: "text-cyan-500" },
+  behavioral: { bg: "bg-purple-500/10", text: "text-purple-500" },
+  quality: { bg: "bg-emerald-500/10", text: "text-emerald-500" },
+  analysis: { bg: "bg-indigo-500/10", text: "text-indigo-500" },
   reporting: { bg: "bg-green-500/10", text: "text-green-500" },
   automation: { bg: "bg-amber-500/10", text: "text-amber-500" },
 };
@@ -248,7 +254,8 @@ export default function IntelligenceFeaturesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {features?.map((feature) => {
             const Icon = categoryIcons[feature.category as keyof typeof categoryIcons] || Zap;
-            const categoryStyle = categoryColors[feature.category as keyof typeof categoryColors];
+            const categoryStyle = categoryColors[feature.category as keyof typeof categoryColors] || 
+              { bg: "bg-gray-500/10", text: "text-gray-500" };
             return (
               <Card key={feature.id} data-testid={`feature-card-${feature.name}`}>
                 <CardHeader className="pb-3">

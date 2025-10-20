@@ -28,6 +28,7 @@ import { Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import type { ThreatType } from "@shared/schema";
 
 const severityColors = {
+  none: { bg: "bg-green-500/10", text: "text-green-500", badge: "outline" as const },
   low: { bg: "bg-blue-500/10", text: "text-blue-500", badge: "default" as const },
   medium: { bg: "bg-amber-500/10", text: "text-amber-500", badge: "secondary" as const },
   high: { bg: "bg-orange-500/10", text: "text-orange-500", badge: "default" as const },
@@ -249,7 +250,8 @@ export default function ThreatTypesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {threatTypes?.map((threat) => {
-            const severityStyle = severityColors[threat.severity as keyof typeof severityColors];
+            const severityStyle = severityColors[threat.severity as keyof typeof severityColors] || 
+              { bg: "bg-gray-500/10", text: "text-gray-500", badge: "outline" as const };
             return (
               <Card key={threat.id} data-testid={`threat-card-${threat.name}`}>
                 <CardHeader className="pb-3">

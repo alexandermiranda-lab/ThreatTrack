@@ -40,7 +40,7 @@ export default function VideoAnalysesPage() {
     const search = searchQuery.toLowerCase();
     const matchesSearch =
       analysis.filename.toLowerCase().includes(search) ||
-      analysis.userId.toLowerCase().includes(search);
+      analysis.userId?.toLowerCase().includes(search);
     const matchesStatus =
       statusFilter === "all" || analysis.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -85,13 +85,6 @@ export default function VideoAnalysesPage() {
     }
   };
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes === 0) return "0 Bytes";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
-  };
 
   const formatDuration = (seconds: number | null) => {
     if (!seconds) return "—";
@@ -212,8 +205,8 @@ export default function VideoAnalysesPage() {
                     <TableHead>Status</TableHead>
                     <TableHead>Progress</TableHead>
                     <TableHead>Duration</TableHead>
-                    <TableHead>Size</TableHead>
-                    <TableHead>Submitted</TableHead>
+                    <TableHead>Frames</TableHead>
+                    <TableHead>Uploaded</TableHead>
                     <TableHead className="text-right">User ID</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -248,13 +241,13 @@ export default function VideoAnalysesPage() {
                         {formatDuration(analysis.duration)}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        {formatFileSize(analysis.fileSize)}
+                        {analysis.frameCount || "—"}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        {format(new Date(analysis.createdAt), "MMM d, yyyy HH:mm")}
+                        {format(new Date(analysis.uploadedAt), "MMM d, yyyy HH:mm")}
                       </TableCell>
                       <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                        {analysis.userId.slice(0, 8)}...
+                        {analysis.userId ? `${analysis.userId.slice(0, 8)}...` : "—"}
                       </TableCell>
                     </TableRow>
                   ))}
