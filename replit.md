@@ -3,6 +3,19 @@
 ## Overview
 A commercial SaaS application for AI-powered vehicle threat analysis from surveillance footage. The platform uses GPT-4 Vision for vehicle detection, license plate recognition, and behavioral pattern analysis. Key capabilities include dual authentication (Replit Auth + local), role-based access control (4 roles), three tiered pricing plans with usage-based limits, Square payment integration, and a comprehensive Super Admin backend for complete site management. It offers enterprise-grade security features like two-factor authentication (2FA) with TOTP and backup codes, password management for local auth users, and secure file sharing with one-time passwords and AES-256-GCM encryption. The project aims to provide an advanced, secure, and scalable solution for commercial vehicle threat analysis.
 
+## Recent Changes (October 2025)
+- **Sidebar Navigation Redesign**: Changed "My Analyses" to "Analysis" with nested sub-menu displaying up to 5 recent completed analyses using Shadcn SidebarMenuSub components
+- **Comprehensive Threats Page**: Created feature-rich threat management page with 7 tabs:
+  - Threats: Real-time threat detection based on vehicle appearance frequency (3+ = threat)
+  - Sharing: Internal/external sharing capabilities with OTP-protected links
+  - Labeling: Vehicle classification system with preset labels (Suspicious, High Risk, Authorized, etc.)
+  - History: Complete analysis history with dates and statistics
+  - Usage: Platform usage metrics (videos analyzed, vehicles detected, threats identified)
+  - Connectivity: Third-party API integration options (webhooks, law enforcement APIs)
+  - Archive: Complete video metadata repository (location, weather, camera source, tags, notes)
+- **Authentication Bug Fix**: Fixed OIDC authentication flow to prioritize `req.user.claims.sub` check before `req.user.id` in `/api/auth/user` endpoint, resolving "User not found" errors during Replit Auth login
+- **UI/UX Improvements**: Enhanced breadcrumb navigation, added collapsible sidebar menus, improved threat visualization with color-coded badges
+
 ## User Preferences
 I want iterative development.
 I prefer detailed explanations.

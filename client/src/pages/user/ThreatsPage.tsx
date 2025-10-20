@@ -582,30 +582,30 @@ export default function ThreatsPage() {
                           </div>
 
                           {/* Additional Metadata */}
-                          {(analysis.recordedAt || analysis.cameraSource || analysis.weatherConditions) && (
+                          {(analysis.recordedAt || analysis.cameraSource || analysis.weatherConditions) ? (
                             <div className="pt-4 border-t grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                              {analysis.recordedAt && (
+                              {analysis.recordedAt ? (
                                 <div>
                                   <p className="text-muted-foreground">Recording Date</p>
                                   <p className="font-medium">
                                     {format(new Date(analysis.recordedAt), "MMM d, yyyy")}
                                   </p>
                                 </div>
-                              )}
-                              {analysis.cameraSource && (
+                              ) : null}
+                              {analysis.cameraSource ? (
                                 <div>
                                   <p className="text-muted-foreground">Camera Source</p>
                                   <p className="font-medium">{analysis.cameraSource}</p>
                                 </div>
-                              )}
-                              {analysis.weatherConditions && (
+                              ) : null}
+                              {analysis.weatherConditions ? (
                                 <div>
                                   <p className="text-muted-foreground">Weather</p>
                                   <p className="font-medium">{analysis.weatherConditions}</p>
                                 </div>
-                              )}
+                              ) : null}
                             </div>
-                          )}
+                          ) : null}
 
                           {/* Tags */}
                           {analysis.tags && Array.isArray(analysis.tags) && analysis.tags.length > 0 && (

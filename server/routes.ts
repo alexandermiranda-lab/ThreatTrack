@@ -62,23 +62,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get current user (supports both Replit Auth and Local Auth)
   app.get('/api/auth/user', async (req: any, res) => {
     try {
-      // Check if authenticated via passport (local or session)
-      if (req.isAuthenticated && req.isAuthenticated()) {
-        const user = await storage.getUserWithSubscription(req.user.id);
+      // Check if authenticated via Replit Auth first (OIDC)
+      if (req.user?.claims?.sub) {
+        const userId = req.user.claims.sub;
+        console.log(`Fetching OIDC user with ID: ${userId}`);
+        const user = await storage.getUserWithSubscription(userId);
         if (!user) {
-          console.error(`User not found in database: ${req.user.id}`);
+          console.error(`OIDC user not found in database: ${userId}`);
           return res.status(404).json({ message: "User not found" });
         }
         return res.json(user);
       }
       
-      // Check if authenticated via Replit Auth
-      if (req.user?.claims?.sub) {
-        const userId = req.user.claims.sub;
-        console.log(`Fetching user with ID: ${userId}`);
-        const user = await storage.getUserWithSubscription(userId);
+      // Check if authenticated via passport (local auth)
+      if (req.isAuthenticated && req.isAuthenticated() && req.user?.id) {
+        const user = await storage.getUserWithSubscription(req.user.id);
         if (!user) {
-          console.error(`User not found in database: ${userId}`);
+          console.error(`Local auth user not found in database: ${req.user.id}`);
           return res.status(404).json({ message: "User not found" });
         }
         return res.json(user);
