@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { AnalysisWithVehicles } from "@shared/schema";
+import type { AnalysisWithVehicles, UserPreferences } from "@shared/schema";
 import { 
   FileVideo, 
   Search, 
@@ -21,9 +21,11 @@ import {
   XCircle,
   Eye,
   Calendar,
-  TrendingUp
+  TrendingUp,
+  LayoutGrid,
+  List as ListIcon,
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, startOfDay, startOfMonth, startOfYear, isSameDay, isSameMonth, isSameYear } from "date-fns";
 import { Link } from "wouter";
 
 export default function AnalysesPage() {
@@ -32,6 +34,10 @@ export default function AnalysesPage() {
 
   const { data: analyses, isLoading } = useQuery<AnalysisWithVehicles[]>({
     queryKey: ["/api/video-analyses"],
+  });
+
+  const { data: preferences } = useQuery<UserPreferences>({
+    queryKey: ["/api/user/preferences"],
   });
 
   if (isLoading) {
@@ -45,11 +51,68 @@ export default function AnalysesPage() {
     );
   }
 
-  const filteredAnalyses = analyses?.filter((analysis) => {
-    const matchesSearch = analysis.filename.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === "all" || analysis.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  }) || [];
+  // Apply filtering, sorting, and grouping
+  const { filteredAndSortedAnalyses, groupedAnalyses } = useMemo(() => {
+    let filtered = analyses?.filter((analysis) => {
+      const matchesSearch = analysis.filename.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesStatus = statusFilter === "all" || analysis.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    }) || [];
+
+    // Apply sorting
+    const sortBy = preferences?.analysisSortBy || 'date_desc';
+    filtered = [...filtered].sort((a, b) => {
+      switch (sortBy) {
+        case 'date_desc':
+          return new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime();
+        case 'date_asc':
+          return new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime();
+        case 'name_asc':
+          return a.filename.localeCompare(b.filename);
+        case 'name_desc':
+          return b.filename.localeCompare(a.filename);
+        default:
+          return 0;
+      }
+    });
+
+    // Apply grouping
+    const groupBy = preferences?.analysisGroupBy || 'none';
+    const grouped: { [key: string]: AnalysisWithVehicles[] } = {};
+
+    if (groupBy === 'none') {
+      grouped['all'] = filtered;
+    } else if (groupBy === 'status') {
+      filtered.forEach(analysis => {
+        const key = analysis.status || 'unknown';
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(analysis);
+      });
+    } else if (groupBy === 'date') {
+      filtered.forEach(analysis => {
+        const key = format(new Date(analysis.uploadedAt), 'MMM d, yyyy');
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(analysis);
+      });
+    } else if (groupBy === 'month') {
+      filtered.forEach(analysis => {
+        const key = format(new Date(analysis.uploadedAt), 'MMMM yyyy');
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(analysis);
+      });
+    } else if (groupBy === 'year') {
+      filtered.forEach(analysis => {
+        const key = format(new Date(analysis.uploadedAt), 'yyyy');
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(analysis);
+      });
+    }
+
+    return {
+      filteredAndSortedAnalyses: filtered,
+      groupedAnalyses: grouped,
+    };
+  }, [analyses, searchQuery, statusFilter, preferences]);
 
   const stats = {
     total: analyses?.length || 0,
@@ -204,7 +267,7 @@ export default function AnalysesPage() {
       </Card>
 
       {/* Analyses List */}
-      {filteredAnalyses.length === 0 ? (
+      {filteredAndSortedAnalyses.length === 0 ? (
         <Card>
           <CardContent className="py-16 text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto">
@@ -231,68 +294,79 @@ export default function AnalysesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredAnalyses.map((analysis) => (
-            <Card key={analysis.id} className="hover-elevate" data-testid={`analysis-${analysis.id}`}>
-              <CardContent className="p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0 space-y-3">
-                    <div className="flex items-start gap-3">
-                      <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                        <FileVideo className="w-6 h-6 text-primary" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-semibold truncate" data-testid={`text-filename-${analysis.id}`}>
-                          {analysis.filename}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>{format(new Date(analysis.uploadedAt), "MMM d, yyyy")}</span>
+        <div className="space-y-6">
+          {Object.entries(groupedAnalyses).map(([groupKey, groupAnalyses]) => (
+            <div key={groupKey}>
+              {groupKey !== 'all' && (
+                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary" />
+                  {groupKey.charAt(0).toUpperCase() + groupKey.slice(1)}
+                  <Badge variant="outline">{groupAnalyses.length}</Badge>
+                </h2>
+              )}
+              <div className={preferences?.analysisViewMode === 'list' ? "space-y-4" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"}>
+                {groupAnalyses.map((analysis) => (
+                  <Card key={analysis.id} className="hover-elevate" data-testid={`analysis-${analysis.id}`}>
+                    <CardContent className="p-6">
+                      <div className="flex flex-col gap-4">
+                        <div className="flex items-start gap-3">
+                          <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                            <FileVideo className="w-6 h-6 text-primary" />
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>{format(new Date(analysis.uploadedAt), "h:mm a")}</span>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="text-lg font-semibold truncate" data-testid={`text-filename-${analysis.id}`}>
+                              {analysis.filename}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="w-3.5 h-3.5" />
+                                <span>{format(new Date(analysis.uploadedAt), "MMM d, yyyy")}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>{format(new Date(analysis.uploadedAt), "h:mm a")}</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {getStatusBadge(analysis.status)}
+                          {analysis.status === "completed" && analysis.vehicles && (
+                            <Badge variant="outline">
+                              {analysis.vehicles.length} vehicles detected
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex gap-2">
+                          {analysis.status === "completed" && (
+                            <Button variant="default" className="w-full" asChild data-testid={`button-view-${analysis.id}`}>
+                              <Link href={`/analysis/${analysis.id}`}>
+                                <Eye className="w-4 h-4 mr-2" />
+                                View Details
+                              </Link>
+                            </Button>
+                          )}
+                          {analysis.status === "processing" && (
+                            <Button variant="outline" className="w-full" disabled>
+                              <Clock className="w-4 h-4 mr-2 animate-spin" />
+                              Processing...
+                            </Button>
+                          )}
+                          {analysis.status === "failed" && (
+                            <Button variant="outline" className="w-full" disabled>
+                              <XCircle className="w-4 h-4 mr-2" />
+                              Failed
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {getStatusBadge(analysis.status)}
-                      {analysis.status === "completed" && analysis.vehicles && (
-                        <Badge variant="outline">
-                          {analysis.vehicles.length} vehicles detected
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    {analysis.status === "completed" && (
-                      <Button variant="default" asChild data-testid={`button-view-${analysis.id}`}>
-                        <Link href={`/analysis/${analysis.id}`}>
-                          <Eye className="w-4 h-4 mr-2" />
-                          View Details
-                        </Link>
-                      </Button>
-                    )}
-                    {analysis.status === "processing" && (
-                      <Button variant="outline" disabled>
-                        <Clock className="w-4 h-4 mr-2 animate-spin" />
-                        Processing...
-                      </Button>
-                    )}
-                    {analysis.status === "failed" && (
-                      <Button variant="outline" disabled>
-                        <XCircle className="w-4 h-4 mr-2" />
-                        Failed
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       )}
