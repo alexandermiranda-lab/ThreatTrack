@@ -1314,6 +1314,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // User Preferences
+  // ============================================================================
+
+  // Get user preferences
+  app.get("/api/user/preferences", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const preferences = await storage.getUserPreferences(userId);
+      
+      // Return default preferences if none exist
+      if (!preferences) {
+        return res.json({
+          analysisGroupBy: 'none',
+          analysisSortBy: 'date_desc',
+          analysisViewMode: 'grid',
+        });
+      }
+      
+      res.json(preferences);
+    } catch (error) {
+      console.error("Error fetching user preferences:", error);
+      res.status(500).json({ error: "Failed to fetch preferences" });
+    }
+  });
+
+  // Update user preferences
+  app.put("/api/user/preferences", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { analysisGroupBy, analysisSortBy, analysisViewMode } = req.body;
+      
+      const preferences = await storage.upsertUserPreferences(userId, {
+        analysisGroupBy,
+        analysisSortBy,
+        analysisViewMode,
+      });
+      
+      res.json(preferences);
+    } catch (error) {
+      console.error("Error updating user preferences:", error);
+      res.status(500).json({ error: "Failed to update preferences" });
+    }
+  });
+
+  // ============================================================================
+  // Video Streaming
+  // ============================================================================
+
+  // Stream video file
+  app.get("/api/video-stream/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+      
+      // Get the analysis to verify ownership and get video URL
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      
+      // Verify the analysis belongs to the current user (unless admin)
+      if (analysis.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this video" });
+      }
+      
+      // Get the video file from object storage
+      try {
+        const file = await objectStorageService.getObjectEntityFile(analysis.videoUrl);
+        const [metadata] = await file.getMetadata();
+        
+        // Set appropriate headers for video streaming
+        res.setHeader('Content-Type', metadata.contentType || 'video/mp4');
+        res.setHeader('Accept-Ranges', 'bytes');
+        
+        // Check if range request (for seeking)
+        const range = req.headers.range;
+        if (range && metadata.size) {
+          const parts = range.replace(/bytes=/, "").split("-");
+          const start = parseInt(parts[0], 10);
+          const end = parts[1] ? parseInt(parts[1], 10) : metadata.size - 1;
+          const chunksize = (end - start) + 1;
+          
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${metadata.size}`);
+          res.setHeader('Content-Length', chunksize);
+          
+          const stream = file.createReadStream({ start, end });
+          stream.pipe(res);
+        } else {
+          // Full file download
+          if (metadata.size) {
+            res.setHeader('Content-Length', metadata.size);
+          }
+          objectStorageService.downloadObject(file, res);
+        }
+      } catch (error: any) {
+        console.error("Error streaming video:", error);
+        if (error.name === 'ObjectNotFoundError') {
+          return res.status(404).json({ error: "Video file not found" });
+        }
+        return res.status(500).json({ error: "Failed to stream video" });
+      }
+    } catch (error) {
+      console.error("Error in video stream endpoint:", error);
+      res.status(500).json({ error: "Failed to stream video" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
