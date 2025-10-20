@@ -118,6 +118,19 @@ Ask before making major changes.
   - Seeded database with realistic threat management data (5 threat types, 8 features, 3 configs)
   - Fixed authentication bug: upsertUser now preserves admin privileges during OIDC login
   - Updated router to support nested admin routes
+- ✅ **Implemented per-user plan override system**:
+  - Created database schema and API endpoints for custom video limits and features per user
+  - Built User Plan Overrides management page with single and bulk assignment capabilities
+  - Added override precedence logic: overrides take priority over default plan limits
+- ✅ **Built professional user navigation system**:
+  - **Created UserSidebar** with organized sections: Main (Dashboard, Upload), Analysis (My Analyses, Reports), Account (Subscription, Settings), Administration (for admin users)
+  - **Created UserLayout** wrapper with top navbar including breadcrumb navigation and theme toggle
+  - **Built AnalysesPage**: Professional list view with stats, filters, and search for all user analyses
+  - **Built SubscriptionPage**: Comprehensive subscription details with plan info, usage tracking, and billing information
+  - **Built SettingsPage**: User profile management with security settings and account information
+  - Added usage summary in sidebar footer showing video count and current plan
+  - Added unified POST /api/logout endpoint for proper session management
+  - Integrated all user routes with consistent navigation layout
 
 ## Admin Accounts
 - **Super Admin**: alexander.miranda@noxmon.com (Password: Password123@)
