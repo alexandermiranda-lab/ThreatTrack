@@ -1,7 +1,19 @@
 import {
+  users,
+  subscriptionPlans,
+  userSubscriptions,
+  videoUsage,
   videoAnalyses,
   detectedVehicles,
   licensePlates,
+  type User,
+  type UpsertUser,
+  type SubscriptionPlan,
+  type InsertSubscriptionPlan,
+  type UserSubscription,
+  type InsertUserSubscription,
+  type VideoUsage,
+  type InsertVideoUsage,
   type VideoAnalysis,
   type InsertVideoAnalysis,
   type DetectedVehicle,
@@ -10,15 +22,45 @@ import {
   type InsertLicensePlate,
   type AnalysisWithVehicles,
   type VehicleWithPlates,
+  type UserWithSubscription,
+  type SubscriptionWithPlan,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, gte, lte } from "drizzle-orm";
 
 export interface IStorage {
+  // User operations (required for Replit Auth)
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+  updateUserAdmin(userId: string, isAdmin: boolean): Promise<void>;
+  getUserWithSubscription(userId: string): Promise<UserWithSubscription | undefined>;
+
+  // Subscription Plans
+  createSubscriptionPlan(plan: InsertSubscriptionPlan): Promise<SubscriptionPlan>;
+  getSubscriptionPlan(id: string): Promise<SubscriptionPlan | undefined>;
+  getAllSubscriptionPlans(): Promise<SubscriptionPlan[]>;
+  getActiveSubscriptionPlans(): Promise<SubscriptionPlan[]>;
+  updateSubscriptionPlan(id: string, updates: Partial<InsertSubscriptionPlan>): Promise<void>;
+  deleteSubscriptionPlan(id: string): Promise<void>;
+
+  // User Subscriptions
+  createUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
+  getUserSubscription(userId: string): Promise<SubscriptionWithPlan | undefined>;
+  updateUserSubscription(id: string, updates: Partial<InsertUserSubscription>): Promise<void>;
+  cancelUserSubscription(id: string): Promise<void>;
+  getAllUserSubscriptions(): Promise<(UserSubscription & { user: User; plan: SubscriptionPlan })[]>;
+
+  // Video Usage
+  getCurrentVideoUsage(userId: string): Promise<VideoUsage | undefined>;
+  createVideoUsage(usage: InsertVideoUsage): Promise<VideoUsage>;
+  incrementVideoUsage(userId: string): Promise<void>;
+
   // Video Analysis
   createVideoAnalysis(analysis: InsertVideoAnalysis): Promise<VideoAnalysis>;
   getVideoAnalysis(id: string): Promise<VideoAnalysis | undefined>;
   getAllVideoAnalyses(): Promise<VideoAnalysis[]>;
+  getVideoAnalysesByUserId(userId: string): Promise<VideoAnalysis[]>;
   getVideoAnalysisWithVehicles(id: string): Promise<AnalysisWithVehicles | undefined>;
   updateVideoAnalysisStatus(id: string, status: string, progress: number): Promise<void>;
   completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void>;
@@ -32,6 +74,185 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // User operations (required for Replit Auth)
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async updateUserAdmin(userId: string, isAdmin: boolean): Promise<void> {
+    await db
+      .update(users)
+      .set({ isAdmin, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  async getUserWithSubscription(userId: string): Promise<UserWithSubscription | undefined> {
+    const user = await this.getUser(userId);
+    if (!user) return undefined;
+
+    const subscription = await this.getUserSubscription(userId);
+    const videoUsage = await this.getCurrentVideoUsage(userId);
+
+    return {
+      ...user,
+      subscription: subscription || null,
+      videoUsage: videoUsage || null,
+    };
+  }
+
+  // Subscription Plans
+  async createSubscriptionPlan(planData: InsertSubscriptionPlan): Promise<SubscriptionPlan> {
+    const [plan] = await db.insert(subscriptionPlans).values(planData).returning();
+    return plan;
+  }
+
+  async getSubscriptionPlan(id: string): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.id, id));
+    return plan;
+  }
+
+  async getAllSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return await db.select().from(subscriptionPlans).orderBy(subscriptionPlans.sortOrder);
+  }
+
+  async getActiveSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.isActive, true))
+      .orderBy(subscriptionPlans.sortOrder);
+  }
+
+  async updateSubscriptionPlan(id: string, updates: Partial<InsertSubscriptionPlan>): Promise<void> {
+    await db.update(subscriptionPlans).set(updates).where(eq(subscriptionPlans.id, id));
+  }
+
+  async deleteSubscriptionPlan(id: string): Promise<void> {
+    await db.delete(subscriptionPlans).where(eq(subscriptionPlans.id, id));
+  }
+
+  // User Subscriptions
+  async createUserSubscription(subscriptionData: InsertUserSubscription): Promise<UserSubscription> {
+    const [subscription] = await db.insert(userSubscriptions).values(subscriptionData).returning();
+    return subscription;
+  }
+
+  async getUserSubscription(userId: string): Promise<SubscriptionWithPlan | undefined> {
+    const results = await db
+      .select()
+      .from(userSubscriptions)
+      .leftJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
+      .where(and(
+        eq(userSubscriptions.userId, userId),
+        eq(userSubscriptions.status, 'active')
+      ));
+
+    if (results.length === 0 || !results[0].subscription_plans) return undefined;
+
+    return {
+      ...results[0].user_subscriptions,
+      plan: results[0].subscription_plans,
+    };
+  }
+
+  async updateUserSubscription(id: string, updates: Partial<InsertUserSubscription>): Promise<void> {
+    await db
+      .update(userSubscriptions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userSubscriptions.id, id));
+  }
+
+  async cancelUserSubscription(id: string): Promise<void> {
+    await db
+      .update(userSubscriptions)
+      .set({ cancelAtPeriodEnd: true, updatedAt: new Date() })
+      .where(eq(userSubscriptions.id, id));
+  }
+
+  async getAllUserSubscriptions(): Promise<(UserSubscription & { user: User; plan: SubscriptionPlan })[]> {
+    const results = await db
+      .select()
+      .from(userSubscriptions)
+      .leftJoin(users, eq(userSubscriptions.userId, users.id))
+      .leftJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
+      .orderBy(desc(userSubscriptions.createdAt));
+
+    return results
+      .filter((r) => r.users && r.subscription_plans)
+      .map((r) => ({
+        ...r.user_subscriptions,
+        user: r.users!,
+        plan: r.subscription_plans!,
+      }));
+  }
+
+  // Video Usage
+  async getCurrentVideoUsage(userId: string): Promise<VideoUsage | undefined> {
+    const now = new Date();
+    const [usage] = await db
+      .select()
+      .from(videoUsage)
+      .where(
+        and(
+          eq(videoUsage.userId, userId),
+          lte(videoUsage.periodStart, now),
+          gte(videoUsage.periodEnd, now)
+        )
+      );
+    return usage;
+  }
+
+  async createVideoUsage(usageData: InsertVideoUsage): Promise<VideoUsage> {
+    const [usage] = await db.insert(videoUsage).values(usageData).returning();
+    return usage;
+  }
+
+  async incrementVideoUsage(userId: string): Promise<void> {
+    const current = await this.getCurrentVideoUsage(userId);
+    
+    if (current) {
+      await db
+        .update(videoUsage)
+        .set({ 
+          videoCount: current.videoCount + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(videoUsage.id, current.id));
+    } else {
+      // Create new usage period (monthly)
+      const now = new Date();
+      const periodStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+      
+      await this.createVideoUsage({
+        userId,
+        periodStart,
+        periodEnd,
+        videoCount: 1,
+      });
+    }
+  }
+
   // Video Analysis
   async createVideoAnalysis(insertAnalysis: InsertVideoAnalysis): Promise<VideoAnalysis> {
     const [analysis] = await db
@@ -53,6 +274,14 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(videoAnalyses)
+      .orderBy(desc(videoAnalyses.uploadedAt));
+  }
+
+  async getVideoAnalysesByUserId(userId: string): Promise<VideoAnalysis[]> {
+    return await db
+      .select()
+      .from(videoAnalyses)
+      .where(eq(videoAnalyses.userId, userId))
       .orderBy(desc(videoAnalyses.uploadedAt));
   }
 

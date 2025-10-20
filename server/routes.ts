@@ -1,16 +1,18 @@
 // Reference: javascript_object_storage integration - public file uploading
+// Reference: javascript_log_in_with_replit integration - Replit Auth
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
-import { insertVideoAnalysisSchema } from "@shared/schema";
+import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
 import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
 import { writeFile, unlink } from "fs/promises";
 import path from "path";
 import { PDFReportGenerator } from "./pdfReportGenerator";
+import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 
 // Configure multer for memory storage
 const upload = multer({
@@ -21,7 +23,250 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup Replit Auth (required for user authentication)
+  await setupAuth(app);
+  
   const objectStorageService = new ObjectStorageService();
+
+  // ============================================================================
+  // AUTH ROUTES
+  // ============================================================================
+
+  // Get current user (authenticated)
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUserWithSubscription(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // ============================================================================
+  // SUBSCRIPTION PLAN ROUTES (Public)
+  // ============================================================================
+
+  // Get all active subscription plans
+  app.get("/api/subscription-plans", async (req, res) => {
+    try {
+      const plans = await storage.getActiveSubscriptionPlans();
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching subscription plans:", error);
+      res.status(500).json({ error: "Failed to fetch subscription plans" });
+    }
+  });
+
+  // Get specific subscription plan
+  app.get("/api/subscription-plans/:id", async (req, res) => {
+    try {
+      const plan = await storage.getSubscriptionPlan(req.params.id);
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+      res.json(plan);
+    } catch (error) {
+      console.error("Error fetching subscription plan:", error);
+      res.status(500).json({ error: "Failed to fetch subscription plan" });
+    }
+  });
+
+  // ============================================================================
+  // USER SUBSCRIPTION ROUTES (Authenticated)
+  // ============================================================================
+
+  // Get user's current subscription
+  app.get("/api/user/subscription", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const subscription = await storage.getUserSubscription(userId);
+      res.json(subscription);
+    } catch (error) {
+      console.error("Error fetching user subscription:", error);
+      res.status(500).json({ error: "Failed to fetch subscription" });
+    }
+  });
+
+  // Create/Update user subscription (placeholder for Square integration)
+  app.post("/api/user/subscription", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { planId, billingCycle } = req.body;
+
+      if (!planId || !billingCycle) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // TODO: Integrate with Square for payment processing
+      // For now, create a subscription directly
+      const now = new Date();
+      const periodEnd = new Date(now);
+      if (billingCycle === 'yearly') {
+        periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+      } else {
+        periodEnd.setMonth(periodEnd.getMonth() + 1);
+      }
+
+      const subscription = await storage.createUserSubscription({
+        userId,
+        planId,
+        status: 'active',
+        billingCycle,
+        currentPeriodStart: now,
+        currentPeriodEnd: periodEnd,
+        cancelAtPeriodEnd: false,
+      });
+
+      res.status(201).json(subscription);
+    } catch (error) {
+      console.error("Error creating subscription:", error);
+      res.status(500).json({ error: "Failed to create subscription" });
+    }
+  });
+
+  // Cancel user subscription
+  app.post("/api/user/subscription/cancel", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const subscription = await storage.getUserSubscription(userId);
+      
+      if (!subscription) {
+        return res.status(404).json({ error: "No active subscription found" });
+      }
+
+      await storage.cancelUserSubscription(subscription.id);
+      res.json({ message: "Subscription will be canceled at the end of the billing period" });
+    } catch (error) {
+      console.error("Error canceling subscription:", error);
+      res.status(500).json({ error: "Failed to cancel subscription" });
+    }
+  });
+
+  // Get user's video usage
+  app.get("/api/user/usage", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const usage = await storage.getCurrentVideoUsage(userId);
+      const subscription = await storage.getUserSubscription(userId);
+      
+      res.json({
+        usage: usage || { videoCount: 0 },
+        limit: subscription?.plan.videoLimit || 0,
+        remaining: subscription 
+          ? (subscription.plan.videoLimit === -1 
+              ? -1 
+              : Math.max(0, subscription.plan.videoLimit - (usage?.videoCount || 0)))
+          : 0
+      });
+    } catch (error) {
+      console.error("Error fetching usage:", error);
+      res.status(500).json({ error: "Failed to fetch usage" });
+    }
+  });
+
+  // ============================================================================
+  // ADMIN ROUTES (Admin Only)
+  // ============================================================================
+
+  // Get all users (admin only)
+  app.get("/api/admin/users", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Update user admin status (admin only)
+  app.patch("/api/admin/users/:userId/admin", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { isAdmin: makeAdmin } = req.body;
+      await storage.updateUserAdmin(req.params.userId, makeAdmin);
+      res.json({ message: "User admin status updated" });
+    } catch (error) {
+      console.error("Error updating user admin status:", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  // Get all subscriptions (admin only)
+  app.get("/api/admin/subscriptions", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const subscriptions = await storage.getAllUserSubscriptions();
+      res.json(subscriptions);
+    } catch (error) {
+      console.error("Error fetching subscriptions:", error);
+      res.status(500).json({ error: "Failed to fetch subscriptions" });
+    }
+  });
+
+  // Get all subscription plans (admin only - includes inactive)
+  app.get("/api/admin/plans", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const plans = await storage.getAllSubscriptionPlans();
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching plans:", error);
+      res.status(500).json({ error: "Failed to fetch plans" });
+    }
+  });
+
+  // Create subscription plan (admin only)
+  app.post("/api/admin/plans", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const validation = insertSubscriptionPlanSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: validation.error });
+      }
+
+      const plan = await storage.createSubscriptionPlan(validation.data);
+      res.status(201).json(plan);
+    } catch (error) {
+      console.error("Error creating plan:", error);
+      res.status(500).json({ error: "Failed to create plan" });
+    }
+  });
+
+  // Update subscription plan (admin only)
+  app.patch("/api/admin/plans/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.updateSubscriptionPlan(req.params.id, req.body);
+      res.json({ message: "Plan updated successfully" });
+    } catch (error) {
+      console.error("Error updating plan:", error);
+      res.status(500).json({ error: "Failed to update plan" });
+    }
+  });
+
+  // Delete subscription plan (admin only)
+  app.delete("/api/admin/plans/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.deleteSubscriptionPlan(req.params.id);
+      res.json({ message: "Plan deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting plan:", error);
+      res.status(500).json({ error: "Failed to delete plan" });
+    }
+  });
+
+  // Get all video analyses (admin only)
+  app.get("/api/admin/video-analyses", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const analyses = await storage.getAllVideoAnalyses();
+      res.json(analyses);
+    } catch (error) {
+      console.error("Error fetching analyses:", error);
+      res.status(500).json({ error: "Failed to fetch analyses" });
+    }
+  });
+
+  // ============================================================================
+  // VIDEO UPLOAD & ANALYSIS ROUTES
+  // ============================================================================
 
   // Serve uploaded video objects
   app.get("/objects/:objectPath(*)", async (req, res) => {
@@ -38,10 +283,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Upload video file directly and create analysis
-  app.post("/api/video-upload", upload.single('video'), async (req, res) => {
+  app.post("/api/video-upload", upload.single('video'), isAuthenticated, async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const userId = req.user.claims.sub;
+
+      // Check subscription and video limits
+      const subscription = await storage.getUserSubscription(userId);
+      if (!subscription) {
+        return res.status(403).json({ error: "Active subscription required to upload videos" });
+      }
+
+      const usage = await storage.getCurrentVideoUsage(userId);
+      const videoLimit = subscription.plan.videoLimit;
+      
+      if (videoLimit !== -1) { // -1 means unlimited
+        const currentCount = usage?.videoCount || 0;
+        if (currentCount >= videoLimit) {
+          return res.status(403).json({ 
+            error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
+            limit: videoLimit,
+            used: currentCount
+          });
+        }
       }
 
       // Upload file to object storage
@@ -53,11 +320,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create video analysis
       const analysis = await storage.createVideoAnalysis({
+        userId,
         filename: req.file.originalname,
         videoUrl: objectPath,
         status: "processing",
         progress: 0,
       });
+
+      // Increment video usage count
+      await storage.incrementVideoUsage(userId);
 
       // Use AI-powered processing with real video analysis
       // Save video temporarily for ffmpeg processing
@@ -85,10 +356,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get all video analyses
-  app.get("/api/video-analyses", async (req, res) => {
+  // Get all video analyses (for current user)
+  app.get("/api/video-analyses", isAuthenticated, async (req: any, res) => {
     try {
-      const analyses = await storage.getAllVideoAnalyses();
+      const userId = req.user.claims.sub;
+      const analyses = await storage.getVideoAnalysesByUserId(userId);
       res.json(analyses);
     } catch (error) {
       console.error("Error fetching video analyses:", error);
