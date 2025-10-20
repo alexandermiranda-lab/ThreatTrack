@@ -19,33 +19,31 @@ import NotFound from "@/pages/not-found";
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
+  if (isLoading || !isAuthenticated) {
+    return (
+      <Switch>
+        <Route path="/" component={Landing} />
+        <Route path="/features" component={Features} />
+        <Route path="/pricing" component={Pricing} />
+        <Route path="/about" component={About} />
+        <Route path="/contact" component={Contact} />
+        <Route path="/login" component={Login} />
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
   return (
     <Switch>
-      {/* Public routes (shown when logged out or loading) */}
-      {isLoading || !isAuthenticated ? (
-        <>
-          <Route path="/" component={Landing} />
-          <Route path="/features" component={Features} />
-          <Route path="/pricing" component={Pricing} />
-          <Route path="/about" component={About} />
-          <Route path="/contact" component={Contact} />
-          <Route path="/login" component={Login} />
-          <Route component={NotFound} />
-        </>
-      ) : (
-        /* Authenticated routes (shown when logged in) */
-        <>
-          <Route path="/" component={Dashboard} />
-          <Route path="/dashboard" component={Dashboard} />
-          <Route path="/pricing" component={Pricing} />
-          <Route path="/admin" component={AdminDashboard} />
-          <Route path="/upload" component={Home} />
-          <Route path="/analysis/:id" component={Home} />
-          <Route path="/analyses" component={Home} />
-          <Route path="/reports" component={ReportPage} />
-          <Route component={NotFound} />
-        </>
-      )}
+      <Route path="/" component={Dashboard} />
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/pricing" component={Pricing} />
+      <Route path="/admin" component={AdminDashboard} />
+      <Route path="/upload" component={Home} />
+      <Route path="/analysis/:id" component={Home} />
+      <Route path="/analyses" component={Home} />
+      <Route path="/reports" component={ReportPage} />
+      <Route component={NotFound} />
     </Switch>
   );
 }
