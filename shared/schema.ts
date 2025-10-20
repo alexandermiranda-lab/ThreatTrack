@@ -29,6 +29,9 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url"),
   role: text("role").notNull().default("user"), // 'super_admin', 'administrator', 'threat_analyst', 'user'
   isAdmin: boolean("is_admin").notNull().default(false), // kept for backward compatibility
+  twoFactorSecret: varchar("two_factor_secret"), // TOTP secret for 2FA, null if not enabled
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false), // whether 2FA is active
+  twoFactorBackupCodes: jsonb("two_factor_backup_codes"), // array of backup codes for 2FA recovery
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -180,6 +183,26 @@ export const auditLogs = pgTable("audit_logs", {
   timestamp: timestamp("timestamp").notNull().defaultNow(),
 });
 
+// Secure file shares - one-time password protected file sharing
+export const secureFileShares = pgTable("secure_file_shares", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  analysisId: varchar("analysis_id").references(() => videoAnalyses.id, { onDelete: 'cascade' }), // if sharing an analysis/report
+  fileUrl: text("file_url").notNull(), // encrypted file location in object storage
+  fileName: text("file_name").notNull(), // original file name
+  fileType: text("file_type").notNull(), // 'report', 'video', 'analysis'
+  encryptionKey: text("encryption_key").notNull(), // encrypted with system master key
+  oneTimePassword: text("one_time_password").notNull(), // hashed OTP for access
+  recipientEmail: text("recipient_email"), // optional - who this was shared with
+  accessCount: integer("access_count").notNull().default(0), // how many times accessed
+  maxAccess: integer("max_access").notNull().default(1), // max allowed accesses (default 1 = one-time)
+  expiresAt: timestamp("expires_at").notNull(), // when the share expires
+  lastAccessedAt: timestamp("last_accessed_at"),
+  lastAccessedIp: text("last_accessed_ip"),
+  isActive: boolean("is_active").notNull().default(true), // can be manually deactivated
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -315,6 +338,14 @@ export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
   timestamp: true,
 });
 
+export const insertSecureFileShareSchema = createInsertSchema(secureFileShares).omit({
+  id: true,
+  createdAt: true,
+  lastAccessedAt: true,
+  lastAccessedIp: true,
+  accessCount: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -351,6 +382,9 @@ export type InsertAnalysisConfiguration = z.infer<typeof insertAnalysisConfigura
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+
+export type SecureFileShare = typeof secureFileShares.$inferSelect;
+export type InsertSecureFileShare = z.infer<typeof insertSecureFileShareSchema>;
 
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
