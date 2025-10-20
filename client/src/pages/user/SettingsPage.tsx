@@ -256,8 +256,8 @@ export default function SettingsPage() {
   const is2FAEnabled = twoFactorStatus?.enabled || false;
 
   return (
-    <div className="container max-w-4xl py-8 space-y-6">
-      <div>
+    <div className="w-full py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="max-w-[1920px] mx-auto">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">
           Account Settings
         </h1>
@@ -266,6 +266,7 @@ export default function SettingsPage() {
         </p>
       </div>
 
+      <div className="max-w-[1920px] mx-auto space-y-6">
       {/* Profile Information */}
       <Card>
         <CardHeader>
@@ -714,6 +715,7 @@ export default function SettingsPage() {
           </form>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

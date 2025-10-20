@@ -85,7 +85,8 @@ export default function AnalysesPage() {
   };
 
   return (
-    <div className="container max-w-7xl py-8 space-y-6">
+    <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1920px] mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -295,6 +296,7 @@ export default function AnalysesPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

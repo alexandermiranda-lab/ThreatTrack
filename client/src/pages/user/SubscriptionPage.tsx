@@ -47,8 +47,8 @@ export default function SubscriptionPage() {
   } as const;
 
   return (
-    <div className="container max-w-5xl py-8 space-y-6">
-      <div>
+    <div className="w-full py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="max-w-[1920px] mx-auto">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">
           Subscription & Billing
         </h1>
@@ -57,6 +57,7 @@ export default function SubscriptionPage() {
         </p>
       </div>
 
+      <div className="max-w-[1920px] mx-auto space-y-6">
       {/* Current Plan */}
       {subscription ? (
         <Card>
@@ -287,6 +288,7 @@ export default function SubscriptionPage() {
           </CardContent>
         </Card>
       )}
+      </div>
     </div>
   );
 }

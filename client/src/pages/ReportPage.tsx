@@ -72,7 +72,7 @@ export default function ReportPage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-lg bg-primary/10 flex items-center justify-center ring-1 ring-primary/20">
@@ -103,8 +103,8 @@ export default function ReportPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="space-y-6">
+      <main className="w-full px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-[1920px] mx-auto space-y-6">
           {/* Analysis Selection */}
           <Card>
             <CardHeader>
