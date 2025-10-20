@@ -28,25 +28,25 @@ export function Header() {
       <div className="container flex h-16 items-center justify-between px-4">
         {/* Logo */}
         <Link href="/">
-          <a className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3" data-testid="link-logo">
+          <div className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3 cursor-pointer" data-testid="link-logo">
             <img src={logoUrl} alt="Counter-Surveillance Platform" className="h-10 w-10" />
             <div className="flex flex-col">
               <span className="font-bold text-lg leading-tight">VehicleThreat</span>
               <span className="text-xs text-muted-foreground leading-tight">Intelligence Platform</span>
             </div>
-          </a>
+          </div>
         </Link>
 
         {/* Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-6">
           {navigation.map((item) => (
             <Link key={item.name} href={item.href}>
-              <a
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              <span
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                 data-testid={`nav-${item.name.toLowerCase()}`}
               >
                 {item.name}
-              </a>
+              </span>
             </Link>
           ))}
         </nav>
@@ -89,12 +89,12 @@ export function Header() {
               <nav className="flex flex-col gap-3">
                 {navigation.map((item) => (
                   <Link key={item.name} href={item.href}>
-                    <a
+                    <div
                       onClick={() => setIsOpen(false)}
-                      className="text-sm font-medium py-2 px-3 rounded-md hover-elevate active-elevate-2"
+                      className="text-sm font-medium py-2 px-3 rounded-md hover-elevate active-elevate-2 cursor-pointer"
                     >
                       {item.name}
-                    </a>
+                    </div>
                   </Link>
                 ))}
               </nav>

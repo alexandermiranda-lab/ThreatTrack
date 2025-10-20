@@ -29,30 +29,30 @@ export function Footer() {
             <ul className="space-y-3">
               <li>
                 <Link href="/features">
-                  <a className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                     Features
-                  </a>
+                  </span>
                 </Link>
               </li>
               <li>
                 <Link href="/pricing">
-                  <a className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                     Pricing
-                  </a>
+                  </span>
                 </Link>
               </li>
               <li>
                 <Link href="/about">
-                  <a className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                     About Us
-                  </a>
+                  </span>
                 </Link>
               </li>
               <li>
                 <Link href="/contact">
-                  <a className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                     Contact
-                  </a>
+                  </span>
                 </Link>
               </li>
             </ul>
@@ -63,24 +63,24 @@ export function Footer() {
             <h3 className="font-semibold text-sm">Resources</h3>
             <ul className="space-y-3">
               <li>
-                <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                   Documentation
-                </a>
+                </span>
               </li>
               <li>
-                <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                   API Reference
-                </a>
+                </span>
               </li>
               <li>
-                <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                   Support Center
-                </a>
+                </span>
               </li>
               <li>
-                <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                   Security
-                </a>
+                </span>
               </li>
             </ul>
           </div>
@@ -90,17 +90,17 @@ export function Footer() {
             <h3 className="font-semibold text-sm">Contact</h3>
             <ul className="space-y-3">
               <li className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Mail className="h-4 w-4" />
-                <a href="mailto:support@vehiclethreat.com" className="hover:text-foreground transition-colors">
+                <Mail className="h-4 w-4 flex-shrink-0" />
+                <span className="hover:text-foreground transition-colors cursor-pointer">
                   support@vehiclethreat.com
-                </a>
+                </span>
               </li>
               <li className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Phone className="h-4 w-4" />
+                <Phone className="h-4 w-4 flex-shrink-0" />
                 <span>1-800-THREAT-1</span>
               </li>
               <li className="flex items-start gap-2 text-sm text-muted-foreground">
-                <MapPin className="h-4 w-4 mt-0.5" />
+                <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 <span>
                   Intelligence Operations Center<br />
                   Washington, DC 20340
@@ -117,15 +117,15 @@ export function Footer() {
               © {currentYear} VehicleThreat Intelligence Platform. All rights reserved.
             </p>
             <div className="flex items-center gap-6">
-              <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                 Privacy Policy
-              </a>
-              <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              </span>
+              <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                 Terms of Service
-              </a>
-              <a href="#" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              </span>
+              <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                 Cookie Policy
-              </a>
+              </span>
             </div>
           </div>
         </div>
