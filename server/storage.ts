@@ -11,6 +11,7 @@ import {
   intelligenceFeatures,
   analysisConfigurations,
   secureFileShares,
+  userThreatSettings,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -35,6 +36,9 @@ import {
   type InsertAnalysisConfiguration,
   type SecureFileShare,
   type InsertSecureFileShare,
+  type UserThreatSettings,
+  type InsertUserThreatSettings,
+  type VideoMetadata,
   type AnalysisWithVehicles,
   type VehicleWithPlates,
   type UserWithSubscription,
@@ -112,6 +116,13 @@ export interface IStorage {
   incrementFileShareAccess(id: string, ipAddress: string): Promise<void>;
   deactivateFileShare(id: string): Promise<void>;
   cleanupExpiredFileShares(): Promise<void>;
+
+  // User Threat Settings (Premium Feature)
+  getUserThreatSettings(userId: string): Promise<UserThreatSettings | undefined>;
+  upsertUserThreatSettings(userId: string, settings: Partial<InsertUserThreatSettings>): Promise<UserThreatSettings>;
+  
+  // Video Metadata Management
+  updateVideoMetadata(analysisId: string, metadata: VideoMetadata): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -651,6 +662,62 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(secureFileShares)
       .where(lte(secureFileShares.expiresAt, now));
+  }
+
+  // User Threat Settings (Premium Feature)
+  async getUserThreatSettings(userId: string): Promise<UserThreatSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(userThreatSettings)
+      .where(eq(userThreatSettings.userId, userId));
+    return settings;
+  }
+
+  async upsertUserThreatSettings(
+    userId: string,
+    settingsData: Partial<InsertUserThreatSettings>
+  ): Promise<UserThreatSettings> {
+    const existing = await this.getUserThreatSettings(userId);
+
+    if (existing) {
+      // Update existing settings
+      const [updated] = await db
+        .update(userThreatSettings)
+        .set({
+          ...settingsData,
+          updatedAt: new Date(),
+        })
+        .where(eq(userThreatSettings.userId, userId))
+        .returning();
+      return updated;
+    } else {
+      // Create new settings with defaults
+      const [created] = await db
+        .insert(userThreatSettings)
+        .values({
+          userId,
+          ...settingsData,
+        })
+        .returning();
+      return created;
+    }
+  }
+
+  // Video Metadata Management
+  async updateVideoMetadata(analysisId: string, metadata: VideoMetadata): Promise<void> {
+    await db
+      .update(videoAnalyses)
+      .set({
+        latitude: metadata.latitude,
+        longitude: metadata.longitude,
+        locationName: metadata.locationName,
+        recordedAt: metadata.recordedAt,
+        cameraSource: metadata.cameraSource,
+        weatherConditions: metadata.weatherConditions,
+        tags: metadata.tags,
+        notes: metadata.notes,
+      })
+      .where(eq(videoAnalyses.id, analysisId));
   }
 }
 

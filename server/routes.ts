@@ -1171,6 +1171,140 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // Premium Features - Threat Settings
+  // ============================================================================
+
+  // Get user's threat settings (Premium feature)
+  app.get("/api/threat-settings", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      
+      // Check if user has premium access
+      const userWithSub = await storage.getUserWithSubscription(userId);
+      const hasAccess = userWithSub?.planOverride?.allowCustomThreatSettings ||
+                       userWithSub?.subscription?.plan?.allowCustomThreatSettings ||
+                       false;
+
+      if (!hasAccess) {
+        return res.status(403).json({ 
+          error: "Premium feature: Upgrade to Professional or Enterprise plan for custom threat settings" 
+        });
+      }
+
+      const settings = await storage.getUserThreatSettings(userId);
+      
+      // Return default settings if none exist
+      if (!settings) {
+        return res.json({
+          userId,
+          minAppearanceThreshold: 3,
+          timeWindowMinutes: 60,
+          followingConfidence: 0.7,
+          alertOnPersistentVehicle: false,
+          customIndicators: [],
+        });
+      }
+
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching threat settings:", error);
+      res.status(500).json({ error: "Failed to fetch threat settings" });
+    }
+  });
+
+  // Update user's threat settings (Premium feature)
+  app.put("/api/threat-settings", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      
+      // Check if user has premium access
+      const userWithSub = await storage.getUserWithSubscription(userId);
+      const hasAccess = userWithSub?.planOverride?.allowCustomThreatSettings ||
+                       userWithSub?.subscription?.plan?.allowCustomThreatSettings ||
+                       false;
+
+      if (!hasAccess) {
+        return res.status(403).json({ 
+          error: "Premium feature: Upgrade to Professional or Enterprise plan for custom threat settings" 
+        });
+      }
+
+      // Validate settings
+      const {
+        minAppearanceThreshold,
+        timeWindowMinutes,
+        followingConfidence,
+        alertOnPersistentVehicle,
+        customIndicators,
+      } = req.body;
+
+      const settings = await storage.upsertUserThreatSettings(userId, {
+        minAppearanceThreshold,
+        timeWindowMinutes,
+        followingConfidence,
+        alertOnPersistentVehicle,
+        customIndicators,
+      });
+
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating threat settings:", error);
+      res.status(500).json({ error: "Failed to update threat settings" });
+    }
+  });
+
+  // ============================================================================
+  // Video Metadata Management
+  // ============================================================================
+
+  // Update video metadata (Available to all users)
+  app.patch("/api/video-analyses/:id/metadata", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Verify the analysis belongs to the current user (unless admin)
+      const analysis = await storage.getVideoAnalysis(id);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      if (analysis.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this analysis" });
+      }
+
+      const {
+        latitude,
+        longitude,
+        locationName,
+        recordedAt,
+        cameraSource,
+        weatherConditions,
+        tags,
+        notes,
+      } = req.body;
+
+      await storage.updateVideoMetadata(id, {
+        latitude,
+        longitude,
+        locationName,
+        recordedAt,
+        cameraSource,
+        weatherConditions,
+        tags,
+        notes,
+      });
+
+      // Return updated analysis
+      const updated = await storage.getVideoAnalysis(id);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating video metadata:", error);
+      res.status(500).json({ error: "Failed to update video metadata" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
