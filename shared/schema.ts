@@ -112,11 +112,67 @@ export const licensePlates = pgTable("license_plates", {
   state: text("state"),
 });
 
+// Threat types for counter-intelligence analysis
+export const threatTypes = pgTable("threat_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(), // 'surveillance', 'following', 'high_frequency', 'suspicious_pattern'
+  displayName: text("display_name").notNull(),
+  description: text("description").notNull(),
+  severity: text("severity").notNull(), // 'low', 'medium', 'high', 'critical'
+  color: text("color").notNull(), // hex color for UI display
+  icon: text("icon"), // icon name from lucide-react
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Intelligence features for analysis capabilities
+export const intelligenceFeatures = pgTable("intelligence_features", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(), // 'license_plate_recognition', 'vehicle_detection', 'pattern_analysis'
+  displayName: text("display_name").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(), // 'detection', 'analysis', 'reporting', 'automation'
+  isActive: boolean("is_active").notNull().default(true),
+  requiresSubscription: text("requires_subscription"), // null for free, or plan name
+  settings: jsonb("settings").default(sql`'{}'::jsonb`), // feature-specific configuration
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Analysis configurations for fine-tuning threat detection
+export const analysisConfigurations = pgTable("analysis_configurations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  description: text("description").notNull(),
+  config: jsonb("config").notNull(), // JSON config: thresholds, algorithms, parameters
+  isDefault: boolean("is_default").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// System audit logs for admin actions
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'set null' }),
+  action: text("action").notNull(), // 'create', 'update', 'delete', 'configure'
+  entityType: text("entity_type").notNull(), // 'threat_type', 'feature', 'configuration', 'user'
+  entityId: varchar("entity_id"),
+  changes: jsonb("changes"), // before/after snapshot
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   subscriptions: many(userSubscriptions),
   videoUsages: many(videoUsage),
   videoAnalyses: many(videoAnalyses),
+  auditLogs: many(auditLogs),
 }));
 
 export const subscriptionPlansRelations = relations(subscriptionPlans, ({ many }) => ({
@@ -202,6 +258,29 @@ export const insertLicensePlateSchema = createInsertSchema(licensePlates).omit({
   id: true,
 });
 
+export const insertThreatTypeSchema = createInsertSchema(threatTypes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertIntelligenceFeatureSchema = createInsertSchema(intelligenceFeatures).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAnalysisConfigurationSchema = createInsertSchema(analysisConfigurations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -223,6 +302,18 @@ export type InsertDetectedVehicle = z.infer<typeof insertDetectedVehicleSchema>;
 
 export type LicensePlate = typeof licensePlates.$inferSelect;
 export type InsertLicensePlate = z.infer<typeof insertLicensePlateSchema>;
+
+export type ThreatType = typeof threatTypes.$inferSelect;
+export type InsertThreatType = z.infer<typeof insertThreatTypeSchema>;
+
+export type IntelligenceFeature = typeof intelligenceFeatures.$inferSelect;
+export type InsertIntelligenceFeature = z.infer<typeof insertIntelligenceFeatureSchema>;
+
+export type AnalysisConfiguration = typeof analysisConfigurations.$inferSelect;
+export type InsertAnalysisConfiguration = z.infer<typeof insertAnalysisConfigurationSchema>;
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
