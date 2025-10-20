@@ -3,6 +3,7 @@ import {
   subscriptionPlans,
   userSubscriptions,
   videoUsage,
+  userPlanOverrides,
   videoAnalyses,
   detectedVehicles,
   licensePlates,
@@ -17,6 +18,8 @@ import {
   type InsertUserSubscription,
   type VideoUsage,
   type InsertVideoUsage,
+  type UserPlanOverride,
+  type InsertUserPlanOverride,
   type VideoAnalysis,
   type InsertVideoAnalysis,
   type DetectedVehicle,
@@ -65,6 +68,14 @@ export interface IStorage {
   getCurrentVideoUsage(userId: string): Promise<VideoUsage | undefined>;
   createVideoUsage(usage: InsertVideoUsage): Promise<VideoUsage>;
   incrementVideoUsage(userId: string): Promise<void>;
+
+  // User Plan Overrides
+  getUserPlanOverride(userId: string): Promise<UserPlanOverride | undefined>;
+  getAllUserPlanOverrides(): Promise<(UserPlanOverride & { user: User })[]>;
+  createUserPlanOverride(override: InsertUserPlanOverride): Promise<UserPlanOverride>;
+  updateUserPlanOverride(userId: string, updates: Partial<InsertUserPlanOverride>): Promise<void>;
+  deleteUserPlanOverride(userId: string): Promise<void>;
+  bulkCreateUserPlanOverrides(overrides: InsertUserPlanOverride[]): Promise<UserPlanOverride[]>;
 
   // Video Analysis
   createVideoAnalysis(analysis: InsertVideoAnalysis): Promise<VideoAnalysis>;
@@ -140,11 +151,13 @@ export class DatabaseStorage implements IStorage {
 
     const subscription = await this.getUserSubscription(userId);
     const videoUsage = await this.getCurrentVideoUsage(userId);
+    const planOverride = await this.getUserPlanOverride(userId);
 
     return {
       ...user,
       subscription: subscription || null,
       videoUsage: videoUsage || null,
+      planOverride: planOverride || null,
     };
   }
 
@@ -279,6 +292,61 @@ export class DatabaseStorage implements IStorage {
         videoCount: 1,
       });
     }
+  }
+
+  // User Plan Overrides
+  async getUserPlanOverride(userId: string): Promise<UserPlanOverride | undefined> {
+    const [override] = await db
+      .select()
+      .from(userPlanOverrides)
+      .where(eq(userPlanOverrides.userId, userId));
+    return override;
+  }
+
+  async getAllUserPlanOverrides(): Promise<(UserPlanOverride & { user: User })[]> {
+    const results = await db
+      .select()
+      .from(userPlanOverrides)
+      .leftJoin(users, eq(userPlanOverrides.userId, users.id))
+      .orderBy(desc(userPlanOverrides.createdAt));
+
+    return results
+      .filter((r) => r.users)
+      .map((r) => ({
+        ...r.user_plan_overrides,
+        user: r.users!,
+      }));
+  }
+
+  async createUserPlanOverride(overrideData: InsertUserPlanOverride): Promise<UserPlanOverride> {
+    const [override] = await db
+      .insert(userPlanOverrides)
+      .values(overrideData)
+      .returning();
+    return override;
+  }
+
+  async updateUserPlanOverride(userId: string, updates: Partial<InsertUserPlanOverride>): Promise<void> {
+    await db
+      .update(userPlanOverrides)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userPlanOverrides.userId, userId));
+  }
+
+  async deleteUserPlanOverride(userId: string): Promise<void> {
+    await db
+      .delete(userPlanOverrides)
+      .where(eq(userPlanOverrides.userId, userId));
+  }
+
+  async bulkCreateUserPlanOverrides(overridesData: InsertUserPlanOverride[]): Promise<UserPlanOverride[]> {
+    if (overridesData.length === 0) return [];
+    
+    const overrides = await db
+      .insert(userPlanOverrides)
+      .values(overridesData)
+      .returning();
+    return overrides;
   }
 
   // Video Analysis
