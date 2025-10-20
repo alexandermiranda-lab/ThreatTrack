@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
-import { FileText, Download, Shield, TrendingUp, CheckCircle2, AlertTriangle, AlertCircle, ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { FileText, Download, Shield, TrendingUp, CheckCircle2, AlertTriangle, AlertCircle, ArrowLeft, Share2 } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { VehicleFrequencyTimeline } from "@/components/VehicleFrequencyTimeline";
 
 interface FrequencyData {
@@ -24,6 +24,7 @@ interface FrequencyData {
 
 export default function ReportPage() {
   const [selectedAnalysisId, setSelectedAnalysisId] = useState<string | null>(null);
+  const [, setLocation] = useLocation();
 
   // Fetch all analyses
   const { data: analyses } = useQuery<AnalysisWithVehicles[]>({
@@ -41,6 +42,13 @@ export default function ReportPage() {
     
     // Trigger PDF download
     window.open(`/api/video-analyses/${selectedAnalysisId}/report`, '_blank');
+  };
+
+  const handleShareReport = () => {
+    if (!selectedAnalysisId) return;
+    
+    // Navigate to shares page - the user can create a share from there
+    setLocation('/shares');
   };
 
   const calculateFrequencyData = (vehicles: VehicleWithPlates[]): FrequencyData[] => {
@@ -145,16 +153,29 @@ export default function ReportPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button
-                  onClick={handleDownloadPDF}
-                  disabled={!selectedAnalysisId}
-                  size="lg"
-                  className="gap-2"
-                  data-testid="button-download-pdf"
-                >
-                  <Download className="w-4 h-4" />
-                  Download PDF Report
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleDownloadPDF}
+                    disabled={!selectedAnalysisId}
+                    size="lg"
+                    className="gap-2"
+                    data-testid="button-download-pdf"
+                  >
+                    <Download className="w-4 h-4" />
+                    Download PDF
+                  </Button>
+                  <Button
+                    onClick={handleShareReport}
+                    disabled={!selectedAnalysisId}
+                    size="lg"
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-share-report"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    Share Report
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
