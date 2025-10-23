@@ -35,7 +35,12 @@ export class ObjectStorageService {
   constructor() {}
 
   getPrivateObjectDir(): string {
-    return process.env.PRIVATE_OBJECT_DIR || "";
+    const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
+    // Remove bucket ID from the path if present
+    // PRIVATE_OBJECT_DIR might be "/bucket-id/.private" but we only want ".private"
+    const bucketId = this.getBucketId();
+    const cleanPath = privateDir.replace(`/${bucketId}`, '').replace(/^\//, '');
+    return cleanPath;
   }
 
   getBucketId(): string {
@@ -71,7 +76,12 @@ export class ObjectStorageService {
     const bucket = objectStorageClient.bucket(bucketId);
     
     // Remove leading /objects/ from path
-    const filePath = objectPath.replace(/^\/objects\//, '');
+    let filePath = objectPath.replace(/^\/objects\//, '');
+    
+    // Remove bucket ID from path if present (for backwards compatibility with old URLs)
+    // Also remove any leading slashes
+    filePath = filePath.replace(`/${bucketId}`, '').replace(`${bucketId}/`, '').replace(/^\/+/, '');
+    
     const file = bucket.file(filePath);
 
     const [exists] = await file.exists();
