@@ -137,8 +137,17 @@ export class DatabaseStorage implements IStorage {
       throw new Error("Email is required for user creation");
     }
     
-    // First check if user exists
-    const [existingUser] = await db.select().from(users).where(eq(users.email, userData.email));
+    // Check if user exists by ID first (primary key)
+    let existingUser: User | undefined;
+    if (userData.id) {
+      existingUser = await this.getUser(userData.id);
+    }
+    
+    // If not found by ID, check by email
+    if (!existingUser) {
+      const [userByEmail] = await db.select().from(users).where(eq(users.email, userData.email));
+      existingUser = userByEmail;
+    }
     
     if (existingUser) {
       // Update existing user - preserve admin status and role
@@ -147,9 +156,10 @@ export class DatabaseStorage implements IStorage {
         .set({
           firstName: userData.firstName,
           lastName: userData.lastName,
+          email: userData.email,
           updatedAt: new Date(),
         })
-        .where(eq(users.email, userData.email))
+        .where(eq(users.id, existingUser.id))
         .returning();
       return user;
     }

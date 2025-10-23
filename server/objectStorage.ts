@@ -75,21 +75,35 @@ export class ObjectStorageService {
     const bucketId = this.getBucketId();
     const bucket = objectStorageClient.bucket(bucketId);
     
-    // Remove leading /objects/ from path
-    let filePath = objectPath.replace(/^\/objects\//, '');
+    console.log('[ObjectStorage] Original path:', objectPath);
     
-    // Remove bucket ID from path if present (for backwards compatibility with old URLs)
-    // Also remove any leading slashes
-    filePath = filePath.replace(`/${bucketId}`, '').replace(`${bucketId}/`, '').replace(/^\/+/, '');
+    // Remove leading /objects/ from path (including double slashes)
+    let filePath = objectPath.replace(/^\/objects\/+/, '');
+    console.log('[ObjectStorage] After removing /objects/:', filePath);
     
-    const file = bucket.file(filePath);
-
-    const [exists] = await file.exists();
-    if (!exists) {
-      throw new ObjectNotFoundError();
+    // Try to find the file - check if it exists as-is first (for old uploads)
+    let file = bucket.file(filePath);
+    let [exists] = await file.exists();
+    
+    if (exists) {
+      console.log('[ObjectStorage] File found at original path:', filePath);
+      return file;
     }
-
-    return file;
+    
+    // If not found, try stripping the bucket ID (for new format or corrected paths)
+    let cleanPath = filePath.replace(`${bucketId}/`, '').replace(`/${bucketId}/`, '').replace(/^\/+/, '');
+    console.log('[ObjectStorage] Trying cleaned path:', cleanPath);
+    
+    file = bucket.file(cleanPath);
+    [exists] = await file.exists();
+    
+    if (exists) {
+      console.log('[ObjectStorage] File found at cleaned path:', cleanPath);
+      return file;
+    }
+    
+    console.error('[ObjectStorage] File not found. Tried paths:', filePath, 'and', cleanPath);
+    throw new ObjectNotFoundError();
   }
 
   downloadObject(file: File, res: Response): void {

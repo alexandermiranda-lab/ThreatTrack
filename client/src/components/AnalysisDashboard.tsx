@@ -95,7 +95,7 @@ export function AnalysisDashboard({ analysis }: AnalysisDashboardProps) {
               preload="metadata"
               data-testid="video-player"
             >
-              <source src={analysis.videoUrl} type="video/mp4" />
+              <source src={`/api/video-stream/${analysis.id}`} type="video/mp4" />
               Your browser does not support the video tag.
             </video>
           </div>
