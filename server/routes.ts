@@ -1281,6 +1281,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================================
 
   // Stream video file
+  // Diagnostic endpoint to list files in object storage (admin only)
+  app.get("/api/debug/object-storage-files", isAdminCombined, async (req: any, res) => {
+    try {
+      const bucketId = objectStorageService.getBucketId();
+      const { objectStorageClient } = await import("./objectStorage");
+      const bucket = objectStorageClient.bucket(bucketId);
+      const [files] = await bucket.getFiles({ prefix: '.private/' });
+      
+      const fileList = files.map(file => ({
+        name: file.name,
+        size: file.metadata.size,
+        created: file.metadata.timeCreated,
+      }));
+      
+      res.json({
+        bucketId,
+        fileCount: fileList.length,
+        files: fileList,
+      });
+    } catch (error) {
+      console.error("Error listing object storage files:", error);
+      res.status(500).json({ error: "Failed to list files" });
+    }
+  });
+
   app.get("/api/video-stream/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
     try {
       const { analysisId } = req.params;
