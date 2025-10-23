@@ -4,7 +4,19 @@
 A commercial SaaS application for AI-powered vehicle threat analysis from surveillance footage. The platform uses GPT-4 Vision for vehicle detection, license plate recognition, and behavioral pattern analysis. Key capabilities include dual authentication (Replit Auth + local), role-based access control (4 roles), three tiered pricing plans with usage-based limits, Square payment integration, and a comprehensive Super Admin backend for complete site management. It offers enterprise-grade security features like two-factor authentication (2FA) with TOTP and backup codes, password management for local auth users, and secure file sharing with one-time passwords and AES-256-GCM encryption. The project aims to provide an advanced, secure, and scalable solution for commercial vehicle threat analysis.
 
 ## Recent Changes (October 2025)
-- **UI/UX Improvements** (Latest - October 20, 2025):
+- **Video Playback Infrastructure Fixes** (Latest - October 23, 2025):
+  - Fixed `upsertUser` method to check by ID (primary key) first before email, preventing duplicate key constraint errors during OIDC login
+  - Implemented robust fallback path resolution in `getObjectEntityFile()`:
+    - First tries original path (for legacy uploads with bucket ID in path)
+    - Falls back to cleaned path without bucket ID (for new uploads)
+    - Handles both `/objects//bucket-id/.private/uuid.mp4` and `/objects/.private/uuid.mp4` formats
+  - Added comprehensive logging to object storage service for path transformation debugging
+  - Created admin-only diagnostic endpoint `/api/debug/object-storage-files` to list all files in object storage
+  - **Investigation Result**: Discovered that video files don't exist in object storage (.private/ directory is empty)
+    - Database contains video_url references but actual video files are missing
+    - Videos may need to be re-uploaded or were deleted from storage
+    - All backend infrastructure is now ready to properly handle video storage and streaming once files are uploaded
+- **UI/UX Improvements** (October 20, 2025):
   - Removed ChevronRight arrows from Analysis submenu items in sidebar for cleaner navigation
   - Completely redesigned AnalysesPage for better usability:
     - Replaced large 4-card stats grid with compact inline statistics

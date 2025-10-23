@@ -1336,7 +1336,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (range && metadata.size) {
           const parts = range.replace(/bytes=/, "").split("-");
           const start = parseInt(parts[0], 10);
-          const end = parts[1] ? parseInt(parts[1], 10) : metadata.size - 1;
+          const fileSize = typeof metadata.size === 'string' ? parseInt(metadata.size, 10) : metadata.size;
+          const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
           const chunksize = (end - start) + 1;
           
           res.status(206);
