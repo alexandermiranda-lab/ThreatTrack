@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { AnalysisWithVehicles, VehicleWithPlates } from '@shared/schema';
-import { getObjectEntityFile } from './objectStorage';
+import { ObjectStorageService } from './objectStorage';
 
 interface FrequencyData {
   plate: string;
@@ -107,9 +107,9 @@ export class PDFReportGenerator {
   }
 
   private hasMetadata(analysis: AnalysisWithVehicles): boolean {
-    return !!(analysis.locationLat || analysis.locationLong || analysis.locationName || 
-              analysis.recordingDate || analysis.cameraSource || analysis.weatherConditions || 
-              analysis.tags || analysis.notes);
+    return !!(analysis.latitude || analysis.longitude || analysis.locationName || 
+              analysis.recordedAt || analysis.cameraSource || analysis.weatherConditions || 
+              (analysis.tags && Array.isArray(analysis.tags) && analysis.tags.length > 0) || analysis.notes);
   }
 
   private addHeader() {
@@ -161,20 +161,20 @@ export class PDFReportGenerator {
   private addVideoMetadata(analysis: AnalysisWithVehicles) {
     this.doc.fontSize(11).fillColor('#374151');
 
-    if (analysis.locationName || analysis.locationLat) {
+    if (analysis.locationName || analysis.latitude) {
       this.doc.font('Helvetica-Bold').text('Location:', { continued: false }).font('Helvetica');
       if (analysis.locationName) {
         this.doc.text(`  ${analysis.locationName}`);
       }
-      if (analysis.locationLat && analysis.locationLong) {
-        this.doc.text(`  Coordinates: ${analysis.locationLat.toFixed(6)}, ${analysis.locationLong.toFixed(6)}`);
+      if (analysis.latitude && analysis.longitude) {
+        this.doc.text(`  Coordinates: ${analysis.latitude.toFixed(6)}, ${analysis.longitude.toFixed(6)}`);
       }
       this.doc.moveDown(0.5);
     }
 
-    if (analysis.recordingDate) {
+    if (analysis.recordedAt) {
       this.doc.font('Helvetica-Bold').text('Recording Date:', { continued: false }).font('Helvetica');
-      this.doc.text(`  ${new Date(analysis.recordingDate).toLocaleString()}`);
+      this.doc.text(`  ${new Date(analysis.recordedAt).toLocaleString()}`);
       this.doc.moveDown(0.5);
     }
 
@@ -190,7 +190,7 @@ export class PDFReportGenerator {
       this.doc.moveDown(0.5);
     }
 
-    if (analysis.tags && analysis.tags.length > 0) {
+    if (analysis.tags && Array.isArray(analysis.tags) && analysis.tags.length > 0) {
       this.doc.font('Helvetica-Bold').text('Tags:', { continued: false }).font('Helvetica');
       this.doc.text(`  ${analysis.tags.join(', ')}`);
       this.doc.moveDown(0.5);
@@ -431,6 +431,7 @@ export class PDFReportGenerator {
     this.doc.fontSize(10).fillColor('#374151');
 
     const vehiclesToShow = vehicles.slice(0, 30);
+    const objectStorageService = new ObjectStorageService();
     
     for (let idx = 0; idx < vehiclesToShow.length; idx++) {
       const vehicle = vehiclesToShow[idx];
@@ -455,16 +456,18 @@ export class PDFReportGenerator {
 
       // Try to add thumbnail if available
       let imageAdded = false;
-      if (vehicle.thumbnailPath) {
+      if (vehicle.thumbnailUrl) {
         try {
-          const imageBuffer = await getObjectEntityFile(vehicle.thumbnailPath);
-          if (imageBuffer) {
+          const file = await objectStorageService.getObjectEntityFile(vehicle.thumbnailUrl);
+          const [buffer] = await file.download();
+          
+          if (buffer) {
             const imageX = 400;
             const imageY = vehicleStartY;
             const imageWidth = 140;
             const imageHeight = 105;
 
-            this.doc.image(imageBuffer, imageX, imageY, {
+            this.doc.image(buffer, imageX, imageY, {
               width: imageWidth,
               height: imageHeight,
               align: 'right'
