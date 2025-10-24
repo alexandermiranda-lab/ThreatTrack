@@ -194,12 +194,26 @@ export class DatabaseStorage implements IStorage {
     
     if (existingUser) {
       // Update existing user - preserve admin status and role
+      // Only update email if it's not already taken by another user
+      const emailChanged = existingUser.email !== userData.email;
+      let emailToUse: string | null = userData.email;
+      
+      if (emailChanged) {
+        // Check if the new email is already taken by another user
+        const [userWithNewEmail] = await db.select().from(users).where(eq(users.email, userData.email));
+        if (userWithNewEmail && userWithNewEmail.id !== existingUser.id) {
+          // Email is taken by another user, keep the existing email
+          emailToUse = existingUser.email;
+        }
+      }
+      
       const [user] = await db
         .update(users)
         .set({
           firstName: userData.firstName,
           lastName: userData.lastName,
-          email: userData.email,
+          email: emailToUse,
+          profileImageUrl: userData.profileImageUrl,
           updatedAt: new Date(),
         })
         .where(eq(users.id, existingUser.id))
@@ -207,12 +221,23 @@ export class DatabaseStorage implements IStorage {
       return user;
     }
     
-    // Create new user
-    const [user] = await db
-      .insert(users)
-      .values(userData)
-      .returning();
-    return user;
+    // Create new user - use ON CONFLICT to handle race conditions
+    try {
+      const [user] = await db
+        .insert(users)
+        .values(userData)
+        .returning();
+      return user;
+    } catch (error: any) {
+      // If email conflict on insert, try to find and return the existing user
+      if (error.code === '23505' && error.constraint === 'users_email_unique') {
+        const [existing] = await db.select().from(users).where(eq(users.email, userData.email));
+        if (existing) {
+          return existing;
+        }
+      }
+      throw error;
+    }
   }
 
   async getAllUsers(): Promise<User[]> {
