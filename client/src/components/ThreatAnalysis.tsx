@@ -27,6 +27,7 @@ interface ThreatVehicle {
   timeRange: { start: number; end: number };
   followingPattern: boolean;
   regularInterval: boolean;
+  confidencePercentage: number;
 }
 
 export function ThreatAnalysis({ vehicles, duration }: ThreatAnalysisProps) {
@@ -87,6 +88,28 @@ export function ThreatAnalysis({ vehicles, duration }: ThreatAnalysisProps) {
         end: sortedVehicles[sortedVehicles.length - 1].timestamp
       };
 
+      // Calculate confidence percentage based on multiple factors
+      const avgDetectionConfidence = sortedVehicles.reduce((sum, v) => sum + (v.confidence || 0), 0) / sortedVehicles.length;
+      const plateConfidence = sortedVehicles[0].plates && sortedVehicles[0].plates.length > 0 
+        ? sortedVehicles[0].plates[0].confidence || 0 
+        : 0;
+      
+      // Base confidence from detections (80% weight: 40% vehicle + 40% plate)
+      let confidence = (avgDetectionConfidence * 0.4 + plateConfidence * 0.4) * 100;
+      
+      // Pattern strength contribution (20% weight maximum)
+      let patternScore = 0;
+      if (followingPattern) patternScore += 8;  // 40% of pattern budget
+      if (regularInterval) patternScore += 5;   // 25% of pattern budget
+      if (appearanceCount >= 5) patternScore += 7;  // 35% of pattern budget
+      else if (appearanceCount >= 3) patternScore += 5;
+      
+      // Add normalized pattern score (max 20 points)
+      confidence += Math.min(patternScore, 20);
+      
+      // Cap at 99% (never 100%)
+      const confidencePercentage = Math.min(Math.round(confidence), 99);
+
       threats.push({
         vehicle: sortedVehicles[0],
         relatedVehicles: sortedVehicles,
@@ -96,7 +119,8 @@ export function ThreatAnalysis({ vehicles, duration }: ThreatAnalysisProps) {
         plateNumber,
         timeRange,
         followingPattern,
-        regularInterval
+        regularInterval,
+        confidencePercentage
       });
     });
 
@@ -261,8 +285,8 @@ export function ThreatAnalysis({ vehicles, duration }: ThreatAnalysisProps) {
           <Card key={`${threat.plateNumber}-${index}`} data-testid={`card-threat-${index}`}>
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3">
+                <div className="space-y-2 flex-1">
+                  <div className="flex items-center gap-3 flex-wrap">
                     <CardTitle className="text-xl">
                       {threat.vehicle.vehicleModel || threat.vehicle.vehicleType || 'Unknown Vehicle'}
                     </CardTitle>
@@ -281,6 +305,17 @@ export function ThreatAnalysis({ vehicles, duration }: ThreatAnalysisProps) {
                       </span>
                     )}
                   </CardDescription>
+                </div>
+                
+                {/* Confidence Percentage Badge */}
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-primary" />
+                    <span className="text-xs font-medium text-muted-foreground">Confidence</span>
+                  </div>
+                  <div className="text-3xl font-bold text-primary" data-testid={`confidence-${index}`}>
+                    {threat.confidencePercentage}%
+                  </div>
                 </div>
               </div>
             </CardHeader>

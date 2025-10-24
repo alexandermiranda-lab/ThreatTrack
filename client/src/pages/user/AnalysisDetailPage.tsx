@@ -57,7 +57,7 @@ export default function AnalysisDetailPage() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [selectedTab, setSelectedTab] = useState("overview");
+  const [selectedTab, setSelectedTab] = useState("threats");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [sharePassword, setSharePassword] = useState("");
 
@@ -262,10 +262,14 @@ export default function AnalysisDetailPage() {
 
         {/* Main Content Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="overview" data-testid="tab-overview">
-              <Eye className="w-4 h-4 mr-2" />
-              Overview
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="threats" data-testid="tab-threats">
+              <Shield className="w-4 h-4 mr-2" />
+              Threats
+            </TabsTrigger>
+            <TabsTrigger value="analytics" data-testid="tab-analytics">
+              <TrendingUp className="w-4 h-4 mr-2" />
+              Analytics
             </TabsTrigger>
             <TabsTrigger value="vehicles" data-testid="tab-vehicles">
               <Grid3x3 className="w-4 h-4 mr-2" />
@@ -281,9 +285,9 @@ export default function AnalysisDetailPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-6">
-            {/* Video Player */}
+          {/* Threats Tab */}
+          <TabsContent value="threats" className="space-y-6">
+            {/* Video Player for Context */}
             {analysis.videoUrl && (
               <Card>
                 <CardHeader>
@@ -304,39 +308,55 @@ export default function AnalysisDetailPage() {
               </Card>
             )}
 
-
             {/* Detailed Threat Analysis */}
-            {analysis.vehicles && analysis.vehicles.length > 0 && (
+            {analysis.vehicles && analysis.vehicles.length > 0 ? (
               <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
-            )}
-
-            {/* Statistics and Charts */}
-            {analysis.vehicles && analysis.vehicles.length > 0 && (
+            ) : (
               <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-primary" />
-                    Detection Statistics
-                  </CardTitle>
-                  <CardDescription>
-                    Comprehensive analysis of vehicle types, colors, and detection patterns
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <StatisticsPanel vehicles={analysis.vehicles} />
+                <CardContent className="py-16 text-center">
+                  <Shield className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No potential threats detected in this analysis</p>
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
 
-            {/* Timeline */}
-            {analysis.vehicles && analysis.vehicles.length > 0 && (
+          {/* Analytics Tab */}
+          <TabsContent value="analytics" className="space-y-6">
+            {/* Statistics and Charts */}
+            {analysis.vehicles && analysis.vehicles.length > 0 ? (
+              <>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5 text-primary" />
+                      Detection Statistics
+                    </CardTitle>
+                    <CardDescription>
+                      Comprehensive analysis of vehicle types, colors, and detection patterns
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <StatisticsPanel vehicles={analysis.vehicles} />
+                  </CardContent>
+                </Card>
+
+                {/* Timeline */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Detection Timeline</CardTitle>
+                    <CardDescription>Vehicle appearance frequency over time</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <VehicleFrequencyTimeline vehicles={analysis.vehicles} />
+                  </CardContent>
+                </Card>
+              </>
+            ) : (
               <Card>
-                <CardHeader>
-                  <CardTitle>Detection Timeline</CardTitle>
-                  <CardDescription>Vehicle appearance frequency over time</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <VehicleFrequencyTimeline vehicles={analysis.vehicles} />
+                <CardContent className="py-16 text-center">
+                  <TrendingUp className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No analytics data available - no vehicles detected</p>
                 </CardContent>
               </Card>
             )}
@@ -346,6 +366,7 @@ export default function AnalysisDetailPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Video Metadata</CardTitle>
+                  <CardDescription>Contextual information about the recorded footage</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {analysis.locationName && (
