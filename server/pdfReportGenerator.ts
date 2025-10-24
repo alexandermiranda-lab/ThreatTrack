@@ -42,6 +42,8 @@ export class PDFReportGenerator {
     this.addTitle('Vehicle Threat Analysis Report');
     this.doc.moveDown(2);
 
+    // ===== OVERVIEW TAB CONTENT =====
+    
     // Analysis Summary
     this.addSection('Analysis Summary');
     this.addAnalysisSummary(analysis);
@@ -54,7 +56,7 @@ export class PDFReportGenerator {
       this.doc.moveDown(2);
     }
 
-    // AI Analysis Report (if available)
+    // AI Threat Analysis Report (if available)
     if (analysis.aiAnalysisReport) {
       this.doc.addPage();
       this.pageNumber++;
@@ -64,53 +66,40 @@ export class PDFReportGenerator {
       this.doc.moveDown(2);
     }
 
-    // Threat Assessment Overview
-    this.addSection('Threat Assessment Overview');
     const frequencyData = this.calculateFrequencyData(analysis.vehicles);
-    this.addThreatOverview(frequencyData);
-    this.doc.moveDown(2);
 
-    // Temporal Analysis
+    // Individual Appearances (Threat Analysis matching ThreatAnalysis component)
     if (frequencyData.length > 0) {
-      this.addSection('Temporal Pattern Analysis');
-      this.addTemporalAnalysis(frequencyData, analysis.duration || 0);
+      this.doc.addPage();
+      this.pageNumber++;
+      this.addPageNumber(this.pageNumber);
+      this.addSection('Individual Appearances');
+      this.addIndividualAppearances(frequencyData, analysis.duration || 0);
       this.doc.moveDown(2);
     }
 
-    // Vehicle Statistics
-    this.addSection('Vehicle Detection Statistics');
-    this.addVehicleStats(analysis.vehicles);
+    // Detection Statistics (matching StatisticsPanel)
     this.doc.addPage();
     this.pageNumber++;
     this.addPageNumber(this.pageNumber);
+    this.addSection('Detection Statistics');
+    this.addDetectionStatistics(analysis.vehicles, frequencyData);
+    this.doc.moveDown(2);
 
-    // Timeline Visualization
+    // Detection Timeline Chart
     if (analysis.vehicles.length > 0) {
       this.addSection('Detection Timeline');
       this.addTimelineChart(analysis.vehicles, analysis.duration || 0);
       this.doc.moveDown(2);
     }
 
-    // License Plate Analysis
-    this.addSection('License Plate Analysis');
-    this.addLicensePlateTable(frequencyData);
-    this.doc.moveDown(2);
-
-    // Detected Vehicles Detail with Images
-    if (analysis.vehicles.length > 0) {
-      this.doc.addPage();
-      this.pageNumber++;
-      this.addPageNumber(this.pageNumber);
-      this.addSection('Detected Vehicles Detail');
-      await this.addVehicleDetailsWithImages(analysis.vehicles);
-    }
-
-    // Recommendations
+    // ===== VEHICLE SUMMARY =====
+    
     this.doc.addPage();
     this.pageNumber++;
     this.addPageNumber(this.pageNumber);
-    this.addSection('Threat Assessment & Recommendations');
-    this.addRecommendations(frequencyData);
+    this.addSection('Vehicle Summary');
+    this.addVehicleSummary(analysis.vehicles);
 
     // Don't call doc.end() here - let the caller do it after piping
     return this.doc;
@@ -661,6 +650,270 @@ export class PDFReportGenerator {
     
     // Restore Y position
     this.doc.y = currentY;
+  }
+
+  private addIndividualAppearances(frequencyData: FrequencyData[], duration: number) {
+    this.doc.fontSize(11).fillColor('#374151');
+
+    // Group by threat level
+    const criticalThreats = frequencyData.filter(d => d.count >= 5);
+    const highThreats = frequencyData.filter(d => d.count >= 3 && d.count < 5);
+    const mediumThreats = frequencyData.filter(d => d.count >= 2 && d.count < 3);
+
+    if (criticalThreats.length > 0) {
+      this.doc
+        .font('Helvetica-Bold')
+        .fillColor('#DC2626')
+        .fontSize(12)
+        .text('CRITICAL THREAT VEHICLES (5+ Appearances)', { continued: false })
+        .font('Helvetica')
+        .fillColor('#374151')
+        .fontSize(10)
+        .moveDown(0.5);
+
+      criticalThreats.forEach(threat => {
+        this.addThreatVehicleDetail(threat, duration, 'critical');
+        this.doc.moveDown(0.5);
+      });
+      this.doc.moveDown(1);
+    }
+
+    if (highThreats.length > 0) {
+      this.doc
+        .font('Helvetica-Bold')
+        .fillColor('#F59E0B')
+        .fontSize(12)
+        .text('HIGH THREAT VEHICLES (3-4 Appearances)', { continued: false })
+        .font('Helvetica')
+        .fillColor('#374151')
+        .fontSize(10)
+        .moveDown(0.5);
+
+      highThreats.forEach(threat => {
+        this.addThreatVehicleDetail(threat, duration, 'high');
+        this.doc.moveDown(0.5);
+      });
+      this.doc.moveDown(1);
+    }
+
+    if (mediumThreats.length > 0) {
+      this.doc
+        .font('Helvetica-Bold')
+        .fillColor('#10B981')
+        .fontSize(12)
+        .text('MEDIUM THREAT VEHICLES (2 Appearances)', { continued: false })
+        .font('Helvetica')
+        .fillColor('#374151')
+        .fontSize(10)
+        .moveDown(0.5);
+
+      mediumThreats.forEach(threat => {
+        this.addThreatVehicleDetail(threat, duration, 'medium');
+        this.doc.moveDown(0.5);
+      });
+    }
+
+    if (criticalThreats.length === 0 && highThreats.length === 0 && mediumThreats.length === 0) {
+      this.doc.text('No repeated vehicle appearances detected. All vehicles appear only once in the footage.');
+    }
+  }
+
+  private addThreatVehicleDetail(threat: FrequencyData, duration: number, level: 'critical' | 'high' | 'medium') {
+    // Check if we need a new page
+    if (this.doc.y > 650) {
+      this.doc.addPage();
+      this.pageNumber++;
+      this.addPageNumber(this.pageNumber);
+    }
+
+    const timeSpan = threat.timestamps.length > 1 
+      ? Math.max(...threat.timestamps) - Math.min(...threat.timestamps)
+      : 0;
+    
+    this.doc
+      .font('Helvetica-Bold')
+      .text(`${threat.plate} ${threat.state ? `(${threat.state})` : ''}`, { continued: false })
+      .font('Helvetica')
+      .text(`  • Appeared ${threat.count} times throughout the video`)
+      .text(`  • Time Range: ${this.formatTimestamp(Math.min(...threat.timestamps))} - ${this.formatTimestamp(Math.max(...threat.timestamps))}`)
+      .text(`  • Time Span: ${Math.round(timeSpan)}s over ${Math.round(duration)}s video`);
+
+    // Analyze pattern
+    if (threat.count > 1) {
+      const pattern = this.analyzePattern(threat.timestamps, duration);
+      this.doc.text(`  • Pattern: ${pattern}`);
+    }
+
+    // Add threat reasons
+    const reasons = this.getThreatReasons(threat, duration);
+    if (reasons.length > 0) {
+      this.doc.text(`  • Concerns:`);
+      reasons.forEach(reason => {
+        this.doc.text(`     - ${reason}`);
+      });
+    }
+  }
+
+  private getThreatReasons(threat: FrequencyData, duration: number): string[] {
+    const reasons: string[] = [];
+    
+    if (threat.count >= 5) {
+      reasons.push('High frequency appearances suggest possible surveillance');
+    }
+
+    // Check for consecutive frames (following pattern)
+    const intervals = [];
+    for (let i = 1; i < threat.timestamps.length; i++) {
+      intervals.push(threat.timestamps[i] - threat.timestamps[i - 1]);
+    }
+    
+    if (intervals.some(interval => interval < 5)) {
+      reasons.push('Appears in consecutive or near-consecutive frames');
+    }
+
+    // Check for regular intervals
+    if (intervals.length > 1) {
+      const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      const variance = intervals.reduce((sum, val) => sum + Math.pow(val - avgInterval, 2), 0) / intervals.length;
+      const stdDev = Math.sqrt(variance);
+      
+      if (stdDev < avgInterval * 0.3) {
+        reasons.push('Appears at regular intervals suggesting surveillance pattern');
+      }
+    }
+
+    return reasons;
+  }
+
+  private addDetectionStatistics(vehicles: VehicleWithPlates[], frequencyData: FrequencyData[]) {
+    const typeStats = this.calculateVehicleTypeStats(vehicles);
+    const colorStats = this.calculateColorStats(vehicles);
+    const uniquePlates = this.countUniquePlates(vehicles);
+    const avgConfidence = vehicles.length > 0 
+      ? Math.round((vehicles.reduce((sum, v) => sum + v.confidence, 0) / vehicles.length) * 100)
+      : 0;
+    
+    const highThreatCount = frequencyData.filter(d => d.count >= 5).length;
+    const mediumThreatCount = frequencyData.filter(d => d.count >= 3 && d.count < 5).length;
+
+    this.doc.fontSize(11).fillColor('#374151');
+
+    // Summary Cards
+    this.doc.font('Helvetica-Bold').fontSize(12).text('Summary Statistics', { underline: true });
+    this.doc.font('Helvetica').fontSize(10).moveDown(0.5);
+
+    this.doc
+      .text(`Total Vehicles Detected: ${vehicles.length}`)
+      .text(`Unique License Plates: ${uniquePlates}`)
+      .text(`High Threat Vehicles: ${highThreatCount}`)
+      .text(`Medium Threat Vehicles: ${mediumThreatCount}`)
+      .text(`Average Detection Confidence: ${avgConfidence}%`)
+      .moveDown(1);
+
+    // Vehicle Type Distribution
+    if (typeStats.length > 0) {
+      this.doc.font('Helvetica-Bold').fontSize(12).text('Vehicle Type Distribution', { underline: true });
+      this.doc.font('Helvetica').fontSize(10).moveDown(0.5);
+
+      typeStats.forEach(stat => {
+        const percentage = Math.round((stat.count / vehicles.length) * 100);
+        this.doc.text(`  ${stat.type}: ${stat.count} (${percentage}%)`);
+      });
+      this.doc.moveDown(1);
+    }
+
+    // Color Distribution
+    if (colorStats.length > 0) {
+      this.doc.font('Helvetica-Bold').fontSize(12).text('Top Vehicle Colors', { underline: true });
+      this.doc.font('Helvetica').fontSize(10).moveDown(0.5);
+
+      colorStats.slice(0, 5).forEach(stat => {
+        const percentage = Math.round((stat.count / vehicles.length) * 100);
+        this.doc.text(`  ${stat.type}: ${stat.count} (${percentage}%)`);
+      });
+    }
+  }
+
+  private addVehicleSummary(vehicles: VehicleWithPlates[]) {
+    this.doc.fontSize(11).fillColor('#374151');
+
+    if (vehicles.length === 0) {
+      this.doc.text('No vehicles detected in this analysis.');
+      return;
+    }
+
+    this.doc
+      .font('Helvetica')
+      .text(`This analysis detected ${vehicles.length} vehicle${vehicles.length > 1 ? 's' : ''} with ${this.countUniquePlates(vehicles)} unique license plate${this.countUniquePlates(vehicles) > 1 ? 's' : ''}.`)
+      .moveDown(1);
+
+    // Group vehicles by plate
+    const plateGroups = new Map<string, VehicleWithPlates[]>();
+    vehicles.forEach(vehicle => {
+      if (vehicle.plates && vehicle.plates.length > 0) {
+        const plateNumber = vehicle.plates[0].plateNumber;
+        if (!plateGroups.has(plateNumber)) {
+          plateGroups.set(plateNumber, []);
+        }
+        plateGroups.get(plateNumber)!.push(vehicle);
+      }
+    });
+
+    // Sort by appearance count
+    const sortedPlates = Array.from(plateGroups.entries())
+      .sort((a, b) => b[1].length - a[1].length);
+
+    this.doc.font('Helvetica-Bold').text('Vehicle List:', { underline: true }).font('Helvetica').moveDown(0.5);
+
+    sortedPlates.forEach(([plate, groupVehicles], index) => {
+      // Check if we need a new page
+      if (this.doc.y > 700) {
+        this.doc.addPage();
+        this.pageNumber++;
+        this.addPageNumber(this.pageNumber);
+      }
+
+      const firstVehicle = groupVehicles[0];
+      const appearanceCount = groupVehicles.length;
+      const state = firstVehicle.plates?.[0]?.state || 'Unknown';
+      const vehicleType = firstVehicle.vehicleType || 'Unknown';
+      const color = firstVehicle.color || 'Unknown';
+
+      this.doc
+        .font('Helvetica-Bold')
+        .text(`${index + 1}. ${plate} (${state})`, { continued: false })
+        .font('Helvetica')
+        .text(`   Type: ${vehicleType} • Color: ${color}`)
+        .text(`   Appearances: ${appearanceCount}`)
+        .text(`   First Seen: ${this.formatTimestamp(Math.min(...groupVehicles.map(v => v.timestamp)))}`)
+        .text(`   Last Seen: ${this.formatTimestamp(Math.max(...groupVehicles.map(v => v.timestamp)))}`)
+        .moveDown(0.5);
+    });
+
+    // Vehicles without plates
+    const vehiclesWithoutPlates = vehicles.filter(v => !v.plates || v.plates.length === 0);
+    if (vehiclesWithoutPlates.length > 0) {
+      this.doc.moveDown(1);
+      this.doc
+        .font('Helvetica-Bold')
+        .text(`Vehicles Without Readable Plates: ${vehiclesWithoutPlates.length}`, { continued: false })
+        .font('Helvetica')
+        .moveDown(0.5);
+
+      vehiclesWithoutPlates.slice(0, 10).forEach((vehicle, index) => {
+        this.doc.text(`${index + 1}. ${vehicle.vehicleType || 'Unknown'} (${vehicle.color || 'Unknown'}) at ${this.formatTimestamp(vehicle.timestamp)}`);
+      });
+
+      if (vehiclesWithoutPlates.length > 10) {
+        this.doc.text(`... and ${vehiclesWithoutPlates.length - 10} more`);
+      }
+    }
+  }
+
+  private formatTimestamp(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
   private calculateFrequencyData(vehicles: VehicleWithPlates[]): FrequencyData[] {
