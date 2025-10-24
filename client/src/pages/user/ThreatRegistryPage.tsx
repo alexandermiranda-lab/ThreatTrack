@@ -157,9 +157,17 @@ export default function ThreatRegistryPage() {
   const handleUpdateEntry = () => {
     if (!selectedEntry) return;
     
+    // Filter out empty strings to avoid FK constraint violations
+    const updates: any = {
+      registryStatus: editForm.registryStatus,
+      priority: editForm.priority,
+      notes: editForm.notes || undefined,
+      assignedTo: editForm.assignedTo || undefined,
+    };
+    
     updateEntryMutation.mutate({
       id: selectedEntry.id,
-      updates: editForm,
+      updates,
     });
   };
 
