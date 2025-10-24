@@ -5,7 +5,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
-import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema } from "@shared/schema";
+import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, type VehicleWithPlates } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
 import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
@@ -1296,11 +1296,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { vehicleId } = req.params;
       const userId = req.user.id || req.user.claims?.sub;
-      const { statusTagId, aiThreatLevel, notes } = req.body;
+      const { statusTagId, notes } = req.body;
 
-      if (!statusTagId && !aiThreatLevel) {
-        return res.status(400).json({ error: "Either statusTagId or aiThreatLevel is required" });
-      }
+      // Note: aiThreatLevel is NOT accepted from client - it should be set during analysis
+      // and is read-only from the user's perspective
 
       // Verify the vehicle exists and belongs to one of the user's analyses
       const vehicle = await storage.getVehicleById(vehicleId);
@@ -1318,12 +1317,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Unauthorized access to this vehicle" });
       }
 
-      // Add the label
+      // Check if a label already exists for this vehicle from this user
+      const existingLabels = await storage.getVehicleLabels(vehicleId);
+      const existingLabel = existingLabels.find(l => l.userId === userId);
+      
+      // AI threat level is only calculated on first label creation and then becomes immutable
+      let aiThreatLevel: string | null = null;
+      
+      if (!existingLabel) {
+        // Calculate AI threat level based on vehicle appearance count in the analysis
+        // This is done server-side to prevent user manipulation
+        const analysisVehicles: VehicleWithPlates[] = await storage.getVehiclesByAnalysisId(analysis.id);
+        
+        // Count appearances of this vehicle's plate number
+        let appearanceCount = 1;
+        const vehiclePlate = vehicle.plates?.[0]?.plateNumber;
+        if (vehiclePlate && analysisVehicles) {
+          appearanceCount = analysisVehicles.filter(v => 
+            v.plates?.some(p => p.plateNumber === vehiclePlate)
+          ).length;
+        }
+        
+        // Calculate AI threat level based on appearance count
+        if (appearanceCount >= 5) {
+          aiThreatLevel = 'critical';
+        } else if (appearanceCount >= 3) {
+          aiThreatLevel = 'high';
+        } else if (appearanceCount >= 2) {
+          aiThreatLevel = 'medium';
+        } else {
+          aiThreatLevel = 'low';
+        }
+      } else {
+        // Preserve existing AI threat level (immutable)
+        aiThreatLevel = existingLabel.aiThreatLevel;
+      }
+
+      // Add or update the label - aiThreatLevel is auto-calculated once and immutable
       const vehicleLabel = await storage.addVehicleLabel({
         vehicleId,
         userId,
-        statusTagId: req.body.statusTagId || null,
-        aiThreatLevel: req.body.aiThreatLevel || null,
+        statusTagId: statusTagId || null,
+        aiThreatLevel,
         notes: notes || null,
       });
 

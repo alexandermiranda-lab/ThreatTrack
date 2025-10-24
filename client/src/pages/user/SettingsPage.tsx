@@ -47,9 +47,13 @@ import {
   Settings,
   LayoutGrid,
   List,
+  Tag,
+  Plus,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import { format } from "date-fns";
-import type { UserPreferences } from "@shared/schema";
+import type { UserPreferences, StatusTag } from "@shared/schema";
 
 // Password change schema
 const passwordChangeSchema = z.object({
@@ -87,6 +91,14 @@ export default function SettingsPage() {
     backupCodes: string[];
   } | null>(null);
   const [setupStep, setSetupStep] = useState<"qr" | "verify" | "backup">("qr");
+  
+  // Status Tags state
+  const [tagDialogOpen, setTagDialogOpen] = useState(false);
+  const [editingTag, setEditingTag] = useState<StatusTag | null>(null);
+  const [tagName, setTagName] = useState("");
+  const [tagColor, setTagColor] = useState("#3b82f6");
+  const [tagDescription, setTagDescription] = useState("");
+  const [deleteTagId, setDeleteTagId] = useState<string | null>(null);
 
   // Fetch 2FA status
   const { data: twoFactorStatus } = useQuery({
@@ -97,6 +109,12 @@ export default function SettingsPage() {
   // Fetch user preferences
   const { data: preferences } = useQuery<UserPreferences>({
     queryKey: ["/api/user/preferences"],
+    enabled: !!user,
+  });
+
+  // Fetch status tags
+  const { data: statusTags } = useQuery<StatusTag[]>({
+    queryKey: ["/api/status-tags"],
     enabled: !!user,
   });
 
@@ -240,6 +258,75 @@ export default function SettingsPage() {
     },
   });
 
+  // Save status tag mutation (create or update)
+  const saveTagMutation = useMutation({
+    mutationFn: async () => {
+      if (!tagName.trim()) throw new Error("Tag name is required");
+      
+      if (editingTag) {
+        // Update existing tag
+        const response = await apiRequest(`/api/status-tags/${editingTag.id}`, "PATCH", {
+          name: tagName.trim(),
+          color: tagColor,
+          description: tagDescription.trim() || undefined,
+        });
+        return response.json();
+      } else {
+        // Create new tag
+        const response = await apiRequest("/api/status-tags", "POST", {
+          name: tagName.trim(),
+          color: tagColor,
+          description: tagDescription.trim() || undefined,
+          sortOrder: 0,
+        });
+        return response.json();
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/status-tags"] });
+      toast({
+        title: editingTag ? "Tag updated" : "Tag created",
+        description: editingTag 
+          ? "Status tag has been updated successfully."
+          : "Status tag has been created successfully.",
+      });
+      setTagDialogOpen(false);
+      setEditingTag(null);
+      setTagName("");
+      setTagColor("#3b82f6");
+      setTagDescription("");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save status tag",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete status tag mutation
+  const deleteTagMutation = useMutation({
+    mutationFn: async (tagId: string) => {
+      return apiRequest(`/api/status-tags/${tagId}`, "DELETE");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/status-tags"] });
+      toast({
+        title: "Tag deleted",
+        description: "Status tag has been deleted successfully.",
+      });
+      setDeleteTagId(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete status tag",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handlePasswordChange = passwordForm.handleSubmit((data) => {
     changePasswordMutation.mutate(data);
   });
@@ -271,6 +358,26 @@ export default function SettingsPage() {
     a.download = `threat-analysis-backup-codes-${Date.now()}.txt`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleCreateTag = () => {
+    setEditingTag(null);
+    setTagName("");
+    setTagColor("#3b82f6");
+    setTagDescription("");
+    setTagDialogOpen(true);
+  };
+
+  const handleEditTag = (tag: StatusTag) => {
+    setEditingTag(tag);
+    setTagName(tag.name);
+    setTagColor(tag.color);
+    setTagDescription(tag.description || "");
+    setTagDialogOpen(true);
+  };
+
+  const handleDeleteTag = (tagId: string) => {
+    setDeleteTagId(tagId);
   };
 
   if (!user) {
@@ -582,6 +689,95 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* Status Tags Management */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Workflow Status Tags</CardTitle>
+              <CardDescription>
+                Create and manage custom tags for vehicle workflow tracking
+              </CardDescription>
+            </div>
+            <Button
+              onClick={handleCreateTag}
+              size="sm"
+              data-testid="button-create-tag"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Create Tag
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!statusTags || statusTags.length === 0 ? (
+            <div className="text-center py-12 space-y-4">
+              <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto">
+                <Tag className="w-8 h-8 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="font-medium">No status tags yet</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Create custom tags like "Investigating", "Cleared", or "Authorized"
+                </p>
+              </div>
+              <Button onClick={handleCreateTag} size="sm">
+                <Plus className="w-4 h-4 mr-2" />
+                Create Your First Tag
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {statusTags.map(tag => (
+                <div
+                  key={tag.id}
+                  className="flex items-center justify-between p-4 border rounded-lg hover-elevate"
+                  data-testid={`tag-item-${tag.id}`}
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div
+                      className="w-8 h-8 rounded-full shrink-0"
+                      style={{ backgroundColor: tag.color }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{tag.name}</p>
+                      {tag.description && (
+                        <p className="text-sm text-muted-foreground truncate">{tag.description}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleEditTag(tag)}
+                      data-testid={`button-edit-tag-${tag.id}`}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDeleteTag(tag.id)}
+                      data-testid={`button-delete-tag-${tag.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <Alert>
+            <AlertCircle className="w-4 h-4" />
+            <AlertDescription>
+              AI threat levels (Critical/High/Medium/Low) are automatically assigned based on detection patterns. 
+              Use status tags to track your investigation workflow.
+            </AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
+
       {/* Admin Badge */}
       {user.isAdmin && (
         <Card className="border-primary/50 bg-primary/5">
@@ -868,6 +1064,108 @@ export default function SettingsPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Tag Create/Edit Dialog */}
+      <Dialog open={tagDialogOpen} onOpenChange={setTagDialogOpen}>
+        <DialogContent data-testid="dialog-tag">
+          <DialogHeader>
+            <DialogTitle>{editingTag ? "Edit Status Tag" : "Create Status Tag"}</DialogTitle>
+            <DialogDescription>
+              {editingTag 
+                ? "Update the tag name, color, and description" 
+                : "Create a custom tag for tracking vehicle workflow status"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="tag-name">Tag Name</Label>
+              <Input
+                id="tag-name"
+                placeholder="e.g., Investigating"
+                value={tagName}
+                onChange={(e) => setTagName(e.target.value)}
+                data-testid="input-tag-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tag-color">Color</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="tag-color"
+                  type="color"
+                  value={tagColor}
+                  onChange={(e) => setTagColor(e.target.value)}
+                  className="w-20 h-10"
+                  data-testid="input-tag-color"
+                />
+                <Input
+                  value={tagColor}
+                  onChange={(e) => setTagColor(e.target.value)}
+                  placeholder="#3b82f6"
+                  className="flex-1 font-mono"
+                  data-testid="input-tag-color-hex"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tag-description">Description (Optional)</Label>
+              <Input
+                id="tag-description"
+                placeholder="Brief description..."
+                value={tagDescription}
+                onChange={(e) => setTagDescription(e.target.value)}
+                data-testid="input-tag-description"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setTagDialogOpen(false)}
+              data-testid="button-cancel-tag"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => saveTagMutation.mutate()}
+              disabled={!tagName.trim() || saveTagMutation.isPending}
+              data-testid="button-save-tag"
+            >
+              {saveTagMutation.isPending ? "Saving..." : editingTag ? "Update Tag" : "Create Tag"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Tag Confirmation Dialog */}
+      <Dialog open={!!deleteTagId} onOpenChange={() => setDeleteTagId(null)}>
+        <DialogContent data-testid="dialog-delete-tag">
+          <DialogHeader>
+            <DialogTitle>Delete Status Tag</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this tag? Vehicles with this tag will not lose their labels, 
+              but the tag will no longer be available for new assignments.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteTagId(null)}
+              data-testid="button-cancel-delete"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteTagId && deleteTagMutation.mutate(deleteTagId)}
+              disabled={deleteTagMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteTagMutation.isPending ? "Deleting..." : "Delete Tag"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       </div>
