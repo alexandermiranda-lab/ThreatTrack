@@ -324,7 +324,7 @@ export default function AnalysisDetailPage() {
                   </div>
                 </CardContent>
               </Card>
-            ) : analysis.vehicles && analysis.vehicles.length > 0 && (
+            ) : (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">

@@ -1171,12 +1171,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Analysis must be completed before generating AI report" });
       }
 
-      // Verify there are vehicles detected
-      if (!analysis.vehicles || analysis.vehicles.length === 0) {
-        return res.status(400).json({ error: "No vehicles detected in this analysis" });
-      }
-
       console.log(`[${id}] Regenerating AI analysis report...`);
+      console.log(`[${id}] Analysis has ${analysis.vehicles?.length || 0} vehicles detected`);
 
       // Generate AI analysis report
       const { AIAnalysisAgent } = await import('./aiAnalysisAgent');
