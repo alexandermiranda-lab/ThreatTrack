@@ -1149,6 +1149,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Regenerate AI analysis report for an existing analysis
+  app.post("/api/video-analyses/:id/regenerate-ai-report", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Get the analysis to verify ownership and that it's completed
+      const analysis = await storage.getVideoAnalysisWithVehicles(id);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      // Verify ownership
+      if (analysis.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this analysis" });
+      }
+
+      // Verify analysis is completed
+      if (analysis.status !== 'completed') {
+        return res.status(400).json({ error: "Analysis must be completed before generating AI report" });
+      }
+
+      // Verify there are vehicles detected
+      if (!analysis.vehicles || analysis.vehicles.length === 0) {
+        return res.status(400).json({ error: "No vehicles detected in this analysis" });
+      }
+
+      console.log(`[${id}] Regenerating AI analysis report...`);
+
+      // Generate AI analysis report
+      const { AIAnalysisAgent } = await import('./aiAnalysisAgent');
+      const aiAnalysisAgent = new AIAnalysisAgent();
+      const aiReport = await aiAnalysisAgent.generateComprehensiveReport(analysis);
+      await storage.updateVideoAnalysisAIReport(id, aiReport);
+
+      console.log(`[${id}] AI analysis report regenerated successfully (${aiReport.length} characters)`);
+
+      // Return the updated analysis
+      const updatedAnalysis = await storage.getVideoAnalysisWithVehicles(id);
+      res.json(updatedAnalysis);
+    } catch (error) {
+      console.error("Error regenerating AI report:", error);
+      res.status(500).json({ error: "Failed to regenerate AI report" });
+    }
+  });
+
   // Generate PDF report for a video analysis
   app.get("/api/video-analyses/:id/report", isAuthenticatedCombined, async (req: any, res) => {
     try {

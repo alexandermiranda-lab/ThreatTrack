@@ -122,6 +122,28 @@ export default function AnalysisDetailPage() {
     },
   });
 
+  // Generate AI analysis report mutation
+  const generateAIReportMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Analysis ID not found");
+      return await apiRequest(`/api/video-analyses/${id}/regenerate-ai-report`, "POST");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id] });
+      toast({
+        title: "AI Report Generated",
+        description: "Comprehensive threat analysis report has been created successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate AI analysis report",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Fetch existing shares for this analysis
   const { data: allShares } = useQuery<any[]>({
     queryKey: ["/api/user/file-shares"],
@@ -283,7 +305,7 @@ export default function AnalysisDetailPage() {
             )}
 
             {/* AI-Generated Analysis Report */}
-            {analysis.aiAnalysisReport && (
+            {analysis.aiAnalysisReport ? (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -300,6 +322,43 @@ export default function AnalysisDetailPage() {
                       {analysis.aiAnalysisReport}
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+            ) : analysis.vehicles && analysis.vehicles.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <AlertTriangle className="w-5 h-5 text-amber-500" />
+                    AI Analysis Report Not Available
+                  </CardTitle>
+                  <CardDescription>
+                    Generate a comprehensive AI-powered threat assessment for this analysis
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    This analysis was completed but doesn't have an AI-generated threat report yet. 
+                    Click the button below to generate a detailed assessment including executive summary, 
+                    threat classifications, temporal patterns, and actionable recommendations.
+                  </p>
+                  <Button
+                    onClick={() => generateAIReportMutation.mutate()}
+                    disabled={generateAIReportMutation.isPending}
+                    className="gap-2"
+                    data-testid="button-generate-ai-report"
+                  >
+                    {generateAIReportMutation.isPending ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        Generating Report...
+                      </>
+                    ) : (
+                      <>
+                        <TrendingUp className="w-4 h-4" />
+                        Generate AI Analysis Report
+                      </>
+                    )}
+                  </Button>
                 </CardContent>
               </Card>
             )}
