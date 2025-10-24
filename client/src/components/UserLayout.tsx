@@ -43,13 +43,11 @@ export function UserLayout({ children }: UserLayoutProps) {
     
     const breadcrumbMap: Record<string, string> = {
       dashboard: "Dashboard",
-      upload: "Upload Video",
-      analyses: "Analysis",
-      analysis: "Analysis Details",
-      reports: "Reports",
+      upload: "Upload",
+      analyses: "Analyses",
       subscription: "Subscription",
       settings: "Settings",
-      shares: "Secure Sharing",
+      shares: "Shares",
       threats: "Threats",
     };
 

@@ -14,13 +14,13 @@ import Login from "@/pages/login";
 import Register from "@/pages/register";
 import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin";
-import Home from "@/pages/Home";
-import ReportPage from "@/pages/ReportPage";
+import UploadPage from "@/pages/user/UploadPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
+import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
+import SimplifiedThreatsPage from "@/pages/user/SimplifiedThreatsPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
 import SettingsPage from "@/pages/user/SettingsPage";
 import SecureSharesPage from "@/pages/user/SecureSharesPage";
-import ThreatsPage from "@/pages/user/ThreatsPage";
 import ShareAccessPage from "@/pages/ShareAccessPage";
 import NotFound from "@/pages/not-found";
 
@@ -47,28 +47,25 @@ function Router() {
         <UserLayout><Dashboard /></UserLayout>
       </Route>
       <Route path="/upload">
-        <UserLayout><Home /></UserLayout>
-      </Route>
-      <Route path="/analysis/:id">
-        <UserLayout><Home /></UserLayout>
+        <UserLayout><UploadPage /></UserLayout>
       </Route>
       <Route path="/analyses">
         <UserLayout><AnalysesPage /></UserLayout>
       </Route>
-      <Route path="/reports">
-        <UserLayout><ReportPage /></UserLayout>
+      <Route path="/analyses/:id">
+        <UserLayout><AnalysisDetailPage /></UserLayout>
+      </Route>
+      <Route path="/threats">
+        <UserLayout><SimplifiedThreatsPage /></UserLayout>
+      </Route>
+      <Route path="/shares">
+        <UserLayout><SecureSharesPage /></UserLayout>
       </Route>
       <Route path="/subscription">
         <UserLayout><SubscriptionPage /></UserLayout>
       </Route>
       <Route path="/settings">
         <UserLayout><SettingsPage /></UserLayout>
-      </Route>
-      <Route path="/shares">
-        <UserLayout><SecureSharesPage /></UserLayout>
-      </Route>
-      <Route path="/threats">
-        <UserLayout><ThreatsPage /></UserLayout>
       </Route>
       
       {/* Home route - shows Landing if not authenticated, Dashboard if authenticated */}

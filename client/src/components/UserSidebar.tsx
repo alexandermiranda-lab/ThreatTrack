@@ -45,11 +45,22 @@ const staticNavigationItems = [
         icon: LayoutDashboard,
         description: "Overview and quick stats",
       },
+    ],
+  },
+  {
+    title: "Videos",
+    items: [
       {
-        title: "Upload Video",
+        title: "Upload",
         url: "/upload",
         icon: Upload,
-        description: "Analyze new surveillance footage",
+        description: "Upload new surveillance video",
+      },
+      {
+        title: "Analyses",
+        url: "/analyses",
+        icon: FileVideo,
+        description: "View all video analyses",
       },
     ],
   },
@@ -84,14 +95,6 @@ export function UserSidebar() {
     queryKey: ["/api/user/usage"],
     enabled: !!user,
   });
-
-  // Fetch user's analyses for nested navigation
-  const { data: analyses } = useQuery<AnalysisWithVehicles[]>({
-    queryKey: ["/api/video-analyses"],
-    enabled: !!user,
-  });
-
-  const completedAnalyses = analyses?.filter(a => a.status === "completed") || [];
 
   const handleLogout = async () => {
     try {
@@ -155,73 +158,17 @@ export function UserSidebar() {
           </SidebarGroup>
         ))}
 
-        {/* Analysis Section with Nested Items */}
+        {/* Management Section */}
         <SidebarGroup>
-          <SidebarGroupLabel>Analysis</SidebarGroupLabel>
+          <SidebarGroupLabel>Management</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Collapsible Analysis with Sub-items */}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location === "/analyses"}
-                  tooltip="View all analyses"
-                  data-testid="nav-analysis"
-                >
-                  <a href="/analyses" className="flex items-center gap-3">
-                    <FileVideo className="w-4 h-4" />
-                    <span>Analysis</span>
-                    {completedAnalyses.length > 0 && (
-                      <Badge variant="secondary" className="ml-auto">
-                        {completedAnalyses.length}
-                      </Badge>
-                    )}
-                  </a>
-                </SidebarMenuButton>
-                
-                {/* Nested Analysis Items */}
-                {completedAnalyses.length > 0 && (
-                  <SidebarMenuSub>
-                    {completedAnalyses.slice(0, 5).map((analysis) => {
-                      const analysisPath = `/analysis/${analysis.id}`;
-                      const isActive = location === analysisPath;
-                      return (
-                        <SidebarMenuSubItem key={analysis.id}>
-                          <SidebarMenuSubButton
-                            asChild
-                            isActive={isActive}
-                            data-testid={`nav-analysis-${analysis.id}`}
-                          >
-                            <a href={analysisPath} className="flex items-center gap-2">
-                              <span className="truncate text-xs">
-                                {analysis.filename.length > 20 
-                                  ? analysis.filename.substring(0, 20) + "..." 
-                                  : analysis.filename}
-                              </span>
-                            </a>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      );
-                    })}
-                    {completedAnalyses.length > 5 && (
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild>
-                          <a href="/analyses" className="text-xs text-muted-foreground">
-                            + {completedAnalyses.length - 5} more...
-                          </a>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    )}
-                  </SidebarMenuSub>
-                )}
-              </SidebarMenuItem>
-
               {/* Threats */}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   isActive={location === "/threats"}
-                  tooltip="Threat management and history"
+                  tooltip="Monitor and manage threats"
                   data-testid="nav-threats"
                 >
                   <a href="/threats" className="flex items-center gap-3">
@@ -231,32 +178,17 @@ export function UserSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* Reports */}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location === "/reports"}
-                  tooltip="Access PDF reports"
-                  data-testid="nav-reports"
-                >
-                  <a href="/reports" className="flex items-center gap-3">
-                    <FileText className="w-4 h-4" />
-                    <span>Reports</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
               {/* Secure Sharing */}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   isActive={location === "/shares"}
-                  tooltip="Share reports securely"
+                  tooltip="Share analyses securely"
                   data-testid="nav-secure-sharing"
                 >
                   <a href="/shares" className="flex items-center gap-3">
                     <Share2 className="w-4 h-4" />
-                    <span>Secure Sharing</span>
+                    <span>Shares</span>
                   </a>
                 </SidebarMenuButton>
               </SidebarMenuItem>

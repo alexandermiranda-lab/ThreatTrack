@@ -1,0 +1,554 @@
+import { useState, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useParams, useLocation } from "wouter";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import {
+  FileVideo,
+  Download,
+  Share2,
+  Car,
+  AlertTriangle,
+  TrendingUp,
+  Calendar,
+  MapPin,
+  Cloud,
+  Video,
+  Tag,
+  Clock,
+  Eye,
+  Grid3x3,
+  FileText,
+  Shield,
+  Copy,
+  ExternalLink,
+} from "lucide-react";
+import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
+import { format } from "date-fns";
+import { VehicleFrequencyTimeline } from "@/components/VehicleFrequencyTimeline";
+
+export default function AnalysisDetailPage() {
+  const { id } = useParams();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [selectedTab, setSelectedTab] = useState("overview");
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [sharePassword, setSharePassword] = useState("");
+
+  // Fetch analysis with vehicles
+  const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
+    queryKey: ["/api/video-analyses", id],
+    enabled: !!id,
+  });
+
+  // Calculate threat statistics
+  const threatStats = useMemo(() => {
+    if (!analysis?.vehicles) return { high: 0, medium: 0, low: 0, total: 0 };
+    
+    const plateMap = new Map<string, number>();
+    analysis.vehicles.forEach(vehicle => {
+      vehicle.plates?.forEach(plate => {
+        plateMap.set(plate.plateNumber, (plateMap.get(plate.plateNumber) || 0) + 1);
+      });
+    });
+
+    let high = 0, medium = 0, low = 0;
+    plateMap.forEach(count => {
+      if (count >= 5) high++;
+      else if (count >= 3) medium++;
+      else low++;
+    });
+
+    return { high, medium, low, total: high + medium + low };
+  }, [analysis]);
+
+  const handleDownloadPDF = () => {
+    if (!id) return;
+    window.open(`/api/video-analyses/${id}/report`, '_blank');
+  };
+
+  const createShareMutation = useMutation({
+    mutationFn: async () => {
+      if (!id || !sharePassword) throw new Error("Missing required data");
+      
+      return await apiRequest("/api/user/file-shares", "POST", {
+        analysisId: id,
+        password: sharePassword,
+        expiresInDays: 7,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/file-shares"] });
+      toast({
+        title: "Share created",
+        description: "Secure share link has been generated successfully.",
+      });
+      setShareDialogOpen(false);
+      setSharePassword("");
+      setSelectedTab("share");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create secure share.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Fetch existing shares for this analysis
+  const { data: allShares } = useQuery<any[]>({
+    queryKey: ["/api/user/file-shares"],
+  });
+
+  const analysisShares = allShares?.filter(share => share.analysisId === id) || [];
+
+  if (isLoading) {
+    return (
+      <div className="w-full min-h-screen flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-muted-foreground">Loading analysis...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!analysis) {
+    return (
+      <div className="w-full min-h-screen flex items-center justify-center">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Analysis Not Found</CardTitle>
+            <CardDescription>The requested analysis could not be found.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => setLocation("/analyses")} className="w-full">
+              Back to Analyses
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full py-6 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 rounded bg-primary/10 flex items-center justify-center">
+                  <FileVideo className="w-5 h-5 text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h1 className="text-2xl font-bold truncate" data-testid="text-analysis-title">
+                    {analysis.filename}
+                  </h1>
+                  <div className="flex items-center gap-3 mt-1">
+                    <Badge variant={analysis.status === "completed" ? "default" : "secondary"}>
+                      {analysis.status}
+                    </Badge>
+                    <span className="text-sm text-muted-foreground">
+                      {format(new Date(analysis.uploadedAt), "MMM d, yyyy 'at' h:mm a")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
+              Back to Analyses
+            </Button>
+          </div>
+
+          {/* Quick Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Vehicles Detected</p>
+                    <p className="text-2xl font-bold">{analysis.vehicles?.length || 0}</p>
+                  </div>
+                  <Car className="w-8 h-8 text-muted-foreground" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Threat Vehicles</p>
+                    <p className="text-2xl font-bold">{threatStats.high + threatStats.medium}</p>
+                  </div>
+                  <AlertTriangle className="w-8 h-8 text-destructive" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Duration</p>
+                    <p className="text-2xl font-bold">{Math.round(analysis.duration || 0)}s</p>
+                  </div>
+                  <Clock className="w-8 h-8 text-muted-foreground" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Frames Analyzed</p>
+                    <p className="text-2xl font-bold">{analysis.frameCount || 0}</p>
+                  </div>
+                  <Video className="w-8 h-8 text-muted-foreground" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Main Content Tabs */}
+        <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="overview" data-testid="tab-overview">
+              <Eye className="w-4 h-4 mr-2" />
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="vehicles" data-testid="tab-vehicles">
+              <Grid3x3 className="w-4 h-4 mr-2" />
+              Vehicles
+            </TabsTrigger>
+            <TabsTrigger value="report" data-testid="tab-report">
+              <FileText className="w-4 h-4 mr-2" />
+              Report
+            </TabsTrigger>
+            <TabsTrigger value="share" data-testid="tab-share">
+              <Share2 className="w-4 h-4 mr-2" />
+              Share
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Overview Tab */}
+          <TabsContent value="overview" className="space-y-6">
+            {/* Threat Distribution */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-primary" />
+                  Threat Assessment
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="flex items-center justify-between p-4 border rounded-lg">
+                    <div>
+                      <p className="text-sm text-muted-foreground">High Threat</p>
+                      <p className="text-2xl font-bold text-destructive">{threatStats.high}</p>
+                      <p className="text-xs text-muted-foreground">5+ appearances</p>
+                    </div>
+                    <AlertTriangle className="w-8 h-8 text-destructive" />
+                  </div>
+                  <div className="flex items-center justify-between p-4 border rounded-lg">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Medium Threat</p>
+                      <p className="text-2xl font-bold text-orange-600">{threatStats.medium}</p>
+                      <p className="text-xs text-muted-foreground">3-4 appearances</p>
+                    </div>
+                    <AlertTriangle className="w-8 h-8 text-orange-600" />
+                  </div>
+                  <div className="flex items-center justify-between p-4 border rounded-lg">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Low Threat</p>
+                      <p className="text-2xl font-bold text-green-600">{threatStats.low}</p>
+                      <p className="text-xs text-muted-foreground">1-2 appearances</p>
+                    </div>
+                    <AlertTriangle className="w-8 h-8 text-green-600" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Timeline */}
+            {analysis.vehicles && analysis.vehicles.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Detection Timeline</CardTitle>
+                  <CardDescription>Vehicle appearance frequency over time</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <VehicleFrequencyTimeline vehicles={analysis.vehicles} />
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Video Metadata */}
+            {(analysis.locationName || analysis.recordedAt || analysis.weatherConditions || analysis.cameraSource) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Video Metadata</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {analysis.locationName && (
+                    <div className="flex items-start gap-3">
+                      <MapPin className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium">Location</p>
+                        <p className="text-sm text-muted-foreground">{analysis.locationName}</p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.recordedAt && (
+                    <div className="flex items-start gap-3">
+                      <Calendar className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium">Recorded</p>
+                        <p className="text-sm text-muted-foreground">
+                          {format(new Date(analysis.recordedAt), "PPP 'at' p")}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.weatherConditions && (
+                    <div className="flex items-start gap-3">
+                      <Cloud className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium">Weather</p>
+                        <p className="text-sm text-muted-foreground">{analysis.weatherConditions}</p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.cameraSource && (
+                    <div className="flex items-start gap-3">
+                      <Video className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium">Camera Source</p>
+                        <p className="text-sm text-muted-foreground">{analysis.cameraSource}</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Vehicles Tab */}
+          <TabsContent value="vehicles" className="space-y-4">
+            {analysis.vehicles && analysis.vehicles.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {analysis.vehicles.map((vehicle, idx) => (
+                  <Card key={vehicle.id} data-testid={`vehicle-${vehicle.id}`}>
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline">Vehicle #{idx + 1}</Badge>
+                        <span className="text-xs text-muted-foreground">Frame {vehicle.frameNumber}</span>
+                      </div>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Type:</span>
+                          <span className="font-medium">{vehicle.vehicleType || "Unknown"}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Model:</span>
+                          <span className="font-medium">{vehicle.vehicleModel || "Unknown"}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Color:</span>
+                          <span className="font-medium">{vehicle.color || "Unknown"}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Confidence:</span>
+                          <span className="font-medium">{Math.round((vehicle.confidence || 0) * 100)}%</span>
+                        </div>
+                        {vehicle.plates && vehicle.plates.length > 0 && (
+                          <div className="pt-2 border-t">
+                            <p className="text-xs text-muted-foreground mb-1">License Plates:</p>
+                            {vehicle.plates.map((plate, pIdx) => (
+                              <div key={pIdx} className="flex justify-between text-xs">
+                                <span className="font-mono font-semibold">{plate.plateNumber}</span>
+                                <span className="text-muted-foreground">{plate.state || "Unknown"}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-16 text-center">
+                  <Car className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No vehicles detected in this analysis</p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Report Tab */}
+          <TabsContent value="report" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  PDF Report
+                </CardTitle>
+                <CardDescription>
+                  Generate and download a professional threat analysis report
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="p-6 border-2 border-dashed rounded-lg text-center space-y-4">
+                  <FileText className="w-16 h-16 text-muted-foreground mx-auto" />
+                  <div>
+                    <h3 className="font-semibold text-lg mb-2">Threat Analysis Report</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Professional PDF report including threat assessment, vehicle details, and statistics
+                    </p>
+                  </div>
+                  <Button onClick={handleDownloadPDF} size="lg" className="gap-2" data-testid="button-download-pdf">
+                    <Download className="w-4 h-4" />
+                    Download PDF Report
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Share Tab */}
+          <TabsContent value="share" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Share2 className="w-5 h-5 text-primary" />
+                  Secure Sharing
+                </CardTitle>
+                <CardDescription>
+                  Create password-protected share links for this analysis
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Button 
+                  onClick={() => setShareDialogOpen(true)} 
+                  className="w-full gap-2"
+                  data-testid="button-create-share"
+                >
+                  <Share2 className="w-4 h-4" />
+                  Create New Share Link
+                </Button>
+
+                {/* Existing Shares */}
+                {analysisShares.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-medium">Active Shares</h3>
+                    {analysisShares.map((share) => (
+                      <Card key={share.id}>
+                        <CardContent className="p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Badge variant={share.active ? "default" : "secondary"}>
+                              {share.active ? "Active" : "Inactive"}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              Expires: {format(new Date(share.expiresAt), "MMM d, yyyy")}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={`${window.location.origin}/share/${share.id}`}
+                              readOnly
+                              className="text-xs font-mono"
+                            />
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() => {
+                                navigator.clipboard.writeText(`${window.location.origin}/share/${share.id}`);
+                                toast({ title: "Copied", description: "Share link copied to clipboard" });
+                              }}
+                            >
+                              <Copy className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Accessed {share.accessCount || 0} time{share.accessCount !== 1 ? "s" : ""}
+                          </p>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        {/* Share Creation Dialog */}
+        <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create Secure Share</DialogTitle>
+              <DialogDescription>
+                Generate a password-protected link to share this analysis securely
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter a strong password"
+                  value={sharePassword}
+                  onChange={(e) => setSharePassword(e.target.value)}
+                  data-testid="input-share-password"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Recipients will need this password to access the shared analysis
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShareDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => createShareMutation.mutate()}
+                disabled={!sharePassword || createShareMutation.isPending}
+                data-testid="button-confirm-share"
+              >
+                {createShareMutation.isPending ? "Creating..." : "Create Share"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
+  );
+}
