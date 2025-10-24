@@ -1164,6 +1164,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Unauthorized access to this analysis" });
       }
 
+      console.log(`Generating PDF for analysis ${analysis.id}`);
+      console.log(`Analysis has ${analysis.vehicles?.length || 0} vehicles`);
+      if (analysis.vehicles && analysis.vehicles.length > 0) {
+        console.log(`First vehicle:`, analysis.vehicles[0]);
+        const platesCount = analysis.vehicles.reduce((sum, v) => sum + (v.plates?.length || 0), 0);
+        console.log(`Total plates across all vehicles: ${platesCount}`);
+      }
+
       const pdfGenerator = new PDFReportGenerator();
       const pdfDoc = await pdfGenerator.generateReport(analysis);
 
