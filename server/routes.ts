@@ -139,37 +139,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Combined threat analyst or admin check
   const isThreatAnalystOrAdminCombined = async (req: any, res: any, next: any) => {
     const user = req.user;
-    console.log("=== isThreatAnalystOrAdminCombined Middleware ===");
-    console.log("User object:", user);
-    console.log("User role:", user?.role);
-    console.log("User isAdmin:", user?.isAdmin);
-    console.log("Replit claims:", req.user?.claims);
     
     // Check local auth user
     if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.role === 'threat_analyst' || user.isAdmin)) {
-      console.log("✓ Local auth user authorized with role:", user.role);
       return next();
     }
     
     // Check Replit Auth user - need to check database for role
     if (req.user?.claims?.sub) {
       try {
-        console.log("Checking database for Replit user:", req.user.claims.sub);
         const dbUser = await storage.getUser(req.user.claims.sub);
-        console.log("DB User found:", dbUser);
-        console.log("DB User role:", dbUser?.role);
         if (dbUser && (dbUser.role === 'super_admin' || dbUser.role === 'administrator' || dbUser.role === 'threat_analyst' || dbUser.isAdmin)) {
-          console.log("✓ Replit auth user authorized with role:", dbUser.role);
           return next();
-        } else {
-          console.log("✗ Replit auth user NOT authorized. Role:", dbUser?.role);
         }
       } catch (error) {
         console.error("Error checking user role:", error);
       }
     }
     
-    console.log("✗ Access denied - no valid authorization found");
     res.status(403).json({ error: "Forbidden - Threat Analyst or Admin access required" });
   };
 
