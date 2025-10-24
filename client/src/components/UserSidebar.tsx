@@ -57,7 +57,7 @@ const staticNavigationItems = [
         description: "Upload new surveillance video",
       },
       {
-        title: "Analyses",
+        title: "Intelligence Analysis",
         url: "/analyses",
         icon: FileVideo,
         description: "View all video analyses",

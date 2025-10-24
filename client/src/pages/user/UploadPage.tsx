@@ -179,7 +179,7 @@ export default function UploadPage() {
               </p>
               <Link href="/analyses">
                 <Badge variant="default" className="cursor-pointer hover:bg-primary/90">
-                  View All Analyses →
+                  View Intelligence Analysis →
                 </Badge>
               </Link>
             </CardContent>

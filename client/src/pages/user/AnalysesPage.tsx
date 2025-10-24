@@ -161,7 +161,7 @@ export default function AnalysesPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold" data-testid="text-page-title">
-                Video Analyses
+                Intelligence Analysis
               </h1>
               <p className="text-sm text-muted-foreground mt-1">
                 {stats.total} {stats.total === 1 ? 'analysis' : 'analyses'} total

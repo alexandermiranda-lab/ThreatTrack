@@ -14,7 +14,7 @@ export function Header() {
     ? [
         { name: "Dashboard", href: "/dashboard" },
         { name: "Upload", href: "/upload" },
-        { name: "Analyses", href: "/analyses" },
+        { name: "Intelligence Analysis", href: "/analyses" },
       ]
     : [
         { name: "Features", href: "/features" },

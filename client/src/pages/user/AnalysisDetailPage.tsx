@@ -173,7 +173,7 @@ export default function AnalysisDetailPage() {
           </CardHeader>
           <CardContent>
             <Button onClick={() => setLocation("/analyses")} className="w-full">
-              Back to Analyses
+              Back to Intelligence Analysis
             </Button>
           </CardContent>
         </Card>
@@ -208,7 +208,7 @@ export default function AnalysisDetailPage() {
               </div>
             </div>
             <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
-              Back to Analyses
+              Back to Intelligence Analysis
             </Button>
           </div>
 
