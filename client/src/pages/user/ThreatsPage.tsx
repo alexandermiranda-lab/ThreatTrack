@@ -615,7 +615,7 @@ export default function ThreatsPage() {
                           {/* Tags */}
                           {analysis.tags && Array.isArray(analysis.tags) && analysis.tags.length > 0 && (
                             <div className="flex flex-wrap gap-2">
-                              {analysis.tags.map((tag: string, i: number) => (
+                              {(analysis.tags as string[]).map((tag, i) => (
                                 <Badge key={i} variant="outline">{tag}</Badge>
                               ))}
                             </div>
