@@ -7,6 +7,7 @@ import {
   videoAnalyses,
   detectedVehicles,
   licensePlates,
+  vehicleLabels,
   threatTypes,
   intelligenceFeatures,
   analysisConfigurations,
@@ -28,6 +29,8 @@ import {
   type InsertDetectedVehicle,
   type LicensePlate,
   type InsertLicensePlate,
+  type VehicleLabel,
+  type InsertVehicleLabel,
   type ThreatType,
   type InsertThreatType,
   type IntelligenceFeature,
@@ -92,13 +95,21 @@ export interface IStorage {
   getVideoAnalysisWithVehicles(id: string): Promise<AnalysisWithVehicles | undefined>;
   updateVideoAnalysisStatus(id: string, status: string, progress: number): Promise<void>;
   completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void>;
+  deleteVideoAnalysis(id: string): Promise<void>;
 
   // Detected Vehicles
   createDetectedVehicle(vehicle: InsertDetectedVehicle): Promise<DetectedVehicle>;
+  getVehicleById(id: string): Promise<DetectedVehicle | undefined>;
   getVehiclesByAnalysisId(analysisId: string): Promise<VehicleWithPlates[]>;
 
   // License Plates
   createLicensePlate(plate: InsertLicensePlate): Promise<LicensePlate>;
+
+  // Vehicle Labels
+  addVehicleLabel(label: InsertVehicleLabel): Promise<VehicleLabel>;
+  getVehicleLabels(vehicleId: string): Promise<VehicleLabel[]>;
+  getVehicleLabelById(id: string): Promise<VehicleLabel | undefined>;
+  deleteVehicleLabel(id: string): Promise<void>;
 
   // Security - Password Management
   updateUserPassword(userId: string, passwordHash: string): Promise<void>;
@@ -490,6 +501,18 @@ export class DatabaseStorage implements IStorage {
     return vehiclesWithPlates;
   }
 
+  async deleteVideoAnalysis(id: string): Promise<void> {
+    await db.delete(videoAnalyses).where(eq(videoAnalyses.id, id));
+  }
+
+  async getVehicleById(id: string): Promise<DetectedVehicle | undefined> {
+    const [vehicle] = await db
+      .select()
+      .from(detectedVehicles)
+      .where(eq(detectedVehicles.id, id));
+    return vehicle || undefined;
+  }
+
   // License Plates
   async createLicensePlate(insertPlate: InsertLicensePlate): Promise<LicensePlate> {
     const [plate] = await db
@@ -497,6 +520,34 @@ export class DatabaseStorage implements IStorage {
       .values(insertPlate)
       .returning();
     return plate;
+  }
+
+  // Vehicle Labels
+  async addVehicleLabel(insertLabel: InsertVehicleLabel): Promise<VehicleLabel> {
+    const [label] = await db
+      .insert(vehicleLabels)
+      .values(insertLabel)
+      .returning();
+    return label;
+  }
+
+  async getVehicleLabels(vehicleId: string): Promise<VehicleLabel[]> {
+    return await db
+      .select()
+      .from(vehicleLabels)
+      .where(eq(vehicleLabels.vehicleId, vehicleId));
+  }
+
+  async getVehicleLabelById(id: string): Promise<VehicleLabel | undefined> {
+    const [label] = await db
+      .select()
+      .from(vehicleLabels)
+      .where(eq(vehicleLabels.id, id));
+    return label || undefined;
+  }
+
+  async deleteVehicleLabel(id: string): Promise<void> {
+    await db.delete(vehicleLabels).where(eq(vehicleLabels.id, id));
   }
 
   // ============================================================================

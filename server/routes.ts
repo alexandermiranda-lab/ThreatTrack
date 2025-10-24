@@ -1180,6 +1180,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete video analysis
+  app.delete("/api/video-analyses/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Get the analysis to verify ownership
+      const analysis = await storage.getVideoAnalysis(id);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      // Verify the analysis belongs to the current user (unless admin)
+      if (analysis.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this analysis" });
+      }
+
+      // Delete the analysis (cascade will delete vehicles, plates, labels, etc.)
+      await storage.deleteVideoAnalysis(id);
+
+      res.json({ message: "Analysis deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting video analysis:", error);
+      res.status(500).json({ error: "Failed to delete video analysis" });
+    }
+  });
+
+  // ============================================================================
+  // Vehicle Labels Management
+  // ============================================================================
+
+  // Add or update a label for a vehicle
+  app.post("/api/vehicles/:vehicleId/label", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { vehicleId } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+      const { label, notes } = req.body;
+
+      if (!label) {
+        return res.status(400).json({ error: "Label is required" });
+      }
+
+      // Verify the vehicle exists and belongs to one of the user's analyses
+      const vehicle = await storage.getVehicleById(vehicleId);
+      if (!vehicle) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+
+      // Get the analysis to verify ownership
+      const analysis = await storage.getVideoAnalysis(vehicle.analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      if (analysis.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this vehicle" });
+      }
+
+      // Add the label
+      const vehicleLabel = await storage.addVehicleLabel({
+        vehicleId,
+        userId,
+        label,
+        notes: notes || null,
+      });
+
+      res.json(vehicleLabel);
+    } catch (error) {
+      console.error("Error adding vehicle label:", error);
+      res.status(500).json({ error: "Failed to add vehicle label" });
+    }
+  });
+
+  // Get labels for a vehicle
+  app.get("/api/vehicles/:vehicleId/labels", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { vehicleId } = req.params;
+      const labels = await storage.getVehicleLabels(vehicleId);
+      res.json(labels);
+    } catch (error) {
+      console.error("Error fetching vehicle labels:", error);
+      res.status(500).json({ error: "Failed to fetch vehicle labels" });
+    }
+  });
+
+  // Delete a vehicle label
+  app.delete("/api/vehicles/:vehicleId/label/:labelId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { labelId } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Get the label to verify ownership
+      const label = await storage.getVehicleLabelById(labelId);
+      if (!label) {
+        return res.status(404).json({ error: "Label not found" });
+      }
+
+      // Verify the label belongs to the current user (unless admin)
+      if (label.userId !== userId && !req.user.isAdmin) {
+        return res.status(403).json({ error: "Unauthorized access to this label" });
+      }
+
+      await storage.deleteVehicleLabel(labelId);
+      res.json({ message: "Label deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting vehicle label:", error);
+      res.status(500).json({ error: "Failed to delete vehicle label" });
+    }
+  });
+
   // ============================================================================
   // Video Metadata Management
   // ============================================================================
