@@ -1172,16 +1172,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`Total plates across all vehicles: ${platesCount}`);
       }
 
-      const pdfGenerator = new PDFReportGenerator();
-      const pdfDoc = await pdfGenerator.generateReport(analysis);
-
-      // Set response headers for PDF download
+      // Set response headers for PDF download BEFORE generating PDF
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="threat-analysis-${analysis.id}.pdf"`);
 
-      // Pipe the PDF document to the response FIRST, then end it
+      const pdfGenerator = new PDFReportGenerator();
+      const pdfDoc = await pdfGenerator.generateReport(analysis);
+
+      // Pipe the PDF document to the response, then end it
       pdfDoc.pipe(res);
       pdfDoc.end();
+      
+      console.log(`PDF generation completed for analysis ${analysis.id}`);
     } catch (error) {
       console.error("Error generating PDF report:", error);
       res.status(500).json({ error: "Failed to generate PDF report" });
