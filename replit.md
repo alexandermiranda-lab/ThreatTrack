@@ -4,7 +4,34 @@
 A commercial SaaS application for AI-powered vehicle threat analysis from surveillance footage. The platform uses GPT-4 Vision for vehicle detection, license plate recognition, and behavioral pattern analysis. Key capabilities include dual authentication (Replit Auth + local), role-based access control (4 roles), three tiered pricing plans with usage-based limits, Square payment integration, and a comprehensive Super Admin backend for complete site management. It offers enterprise-grade security features like two-factor authentication (2FA) with TOTP and backup codes, password management for local auth users, and secure file sharing with one-time passwords and AES-256-GCM encryption. The project aims to provide an advanced, secure, and scalable solution for commercial vehicle threat analysis.
 
 ## Recent Changes (October 2025)
-- **Analysis Management & Vehicle Labeling** (Latest - October 24, 2025):
+- **Major Navigation Reorganization** (Latest - October 24, 2025):
+  - **Simplified Information Architecture**: Restructured entire navigation for better user experience
+    - **Main Section**: Dashboard (removed duplicate Upload from main menu)
+    - **Videos Section**: Upload (dedicated clean page), Analyses (list view)
+    - **Management Section**: Threats (active threats + labeling), Shares (secure file sharing)
+    - **Account Section**: Subscription, Settings
+  - **New Analysis Detail Page** (`/analyses/:id`): Unified tabbed interface for individual analysis
+    - Overview tab: Key statistics, threat summary, video metadata
+    - Vehicles tab: All detected vehicles with thumbnails, plates, and labeling
+    - Report tab: PDF generation and download
+    - Share tab: Secure sharing with OTP protection
+    - Eliminated duplicate functionality previously scattered across multiple pages
+  - **New Upload Page** (`/upload`): Clean, focused upload experience
+    - Usage statistics displayed (videos this month, completed analyses, processing)
+    - What We Analyze info cards (4 analysis steps)
+    - After Upload info cards (4 post-upload steps)
+    - Direct navigation to analysis detail page after upload
+  - **Simplified Threats Page** (`/threats`): Focused threat management
+    - Active Threats tab: Real-time threat detection (3+ appearances = threat)
+    - Vehicle Labels tab: Classification system with preset labels (Suspicious, High Risk, Authorized, Monitor, VIP, Custom)
+    - Removed 5 duplicate tabs (Sharing, History, Usage, Connectivity, Archive - functionality exists elsewhere)
+  - **Routes Updated**:
+    - `/upload` → UploadPage (clean upload interface)
+    - `/analyses` → AnalysesPage (list of all analyses)
+    - `/analyses/:id` → AnalysisDetailPage (tabbed detail view)
+    - `/threats` → SimplifiedThreatsPage (threats + labeling only)
+    - Removed: `/analysis/:id`, `/reports` (consolidated into AnalysisDetailPage)
+- **Analysis Management & Vehicle Labeling** (October 24, 2025):
   - **Delete Analysis Feature**: Added comprehensive analysis deletion functionality
     - DELETE endpoint `/api/video-analyses/:id` with ownership verification
     - Cascade deletion of related data (vehicles, license plates, labels)
@@ -18,7 +45,7 @@ A commercial SaaS application for AI-powered vehicle threat analysis from survei
       - DELETE `/api/vehicles/:vehicleId/label/:labelId` - Remove a label
     - Storage methods: `addVehicleLabel()`, `getVehicleLabels()`, `getVehicleLabelById()`, `deleteVehicleLabel()`
     - Ownership verification ensures users can only label vehicles from their own analyses
-    - Ready for frontend integration in threat management interface
+    - Integrated into AnalysisDetailPage and SimplifiedThreatsPage
   - **Bug Fixes**: 
     - Fixed PDF report generation infinite recursion caused by `pageAdded` event in `addPageNumber()` function
     - Resolved LSP errors by properly importing vehicle label types and table references
