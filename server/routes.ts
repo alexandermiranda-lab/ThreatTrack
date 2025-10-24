@@ -522,8 +522,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const fileKey = await secureFileShareService.generateFileKey();
       const encryptedFileKey = await secureFileShareService.encryptFileKey(fileKey);
 
-      // Calculate expiration
-      const expiresAt = secureFileShareService.calculateExpirationDate(expirationDays || 7);
+      // Calculate expiration (default 24 hours)
+      const expiresAt = secureFileShareService.calculateExpirationDate(expirationDays || 1);
 
       // Create file share record
       const share = await storage.createSecureFileShare({

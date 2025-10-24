@@ -140,9 +140,9 @@ export class SecureFileShareService {
   }
 
   /**
-   * Calculate expiration date for a share (default 7 days)
+   * Calculate expiration date for a share (default 24 hours)
    */
-  calculateExpirationDate(days: number = 7): Date {
+  calculateExpirationDate(days: number = 1): Date {
     const expiration = new Date();
     expiration.setDate(expiration.getDate() + days);
     return expiration;
