@@ -84,7 +84,7 @@ export default function ThreatRegistryPage() {
   // Update threat registry entry mutation
   const updateEntryMutation = useMutation({
     mutationFn: async (data: { id: string; updates: any }) => {
-      return apiRequest("PATCH", `/api/threat-registry/${data.id}`, data.updates);
+      return apiRequest(`/api/threat-registry/${data.id}`, "PATCH", data.updates);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/threat-registry"] });
@@ -106,7 +106,7 @@ export default function ThreatRegistryPage() {
   // Delete threat registry entry mutation
   const deleteEntryMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest("DELETE", `/api/threat-registry/${id}`);
+      return apiRequest(`/api/threat-registry/${id}`, "DELETE");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/threat-registry"] });
