@@ -106,6 +106,10 @@ export const videoAnalyses = pgTable("video_analyses", {
   progress: integer("progress").notNull().default(0), // 0-100
   duration: real("duration"), // video duration in seconds
   frameCount: integer("frame_count"),
+  // Analysis configuration tracking
+  configurationId: varchar("configuration_id").references(() => analysisConfigurations.id), // which configuration was used
+  parentAnalysisId: varchar("parent_analysis_id"), // if re-analysis, reference to original
+  analysisVersion: integer("analysis_version").notNull().default(1), // version number for same video
   // Metadata fields (available to all users)
   latitude: real("latitude"), // GPS latitude
   longitude: real("longitude"), // GPS longitude
@@ -237,6 +241,10 @@ export const userPreferences = pgTable("user_preferences", {
   analysisGroupBy: text("analysis_group_by").notNull().default('none'), // 'none', 'date', 'month', 'year', 'status'
   analysisSortBy: text("analysis_sort_by").notNull().default('date_desc'), // 'date_desc', 'date_asc', 'name_asc', 'name_desc'
   analysisViewMode: text("analysis_view_mode").notNull().default('grid'), // 'grid', 'list'
+  // Analysis configuration preferences
+  defaultConfigurationId: varchar("default_configuration_id").references(() => analysisConfigurations.id), // preferred analysis configuration
+  autoArchiveAfterDays: integer("auto_archive_after_days"), // auto-archive analyses after N days, null = never
+  notifyOnCompletion: boolean("notify_on_completion").notNull().default(true), // notify when analysis completes
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
