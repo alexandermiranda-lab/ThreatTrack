@@ -51,7 +51,7 @@ export default function SecureSharesPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedAnalysisId, setSelectedAnalysisId] = useState<string>("");
   const [recipientEmail, setRecipientEmail] = useState("");
-  const [expirationDays, setExpirationDays] = useState("7");
+  const [expirationDays, setExpirationDays] = useState("1"); // 24 hours default
   const [shareResult, setShareResult] = useState<CreateShareResponse | null>(null);
 
   // Fetch user's analyses
@@ -150,7 +150,7 @@ export default function SecureSharesPage() {
     setShareResult(null);
     setSelectedAnalysisId("");
     setRecipientEmail("");
-    setExpirationDays("7");
+    setExpirationDays("1"); // Reset to 24 hours default
   };
 
   return (
@@ -162,7 +162,7 @@ export default function SecureSharesPage() {
               Secure Report Sharing
             </h1>
             <p className="text-muted-foreground mt-2">
-              Share analysis reports securely with one-time passwords
+              Share analysis reports securely with one-time passwords. Links expire after 24 hours by default.
             </p>
           </div>
           <Button
@@ -328,9 +328,9 @@ export default function SecureSharesPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="1">1 day</SelectItem>
+                      <SelectItem value="1">24 hours (default)</SelectItem>
                       <SelectItem value="3">3 days</SelectItem>
-                      <SelectItem value="7">7 days (default)</SelectItem>
+                      <SelectItem value="7">7 days</SelectItem>
                       <SelectItem value="14">14 days</SelectItem>
                       <SelectItem value="30">30 days</SelectItem>
                     </SelectContent>
