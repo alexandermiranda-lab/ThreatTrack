@@ -29,6 +29,8 @@ import {
   Car,
   Shield,
   Eye,
+  Database,
+  Plus,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { Link } from "wouter";
@@ -51,6 +53,10 @@ export default function SimplifiedThreatsPage() {
   const [customLabel, setCustomLabel] = useState("");
   const [labelNotes, setLabelNotes] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [registryDialogOpen, setRegistryDialogOpen] = useState(false);
+  const [selectedThreat, setSelectedThreat] = useState<typeof filteredThreats[0] | null>(null);
+  const [registryNotes, setRegistryNotes] = useState("");
+  const [registryPriority, setRegistryPriority] = useState("high");
 
   // Fetch all analyses
   const { data: analyses } = useQuery<AnalysisWithVehicles[]>({
@@ -146,6 +152,59 @@ export default function SimplifiedThreatsPage() {
       });
     },
   });
+
+  const addToRegistryMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedThreat) throw new Error("No threat selected");
+      
+      const vehicle = selectedThreat.vehicle;
+      const firstPlate = vehicle.plates?.[0];
+      
+      if (!firstPlate) throw new Error("No plate number found");
+
+      return await apiRequest("/api/threat-registry", "POST", {
+        plateNumber: firstPlate.plateNumber,
+        plateState: firstPlate.state,
+        vehicleType: vehicle.vehicleType,
+        vehicleColor: vehicle.color,
+        vehicleMake: vehicle.vehicleMake,
+        vehicleModel: vehicle.vehicleModel,
+        highestThreatLevel: selectedThreat.threatLevel.toLowerCase(),
+        currentThreatLevel: selectedThreat.threatLevel.toLowerCase(),
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+        totalSightings: selectedThreat.count,
+        totalAnalyses: 1,
+        priority: registryPriority,
+        notes: registryNotes || undefined,
+        registrationSource: "manual",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/threat-registry"] });
+      toast({
+        title: "Success",
+        description: "Threat has been added to the registry.",
+      });
+      setRegistryDialogOpen(false);
+      setRegistryNotes("");
+      setRegistryPriority("high");
+      setSelectedThreat(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add threat to registry.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddToRegistry = (threat: typeof filteredThreats[0]) => {
+    setSelectedThreat(threat);
+    setRegistryPriority(threat.threatLevel === "High" ? "critical" : "high");
+    setRegistryDialogOpen(true);
+  };
 
   return (
     <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
@@ -283,6 +342,15 @@ export default function SimplifiedThreatsPage() {
                         <div className="flex flex-col gap-2">
                           <Button
                             size="sm"
+                            variant="default"
+                            onClick={() => handleAddToRegistry(threat)}
+                            data-testid={`button-add-registry-${threat.vehicle.id}`}
+                          >
+                            <Database className="w-4 h-4 mr-2" />
+                            Add to Registry
+                          </Button>
+                          <Button
+                            size="sm"
                             variant="outline"
                             onClick={() => handleLabelVehicle(threat.vehicle, threat.analysisId)}
                             data-testid={`button-label-${threat.vehicle.id}`}
@@ -398,6 +466,91 @@ export default function SimplifiedThreatsPage() {
                 data-testid="button-save-label"
               >
                 {saveLabelMutation.isPending ? "Saving..." : "Save Label"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add to Registry Dialog */}
+        <Dialog open={registryDialogOpen} onOpenChange={setRegistryDialogOpen}>
+          <DialogContent data-testid="dialog-add-registry">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Database className="w-5 h-5" />
+                Add Threat to Registry
+              </DialogTitle>
+              <DialogDescription>
+                Register this threat for long-term tracking and correlation
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              {selectedThreat && (
+                <Card>
+                  <CardContent className="pt-4">
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <p className="text-muted-foreground">Plate Number</p>
+                        <p className="font-mono font-semibold">{selectedThreat.plateNumber}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Threat Level</p>
+                        <Badge variant={selectedThreat.threatLevel === "High" ? "destructive" : "default"}>
+                          {selectedThreat.threatLevel}
+                        </Badge>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Appearances</p>
+                        <p className="font-semibold">{selectedThreat.count}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Vehicle Type</p>
+                        <p className="font-medium">{selectedThreat.vehicle.vehicleType || "Unknown"}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="registry-priority" data-testid="label-registry-priority">Priority</Label>
+                <Select value={registryPriority} onValueChange={setRegistryPriority}>
+                  <SelectTrigger id="registry-priority" data-testid="select-registry-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="critical">Critical</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="registry-notes" data-testid="label-registry-notes">Investigation Notes</Label>
+                <Input
+                  id="registry-notes"
+                  placeholder="Enter notes about this threat..."
+                  value={registryNotes}
+                  onChange={(e) => setRegistryNotes(e.target.value)}
+                  data-testid="input-registry-notes"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setRegistryDialogOpen(false)}
+                data-testid="button-cancel-registry"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => addToRegistryMutation.mutate()}
+                disabled={addToRegistryMutation.isPending}
+                data-testid="button-confirm-registry"
+              >
+                {addToRegistryMutation.isPending ? "Adding..." : "Add to Registry"}
               </Button>
             </DialogFooter>
           </DialogContent>
