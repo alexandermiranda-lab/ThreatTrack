@@ -4,7 +4,25 @@
 A commercial SaaS application for AI-powered vehicle threat analysis from surveillance footage. The platform uses GPT-4 Vision for vehicle detection, license plate recognition, and behavioral pattern analysis. Key capabilities include dual authentication (Replit Auth + local), role-based access control (4 roles), three tiered pricing plans with usage-based limits, Square payment integration, and a comprehensive Super Admin backend for complete site management. It offers enterprise-grade security features like two-factor authentication (2FA) with TOTP and backup codes, password management for local auth users, and secure file sharing with one-time passwords and AES-256-GCM encryption. The project aims to provide an advanced, secure, and scalable solution for commercial vehicle threat analysis.
 
 ## Recent Changes (October 2025)
-- **Video Playback Infrastructure Fixes** (Latest - October 23, 2025):
+- **Analysis Management & Vehicle Labeling** (Latest - October 24, 2025):
+  - **Delete Analysis Feature**: Added comprehensive analysis deletion functionality
+    - DELETE endpoint `/api/video-analyses/:id` with ownership verification
+    - Cascade deletion of related data (vehicles, license plates, labels)
+    - Frontend integration with confirmation dialog and dropdown menu in AnalysesPage
+    - Toast notifications for success/error feedback
+  - **Vehicle Labeling System**: Implemented complete vehicle classification infrastructure
+    - Created `vehicle_labels` table with vehicleId, userId, label, notes, and timestamps
+    - API endpoints for vehicle labeling:
+      - POST `/api/vehicles/:vehicleId/label` - Add label to a vehicle
+      - GET `/api/vehicles/:vehicleId/labels` - Retrieve all labels for a vehicle
+      - DELETE `/api/vehicles/:vehicleId/label/:labelId` - Remove a label
+    - Storage methods: `addVehicleLabel()`, `getVehicleLabels()`, `getVehicleLabelById()`, `deleteVehicleLabel()`
+    - Ownership verification ensures users can only label vehicles from their own analyses
+    - Ready for frontend integration in threat management interface
+  - **Bug Fixes**: 
+    - Fixed PDF report generation infinite recursion caused by `pageAdded` event in `addPageNumber()` function
+    - Resolved LSP errors by properly importing vehicle label types and table references
+- **Video Playback Infrastructure Fixes** (October 23, 2025):
   - Fixed `upsertUser` method to check by ID (primary key) first before email, preventing duplicate key constraint errors during OIDC login
   - Implemented robust fallback path resolution in `getObjectEntityFile()`:
     - First tries original path (for legacy uploads with bucket ID in path)
@@ -102,8 +120,8 @@ Ask before making major changes.
 - **Share URL Format**: `https://whoisfollowingme.com/share/{shareId}` (production) or development equivalent
 
 ### System Design Choices
-- **Database Schema**: Tables for `users`, `subscription_plans` (with premium feature flags), `user_subscriptions`, `video_usage`, `video_analyses` (with metadata fields), `detected_vehicles`, `license_plates`, `threat_types`, `intelligence_features`, `analysis_configurations`, `secure_file_shares`, and `userPreferences` (analysis display settings). Note: `user_threat_settings` table was removed in October 2025.
-- **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Video Metadata, User Preferences, Video Streaming, Admin, and Threat Management, covering all core functionalities.
+- **Database Schema**: Tables for `users`, `subscription_plans` (with premium feature flags), `user_subscriptions`, `video_usage`, `video_analyses` (with metadata fields), `detected_vehicles`, `license_plates`, `vehicle_labels` (for vehicle classification), `threat_types`, `intelligence_features`, `analysis_configurations`, `secure_file_shares`, and `userPreferences` (analysis display settings). Note: `user_threat_settings` table was removed in October 2025.
+- **API Endpoints**: Categorized into Public, Authenticated, Security, File Sharing, Video Metadata, User Preferences, Video Streaming, Vehicle Labeling, Admin, and Threat Management, covering all core functionalities.
 - **Authentication Flow**: Replit Auth (OpenID Connect) → Session-based with PostgreSQL → User record creation on first login.
 - **Subscription Enforcement**: Video upload checks usage against plan limits. Premium features gated by subscription plan flags.
 - **Video Processing Flow**: User upload → Subscription check → Backend processing (AI analysis with custom settings, thumbnail storage) → Usage increment → Frontend updates.

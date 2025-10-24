@@ -62,9 +62,7 @@ export default function AnalysesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/video-analyses/${id}`, {
-        method: "DELETE",
-      });
+      return await apiRequest(`/api/video-analyses/${id}`, "DELETE");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
