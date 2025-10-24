@@ -7,6 +7,7 @@ import {
   videoAnalyses,
   detectedVehicles,
   licensePlates,
+  statusTags,
   vehicleLabels,
   threatTypes,
   intelligenceFeatures,
@@ -31,6 +32,8 @@ import {
   type InsertDetectedVehicle,
   type LicensePlate,
   type InsertLicensePlate,
+  type StatusTag,
+  type InsertStatusTag,
   type VehicleLabel,
   type InsertVehicleLabel,
   type ThreatType,
@@ -156,6 +159,13 @@ export interface IStorage {
   // Threat Registry Appearances
   addThreatRegistryAppearance(appearance: InsertThreatRegistryAppearance): Promise<ThreatRegistryAppearance>;
   getThreatRegistryAppearances(registryId: string): Promise<ThreatRegistryAppearance[]>;
+
+  // Status Tags (User-Defined Workflow Status)
+  createStatusTag(tag: InsertStatusTag): Promise<StatusTag>;
+  getUserStatusTags(userId: string): Promise<StatusTag[]>;
+  getStatusTag(id: string): Promise<StatusTag | undefined>;
+  updateStatusTag(id: string, updates: Partial<InsertStatusTag>): Promise<void>;
+  deleteStatusTag(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -922,6 +932,49 @@ export class DatabaseStorage implements IStorage {
       .from(threatRegistryAppearances)
       .where(eq(threatRegistryAppearances.registryId, registryId))
       .orderBy(desc(threatRegistryAppearances.detectionTimestamp));
+  }
+
+  // Status Tags (User-Defined Workflow Status)
+  async createStatusTag(tag: InsertStatusTag): Promise<StatusTag> {
+    const [created] = await db
+      .insert(statusTags)
+      .values(tag)
+      .returning();
+    return created;
+  }
+
+  async getUserStatusTags(userId: string): Promise<StatusTag[]> {
+    return await db
+      .select()
+      .from(statusTags)
+      .where(and(
+        eq(statusTags.userId, userId),
+        eq(statusTags.isActive, true)
+      ))
+      .orderBy(statusTags.sortOrder, statusTags.name);
+  }
+
+  async getStatusTag(id: string): Promise<StatusTag | undefined> {
+    const [tag] = await db
+      .select()
+      .from(statusTags)
+      .where(eq(statusTags.id, id));
+    return tag;
+  }
+
+  async updateStatusTag(id: string, updates: Partial<InsertStatusTag>): Promise<void> {
+    await db
+      .update(statusTags)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(statusTags.id, id));
+  }
+
+  async deleteStatusTag(id: string): Promise<void> {
+    // Set isActive to false instead of hard delete (preserves history)
+    await db
+      .update(statusTags)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(statusTags.id, id));
   }
 }
 

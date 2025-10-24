@@ -1296,10 +1296,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { vehicleId } = req.params;
       const userId = req.user.id || req.user.claims?.sub;
-      const { label, notes } = req.body;
+      const { statusTagId, aiThreatLevel, notes } = req.body;
 
-      if (!label) {
-        return res.status(400).json({ error: "Label is required" });
+      if (!statusTagId && !aiThreatLevel) {
+        return res.status(400).json({ error: "Either statusTagId or aiThreatLevel is required" });
       }
 
       // Verify the vehicle exists and belongs to one of the user's analyses
@@ -1322,7 +1322,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const vehicleLabel = await storage.addVehicleLabel({
         vehicleId,
         userId,
-        label,
+        statusTagId: req.body.statusTagId || null,
+        aiThreatLevel: req.body.aiThreatLevel || null,
         notes: notes || null,
       });
 
@@ -1463,6 +1464,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating user preferences:", error);
       res.status(500).json({ error: "Failed to update preferences" });
+    }
+  });
+
+  // ============================================================================
+  // STATUS TAGS ROUTES (User-Defined Workflow Status)
+  // ============================================================================
+
+  // Get user's status tags
+  app.get("/api/status-tags", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const tags = await storage.getUserStatusTags(userId);
+      res.json(tags);
+    } catch (error) {
+      console.error("Error fetching status tags:", error);
+      res.status(500).json({ error: "Failed to fetch status tags" });
+    }
+  });
+
+  // Create new status tag
+  app.post("/api/status-tags", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      
+      const tag = await storage.createStatusTag({
+        userId,
+        name: req.body.name,
+        color: req.body.color,
+        description: req.body.description,
+        sortOrder: req.body.sortOrder || 0,
+      });
+      
+      res.json(tag);
+    } catch (error) {
+      console.error("Error creating status tag:", error);
+      res.status(500).json({ error: "Failed to create status tag" });
+    }
+  });
+
+  // Update status tag
+  app.patch("/api/status-tags/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const tag = await storage.getStatusTag(req.params.id);
+      
+      if (!tag) {
+        return res.status(404).json({ error: "Status tag not found" });
+      }
+      
+      if (tag.userId !== userId) {
+        return res.status(403).json({ error: "Forbidden - not your tag" });
+      }
+      
+      await storage.updateStatusTag(req.params.id, req.body);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating status tag:", error);
+      res.status(500).json({ error: "Failed to update status tag" });
+    }
+  });
+
+  // Delete status tag (soft delete)
+  app.delete("/api/status-tags/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const tag = await storage.getStatusTag(req.params.id);
+      
+      if (!tag) {
+        return res.status(404).json({ error: "Status tag not found" });
+      }
+      
+      if (tag.userId !== userId) {
+        return res.status(403).json({ error: "Forbidden - not your tag" });
+      }
+      
+      await storage.deleteStatusTag(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting status tag:", error);
+      res.status(500).json({ error: "Failed to delete status tag" });
     }
   });
 

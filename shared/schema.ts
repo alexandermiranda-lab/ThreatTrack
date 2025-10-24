@@ -147,13 +147,27 @@ export const licensePlates = pgTable("license_plates", {
   state: text("state"),
 });
 
-// Vehicle labels - user-assigned classifications for vehicles
+// User-defined status tags for vehicle workflow management
+export const statusTags = pgTable("status_tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(), // e.g., "Authorized", "Investigating", "Cleared", "Monitoring"
+  color: text("color").notNull(), // hex color for UI display
+  description: text("description"), // optional description
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Vehicle labels - combines AI threat assessment with user workflow status
 export const vehicleLabels = pgTable("vehicle_labels", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: varchar("vehicle_id").notNull().references(() => detectedVehicles.id, { onDelete: 'cascade' }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
-  label: text("label").notNull(), // 'suspicious', 'high-risk', 'authorized', 'under-review', 'false-positive', or custom
-  notes: text("notes"), // optional notes about the label
+  statusTagId: varchar("status_tag_id").references(() => statusTags.id, { onDelete: 'set null' }), // user's workflow status
+  aiThreatLevel: text("ai_threat_level"), // AI assessment: 'critical', 'high', 'medium', 'low', 'none'
+  notes: text("notes"), // optional notes about the classification
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -369,6 +383,14 @@ export const licensePlatesRelations = relations(licensePlates, ({ one }) => ({
   }),
 }));
 
+export const statusTagsRelations = relations(statusTags, ({ one, many }) => ({
+  user: one(users, {
+    fields: [statusTags.userId],
+    references: [users.id],
+  }),
+  vehicleLabels: many(vehicleLabels),
+}));
+
 export const vehicleLabelsRelations = relations(vehicleLabels, ({ one }) => ({
   vehicle: one(detectedVehicles, {
     fields: [vehicleLabels.vehicleId],
@@ -377,6 +399,10 @@ export const vehicleLabelsRelations = relations(vehicleLabels, ({ one }) => ({
   user: one(users, {
     fields: [vehicleLabels.userId],
     references: [users.id],
+  }),
+  statusTag: one(statusTags, {
+    fields: [vehicleLabels.statusTagId],
+    references: [statusTags.id],
   }),
 }));
 
@@ -449,6 +475,12 @@ export const insertDetectedVehicleSchema = createInsertSchema(detectedVehicles).
 
 export const insertLicensePlateSchema = createInsertSchema(licensePlates).omit({
   id: true,
+});
+
+export const insertStatusTagSchema = createInsertSchema(statusTags).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertVehicleLabelSchema = createInsertSchema(vehicleLabels).omit({
@@ -549,6 +581,9 @@ export type InsertDetectedVehicle = z.infer<typeof insertDetectedVehicleSchema>;
 
 export type LicensePlate = typeof licensePlates.$inferSelect;
 export type InsertLicensePlate = z.infer<typeof insertLicensePlateSchema>;
+
+export type StatusTag = typeof statusTags.$inferSelect;
+export type InsertStatusTag = z.infer<typeof insertStatusTagSchema>;
 
 export type VehicleLabel = typeof vehicleLabels.$inferSelect;
 export type InsertVehicleLabel = z.infer<typeof insertVehicleLabelSchema>;
