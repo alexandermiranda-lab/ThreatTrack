@@ -249,6 +249,52 @@ export const userPreferences = pgTable("user_preferences", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// Threat Registry - persistent tracking of identified threats
+export const threatRegistry = pgTable("threat_registry", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  plateNumber: text("plate_number").notNull().unique(), // unique identifier - license plate
+  plateState: text("plate_state"), // state/region of the plate
+  vehicleType: text("vehicle_type"), // car, truck, van, suv, etc.
+  vehicleColor: text("vehicle_color"),
+  vehicleMake: text("vehicle_make"),
+  vehicleModel: text("vehicle_model"),
+  highestThreatLevel: text("highest_threat_level").notNull(), // 'critical', 'high', 'medium'
+  currentThreatLevel: text("current_threat_level").notNull(), // current threat assessment
+  firstSeenAt: timestamp("first_seen_at").notNull(), // when first detected
+  lastSeenAt: timestamp("last_seen_at").notNull(), // most recent detection
+  totalSightings: integer("total_sightings").notNull().default(1), // total across all analyses
+  totalAnalyses: integer("total_analyses").notNull().default(1), // how many different analyses
+  registryStatus: text("registry_status").notNull().default('active'), // 'active', 'monitoring', 'resolved', 'archived'
+  investigationStatus: text("investigation_status").notNull().default('unassigned'), // 'unassigned', 'in_progress', 'escalated', 'closed'
+  priority: text("priority").notNull().default('medium'), // 'low', 'medium', 'high', 'critical'
+  assignedTo: varchar("assigned_to").references(() => users.id, { onDelete: 'set null' }), // analyst assigned to investigate
+  registeredBy: varchar("registered_by").notNull().references(() => users.id, { onDelete: 'cascade' }), // who added to registry
+  registrationSource: text("registration_source").notNull().default('manual'), // 'manual', 'analysis_auto', 'correlation'
+  notes: text("notes"), // investigation notes
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`), // additional structured data
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Threat Registry Appearances - links registry entries to specific analysis instances
+export const threatRegistryAppearances = pgTable("threat_registry_appearances", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  registryId: varchar("registry_id").notNull().references(() => threatRegistry.id, { onDelete: 'cascade' }),
+  analysisId: varchar("analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  vehicleId: varchar("vehicle_id").references(() => detectedVehicles.id, { onDelete: 'set null' }), // specific vehicle instance
+  detectionTimestamp: timestamp("detection_timestamp").notNull(), // when detected in video
+  appearanceCount: integer("appearance_count").notNull().default(1), // times in this specific analysis
+  threatLevelSnapshot: text("threat_level_snapshot").notNull(), // threat level at time of detection
+  confidenceScore: real("confidence_score"), // detection confidence
+  videoUrl: text("video_url"), // link to source video
+  thumbnailUrl: text("thumbnail_url"), // vehicle thumbnail
+  videoFilename: text("video_filename"),
+  locationName: text("location_name"), // location metadata from analysis
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -331,6 +377,33 @@ export const vehicleLabelsRelations = relations(vehicleLabels, ({ one }) => ({
   user: one(users, {
     fields: [vehicleLabels.userId],
     references: [users.id],
+  }),
+}));
+
+export const threatRegistryRelations = relations(threatRegistry, ({ one, many }) => ({
+  registeredByUser: one(users, {
+    fields: [threatRegistry.registeredBy],
+    references: [users.id],
+  }),
+  assignedToUser: one(users, {
+    fields: [threatRegistry.assignedTo],
+    references: [users.id],
+  }),
+  appearances: many(threatRegistryAppearances),
+}));
+
+export const threatRegistryAppearancesRelations = relations(threatRegistryAppearances, ({ one }) => ({
+  registry: one(threatRegistry, {
+    fields: [threatRegistryAppearances.registryId],
+    references: [threatRegistry.id],
+  }),
+  analysis: one(videoAnalyses, {
+    fields: [threatRegistryAppearances.analysisId],
+    references: [videoAnalyses.id],
+  }),
+  vehicle: one(detectedVehicles, {
+    fields: [threatRegistryAppearances.vehicleId],
+    references: [detectedVehicles.id],
   }),
 }));
 
@@ -432,6 +505,26 @@ export const updateVideoMetadataSchema = createInsertSchema(videoAnalyses).pick(
   notes: true,
 });
 
+export const insertThreatRegistrySchema = createInsertSchema(threatRegistry).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateThreatRegistrySchema = createInsertSchema(threatRegistry).pick({
+  registryStatus: true,
+  investigationStatus: true,
+  priority: true,
+  assignedTo: true,
+  notes: true,
+  currentThreatLevel: true,
+}).partial();
+
+export const insertThreatRegistryAppearanceSchema = createInsertSchema(threatRegistryAppearances).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -480,6 +573,13 @@ export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
 
 export type VideoMetadata = z.infer<typeof updateVideoMetadataSchema>;
 
+export type ThreatRegistry = typeof threatRegistry.$inferSelect;
+export type InsertThreatRegistry = z.infer<typeof insertThreatRegistrySchema>;
+export type UpdateThreatRegistry = z.infer<typeof updateThreatRegistrySchema>;
+
+export type ThreatRegistryAppearance = typeof threatRegistryAppearances.$inferSelect;
+export type InsertThreatRegistryAppearance = z.infer<typeof insertThreatRegistryAppearanceSchema>;
+
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
   plates: LicensePlate[];
@@ -498,4 +598,10 @@ export type UserWithSubscription = User & {
 
 export type SubscriptionWithPlan = UserSubscription & {
   plan: SubscriptionPlan;
+};
+
+export type ThreatRegistryWithAppearances = ThreatRegistry & {
+  appearances: ThreatRegistryAppearance[];
+  registeredByUser?: User;
+  assignedToUser?: User;
 };
