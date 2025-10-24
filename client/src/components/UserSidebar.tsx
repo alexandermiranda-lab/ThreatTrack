@@ -26,6 +26,7 @@ import {
   Activity,
   Share2,
   AlertTriangle,
+  Database,
 } from "lucide-react";
 import type { AnalysisWithVehicles } from "@shared/schema";
 import { useLocation } from "wouter";
@@ -174,6 +175,21 @@ export function UserSidebar() {
                   <a href="/threats" className="flex items-center gap-3">
                     <AlertTriangle className="w-4 h-4" />
                     <span>Threats</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Threat Registry */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location === "/threat-registry"}
+                  tooltip="Track identified threats across analyses"
+                  data-testid="nav-threat-registry"
+                >
+                  <a href="/threat-registry" className="flex items-center gap-3">
+                    <Database className="w-4 h-4" />
+                    <span>Registry</span>
                   </a>
                 </SidebarMenuButton>
               </SidebarMenuItem>
