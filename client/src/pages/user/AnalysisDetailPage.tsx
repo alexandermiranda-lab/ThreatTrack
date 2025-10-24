@@ -308,6 +308,64 @@ export default function AnalysisDetailPage() {
               </Card>
             )}
 
+            {/* AI Threat Analysis */}
+            {analysis.aiAnalysisReport ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-primary" />
+                    Threat Analysis
+                  </CardTitle>
+                  <CardDescription>
+                    Comprehensive AI-powered threat assessment with confidence scoring and specific frame references
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="prose prose-sm max-w-none dark:prose-invert">
+                    <div className="whitespace-pre-wrap font-mono text-sm bg-muted/30 p-4 rounded-lg border">
+                      {analysis.aiAnalysisReport}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <AlertTriangle className="w-5 h-5 text-amber-500" />
+                    Threat Analysis Not Available
+                  </CardTitle>
+                  <CardDescription>
+                    Generate a comprehensive AI-powered threat assessment for this analysis
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Click the button below to generate a detailed AI threat assessment including executive summary, 
+                    threat classifications, temporal patterns, and actionable recommendations.
+                  </p>
+                  <Button
+                    onClick={() => generateAIReportMutation.mutate()}
+                    disabled={generateAIReportMutation.isPending}
+                    className="gap-2"
+                    data-testid="button-generate-ai-report"
+                  >
+                    {generateAIReportMutation.isPending ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        Generating Report...
+                      </>
+                    ) : (
+                      <>
+                        <TrendingUp className="w-4 h-4" />
+                        Generate AI Threat Analysis
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Detailed Threat Analysis */}
             {analysis.vehicles && analysis.vehicles.length > 0 ? (
               <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
@@ -428,65 +486,6 @@ export default function AnalysisDetailPage() {
 
           {/* Report Tab */}
           <TabsContent value="report" className="space-y-4">
-            {/* AI-Generated Analysis Report */}
-            {analysis.aiAnalysisReport ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-primary" />
-                    AI Threat Analysis
-                  </CardTitle>
-                  <CardDescription>
-                    Comprehensive AI-powered threat assessment with confidence scoring and specific frame references
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="prose prose-sm max-w-none dark:prose-invert">
-                    <div className="whitespace-pre-wrap font-mono text-sm bg-muted/30 p-4 rounded-lg border">
-                      {analysis.aiAnalysisReport}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <AlertTriangle className="w-5 h-5 text-amber-500" />
-                    AI Analysis Report Not Available
-                  </CardTitle>
-                  <CardDescription>
-                    Generate a comprehensive AI-powered threat assessment for this analysis
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    This analysis was completed but doesn't have an AI-generated threat report yet. 
-                    Click the button below to generate a detailed assessment including executive summary, 
-                    threat classifications, temporal patterns, and actionable recommendations.
-                  </p>
-                  <Button
-                    onClick={() => generateAIReportMutation.mutate()}
-                    disabled={generateAIReportMutation.isPending}
-                    className="gap-2"
-                    data-testid="button-generate-ai-report"
-                  >
-                    {generateAIReportMutation.isPending ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        Generating Report...
-                      </>
-                    ) : (
-                      <>
-                        <TrendingUp className="w-4 h-4" />
-                        Generate AI Analysis Report
-                      </>
-                    )}
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-
             {/* PDF Report Download */}
             <Card>
               <CardHeader>
