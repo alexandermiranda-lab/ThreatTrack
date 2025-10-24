@@ -48,6 +48,10 @@ import {
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
 import { VehicleFrequencyTimeline } from "@/components/VehicleFrequencyTimeline";
+import { VehicleGrid } from "@/components/VehicleGrid";
+import { ResizableVideoPlayer } from "@/components/ResizableVideoPlayer";
+import { StatisticsPanel } from "@/components/StatisticsPanel";
+import { ThreatAnalysis } from "@/components/ThreatAnalysis";
 
 export default function AnalysisDetailPage() {
   const { id } = useParams();
@@ -257,6 +261,27 @@ export default function AnalysisDetailPage() {
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            {/* Video Player */}
+            {analysis.videoUrl && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Video className="w-5 h-5 text-primary" />
+                    Video Playback
+                  </CardTitle>
+                  <CardDescription>
+                    Watch the original uploaded video with full playback controls
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ResizableVideoPlayer 
+                    analysisId={analysis.id} 
+                    filename={analysis.filename} 
+                  />
+                </CardContent>
+              </Card>
+            )}
+
             {/* AI-Generated Analysis Report */}
             {analysis.aiAnalysisReport && (
               <Card>
@@ -279,43 +304,28 @@ export default function AnalysisDetailPage() {
               </Card>
             )}
 
-            {/* Threat Distribution */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Shield className="w-5 h-5 text-primary" />
-                  Threat Assessment
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="text-sm text-muted-foreground">High Threat</p>
-                      <p className="text-2xl font-bold text-destructive">{threatStats.high}</p>
-                      <p className="text-xs text-muted-foreground">5+ appearances</p>
-                    </div>
-                    <AlertTriangle className="w-8 h-8 text-destructive" />
-                  </div>
-                  <div className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Medium Threat</p>
-                      <p className="text-2xl font-bold text-orange-600">{threatStats.medium}</p>
-                      <p className="text-xs text-muted-foreground">3-4 appearances</p>
-                    </div>
-                    <AlertTriangle className="w-8 h-8 text-orange-600" />
-                  </div>
-                  <div className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Low Threat</p>
-                      <p className="text-2xl font-bold text-green-600">{threatStats.low}</p>
-                      <p className="text-xs text-muted-foreground">1-2 appearances</p>
-                    </div>
-                    <AlertTriangle className="w-8 h-8 text-green-600" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            {/* Detailed Threat Analysis */}
+            {analysis.vehicles && analysis.vehicles.length > 0 && (
+              <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
+            )}
+
+            {/* Statistics and Charts */}
+            {analysis.vehicles && analysis.vehicles.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-primary" />
+                    Detection Statistics
+                  </CardTitle>
+                  <CardDescription>
+                    Comprehensive analysis of vehicle types, colors, and detection patterns
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <StatisticsPanel vehicles={analysis.vehicles} />
+                </CardContent>
+              </Card>
+            )}
 
             {/* Timeline */}
             {analysis.vehicles && analysis.vehicles.length > 0 && (
@@ -383,47 +393,7 @@ export default function AnalysisDetailPage() {
           {/* Vehicles Tab */}
           <TabsContent value="vehicles" className="space-y-4">
             {analysis.vehicles && analysis.vehicles.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {analysis.vehicles.map((vehicle, idx) => (
-                  <Card key={vehicle.id} data-testid={`vehicle-${vehicle.id}`}>
-                    <CardContent className="p-4 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <Badge variant="outline">Vehicle #{idx + 1}</Badge>
-                        <span className="text-xs text-muted-foreground">Frame {vehicle.frameNumber}</span>
-                      </div>
-                      <div className="space-y-2 text-sm">
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Type:</span>
-                          <span className="font-medium">{vehicle.vehicleType || "Unknown"}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Model:</span>
-                          <span className="font-medium">{vehicle.vehicleModel || "Unknown"}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Color:</span>
-                          <span className="font-medium">{vehicle.color || "Unknown"}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Confidence:</span>
-                          <span className="font-medium">{Math.round((vehicle.confidence || 0) * 100)}%</span>
-                        </div>
-                        {vehicle.plates && vehicle.plates.length > 0 && (
-                          <div className="pt-2 border-t">
-                            <p className="text-xs text-muted-foreground mb-1">License Plates:</p>
-                            {vehicle.plates.map((plate, pIdx) => (
-                              <div key={pIdx} className="flex justify-between text-xs">
-                                <span className="font-mono font-semibold">{plate.plateNumber}</span>
-                                <span className="text-muted-foreground">{plate.state || "Unknown"}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+              <VehicleGrid vehicles={analysis.vehicles} />
             ) : (
               <Card>
                 <CardContent className="py-16 text-center">
