@@ -390,7 +390,7 @@ export default function ThreatsPage() {
                             </div>
                           </div>
                           <Button asChild variant="outline" size="sm">
-                            <a href={`/analysis/${analysis.id}`}>View</a>
+                            <a href={`/analyses/${analysis.id}`}>View</a>
                           </Button>
                         </div>
                       </Card>

@@ -335,7 +335,7 @@ export default function AnalysesPage() {
                     {/* Action Button */}
                     {analysis.status === "completed" && (
                       <Button variant="default" size="sm" className="w-full" asChild data-testid={`button-view-${analysis.id}`}>
-                        <Link href={`/analysis/${analysis.id}`}>
+                        <Link href={`/analyses/${analysis.id}`}>
                           <Eye className="w-4 h-4 mr-2" />
                           View Analysis
                         </Link>

@@ -204,7 +204,7 @@ export default function Dashboard() {
             ) : (
               <div className="space-y-4">
                 {analyses.slice(0, 5).map((analysis) => (
-                  <Link href={`/analysis/${analysis.id}`} key={analysis.id}>
+                  <Link href={`/analyses/${analysis.id}`} key={analysis.id}>
                     <div 
                       className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-lg border hover-elevate active-elevate-2"
                       data-testid={`analysis-${analysis.id}`}
