@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -138,6 +139,25 @@ export default function AnalysesPage() {
         return "text-destructive";
       default:
         return "";
+    }
+  };
+
+  // Calculate estimated time to complete based on progress
+  const getEstimatedTime = (progress: number): string => {
+    if (progress <= 0) return "Calculating...";
+    if (progress >= 95) return "Almost done...";
+    
+    // Average processing time is about 2-3 minutes (150 seconds)
+    // Estimate based on current progress
+    const averageTotalSeconds = 150;
+    const remainingPercent = 100 - progress;
+    const estimatedRemainingSeconds = (remainingPercent / progress) * (averageTotalSeconds * (progress / 100));
+    
+    if (estimatedRemainingSeconds < 60) {
+      return `~${Math.round(estimatedRemainingSeconds)}s remaining`;
+    } else {
+      const minutes = Math.round(estimatedRemainingSeconds / 60);
+      return `~${minutes} ${minutes === 1 ? 'minute' : 'minutes'} remaining`;
     }
   };
 
@@ -342,10 +362,21 @@ export default function AnalysesPage() {
                       </Button>
                     )}
                     {analysis.status === "processing" && (
-                      <Button variant="outline" size="sm" className="w-full" disabled>
-                        <Clock className="w-4 h-4 mr-2 animate-spin" />
-                        Processing...
-                      </Button>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Processing video...</span>
+                          <span className="font-medium text-blue-600" data-testid={`text-progress-${analysis.id}`}>
+                            {analysis.progress}%
+                          </span>
+                        </div>
+                        <Progress value={analysis.progress} className="h-2" data-testid={`progress-bar-${analysis.id}`} />
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Clock className="w-3 h-3" />
+                          <span data-testid={`text-eta-${analysis.id}`}>
+                            {getEstimatedTime(analysis.progress)}
+                          </span>
+                        </div>
+                      </div>
                     )}
                     {analysis.status === "failed" && (
                       <Button variant="outline" size="sm" className="w-full" disabled>
