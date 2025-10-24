@@ -136,6 +136,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(403).json({ error: "Forbidden - Admin access required" });
   };
 
+  // Combined threat analyst or admin check
+  const isThreatAnalystOrAdminCombined = (req: any, res: any, next: any) => {
+    const user = req.user;
+    // Check local auth user
+    if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.role === 'threat_analyst' || user.isAdmin)) {
+      return next();
+    }
+    // Check Replit Auth user - they need to be admin
+    if (req.user?.claims?.sub) {
+      return isAdmin(req, res, next);
+    }
+    res.status(403).json({ error: "Forbidden - Threat Analyst or Admin access required" });
+  };
+
   // ============================================================================
   // SUBSCRIPTION PLAN ROUTES (Public)
   // ============================================================================
@@ -1474,8 +1488,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create threat registry entry
-  app.post("/api/threat-registry", isAuthenticatedCombined, async (req: any, res) => {
+  // Create threat registry entry (threat analysts and admins only)
+  app.post("/api/threat-registry", isAuthenticatedCombined, isThreatAnalystOrAdminCombined, async (req: any, res) => {
     try {
       const userId = req.user.id || req.user.claims?.sub;
       
@@ -1497,8 +1511,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update threat registry entry
-  app.patch("/api/threat-registry/:id", isAuthenticatedCombined, async (req: any, res) => {
+  // Update threat registry entry (threat analysts and admins only)
+  app.patch("/api/threat-registry/:id", isAuthenticatedCombined, isThreatAnalystOrAdminCombined, async (req: any, res) => {
     try {
       const { id } = req.params;
       
@@ -1523,8 +1537,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Add appearance to existing registry entry
-  app.post("/api/threat-registry/:registryId/appearances", isAuthenticatedCombined, async (req: any, res) => {
+  // Add appearance to existing registry entry (threat analysts and admins only)
+  app.post("/api/threat-registry/:registryId/appearances", isAuthenticatedCombined, isThreatAnalystOrAdminCombined, async (req: any, res) => {
     try {
       const { registryId } = req.params;
       
