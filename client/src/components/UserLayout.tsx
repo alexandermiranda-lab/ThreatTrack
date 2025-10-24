@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { UserSidebar } from "@/components/UserSidebar";
+import { InternalFooter } from "@/components/InternalFooter";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -121,8 +122,11 @@ export function UserLayout({ children }: UserLayoutProps) {
           </header>
 
           {/* Main Content */}
-          <main className="flex-1 overflow-auto bg-background">
-            {children}
+          <main className="flex-1 overflow-auto bg-background flex flex-col">
+            <div className="flex-1">
+              {children}
+            </div>
+            <InternalFooter />
           </main>
         </div>
       </div>
