@@ -257,6 +257,28 @@ export default function AnalysisDetailPage() {
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            {/* AI-Generated Analysis Report */}
+            {analysis.aiAnalysisReport && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-primary" />
+                    AI Threat Analysis
+                  </CardTitle>
+                  <CardDescription>
+                    Comprehensive AI-powered threat assessment with confidence scoring and specific frame references
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="prose prose-sm max-w-none dark:prose-invert">
+                    <div className="whitespace-pre-wrap font-mono text-sm bg-muted/30 p-4 rounded-lg border">
+                      {analysis.aiAnalysisReport}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Threat Distribution */}
             <Card>
               <CardHeader>
