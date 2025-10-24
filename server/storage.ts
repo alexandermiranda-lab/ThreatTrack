@@ -13,6 +13,8 @@ import {
   analysisConfigurations,
   secureFileShares,
   userPreferences,
+  threatRegistry,
+  threatRegistryAppearances,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -46,6 +48,12 @@ import {
   type VehicleWithPlates,
   type UserWithSubscription,
   type SubscriptionWithPlan,
+  type ThreatRegistry,
+  type InsertThreatRegistry,
+  type UpdateThreatRegistry,
+  type ThreatRegistryAppearance,
+  type InsertThreatRegistryAppearance,
+  type ThreatRegistryWithAppearances,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte } from "drizzle-orm";
@@ -135,6 +143,19 @@ export interface IStorage {
   
   // Video Metadata Management
   updateVideoMetadata(analysisId: string, metadata: VideoMetadata): Promise<void>;
+  
+  // Threat Registry
+  createThreatRegistryEntry(entry: InsertThreatRegistry): Promise<ThreatRegistry>;
+  getThreatRegistryEntry(id: string): Promise<ThreatRegistry | undefined>;
+  getThreatRegistryByPlate(plateNumber: string): Promise<ThreatRegistry | undefined>;
+  getThreatRegistryEntryWithAppearances(id: string): Promise<ThreatRegistryWithAppearances | undefined>;
+  getAllThreatRegistryEntries(userId?: string): Promise<ThreatRegistryWithAppearances[]>;
+  updateThreatRegistryEntry(id: string, updates: UpdateThreatRegistry): Promise<void>;
+  deleteThreatRegistryEntry(id: string): Promise<void>;
+  
+  // Threat Registry Appearances
+  addThreatRegistryAppearance(appearance: InsertThreatRegistryAppearance): Promise<ThreatRegistryAppearance>;
+  getThreatRegistryAppearances(registryId: string): Promise<ThreatRegistryAppearance[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -787,6 +808,120 @@ export class DatabaseStorage implements IStorage {
         notes: metadata.notes,
       })
       .where(eq(videoAnalyses.id, analysisId));
+  }
+
+  // Threat Registry
+  async createThreatRegistryEntry(entry: InsertThreatRegistry): Promise<ThreatRegistry> {
+    const [created] = await db
+      .insert(threatRegistry)
+      .values(entry)
+      .returning();
+    return created;
+  }
+
+  async getThreatRegistryEntry(id: string): Promise<ThreatRegistry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(threatRegistry)
+      .where(eq(threatRegistry.id, id));
+    return entry;
+  }
+
+  async getThreatRegistryByPlate(plateNumber: string): Promise<ThreatRegistry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(threatRegistry)
+      .where(eq(threatRegistry.plateNumber, plateNumber));
+    return entry;
+  }
+
+  async getThreatRegistryEntryWithAppearances(id: string): Promise<ThreatRegistryWithAppearances | undefined> {
+    const entry = await this.getThreatRegistryEntry(id);
+    if (!entry) return undefined;
+
+    const appearances = await this.getThreatRegistryAppearances(id);
+    
+    // Get user details
+    let registeredByUser: User | undefined;
+    let assignedToUser: User | undefined;
+
+    if (entry.registeredBy) {
+      registeredByUser = await this.getUser(entry.registeredBy);
+    }
+    if (entry.assignedTo) {
+      assignedToUser = await this.getUser(entry.assignedTo);
+    }
+
+    return {
+      ...entry,
+      appearances,
+      registeredByUser,
+      assignedToUser,
+    };
+  }
+
+  async getAllThreatRegistryEntries(userId?: string): Promise<ThreatRegistryWithAppearances[]> {
+    const query = userId
+      ? db.select().from(threatRegistry).where(eq(threatRegistry.registeredBy, userId)).orderBy(desc(threatRegistry.lastSeenAt))
+      : db.select().from(threatRegistry).orderBy(desc(threatRegistry.lastSeenAt));
+    
+    const entries = await query;
+
+    // Enrich each entry with appearances and user details
+    const enriched = await Promise.all(
+      entries.map(async (entry) => {
+        const appearances = await this.getThreatRegistryAppearances(entry.id);
+        let registeredByUser: User | undefined;
+        let assignedToUser: User | undefined;
+
+        if (entry.registeredBy) {
+          registeredByUser = await this.getUser(entry.registeredBy);
+        }
+        if (entry.assignedTo) {
+          assignedToUser = await this.getUser(entry.assignedTo);
+        }
+
+        return {
+          ...entry,
+          appearances,
+          registeredByUser,
+          assignedToUser,
+        };
+      })
+    );
+
+    return enriched;
+  }
+
+  async updateThreatRegistryEntry(id: string, updates: UpdateThreatRegistry): Promise<void> {
+    await db
+      .update(threatRegistry)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(threatRegistry.id, id));
+  }
+
+  async deleteThreatRegistryEntry(id: string): Promise<void> {
+    await db.delete(threatRegistry).where(eq(threatRegistry.id, id));
+  }
+
+  // Threat Registry Appearances
+  async addThreatRegistryAppearance(appearance: InsertThreatRegistryAppearance): Promise<ThreatRegistryAppearance> {
+    const [created] = await db
+      .insert(threatRegistryAppearances)
+      .values(appearance)
+      .returning();
+    return created;
+  }
+
+  async getThreatRegistryAppearances(registryId: string): Promise<ThreatRegistryAppearance[]> {
+    return await db
+      .select()
+      .from(threatRegistryAppearances)
+      .where(eq(threatRegistryAppearances.registryId, registryId))
+      .orderBy(desc(threatRegistryAppearances.detectionTimestamp));
   }
 }
 
