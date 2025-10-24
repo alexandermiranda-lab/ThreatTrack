@@ -13,6 +13,8 @@ Ask before making major changes.
 ### UI/UX Decisions
 The front end is built with React and TypeScript, utilizing Wouter for routing and TanStack Query for state management. Shadcn UI, based on Radix UI primitives, combined with Tailwind CSS, provides a dark-mode optimized interface. Recharts is used for data visualization. The design system features a dark mode palette with Inter and JetBrains Mono typography.
 
+**User-Facing Terminology:** All user-facing text uses "Intelligence Analysis" instead of "Analyses" for professional branding (e.g., sidebar navigation, breadcrumbs, page titles, buttons). Underlying routes (/analyses), database schema, and code variables remain unchanged for stability.
+
 ### Technical Implementations
 The backend uses Node.js with Express, connecting to a PostgreSQL database (Neon) via Drizzle ORM. Video processing involves FFmpeg for frame extraction and GPT-4 Vision (via Replit AI Integrations) for AI analysis, including vehicle detection, OCR, and confidence scoring. The AI Analysis Agent system uses GPT-4o for comprehensive threat assessment reports, including executive summaries, vehicle-specific analysis, temporal pattern analysis, key findings, and actionable recommendations.
 
