@@ -359,28 +359,38 @@ export default function AnalysisDetailPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    Click the button below to generate a detailed AI threat assessment including executive summary, 
-                    threat classifications, temporal patterns, and actionable recommendations.
-                  </p>
-                  <Button
-                    onClick={() => generateAIReportMutation.mutate()}
-                    disabled={generateAIReportMutation.isPending}
-                    className="gap-2"
-                    data-testid="button-generate-ai-report"
-                  >
-                    {generateAIReportMutation.isPending ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        Generating Report...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        Generate AI Threat Analysis
-                      </>
-                    )}
-                  </Button>
+                  {analysis.status === "processing" ? (
+                    <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-4">
+                      <p className="text-sm text-amber-700 dark:text-amber-400">
+                        Analysis in progress ({analysis.progress}% complete). AI report will be automatically generated when processing completes.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        Click the button below to generate a detailed AI threat assessment including executive summary, 
+                        threat classifications, temporal patterns, and actionable recommendations.
+                      </p>
+                      <Button
+                        onClick={() => generateAIReportMutation.mutate()}
+                        disabled={generateAIReportMutation.isPending || analysis.status !== "completed"}
+                        className="gap-2"
+                        data-testid="button-generate-ai-report"
+                      >
+                        {generateAIReportMutation.isPending ? (
+                          <>
+                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                            Generating Report...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-4 h-4" />
+                            Generate AI Threat Analysis
+                          </>
+                        )}
+                      </Button>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             )}
