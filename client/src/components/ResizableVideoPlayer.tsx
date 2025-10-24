@@ -28,14 +28,21 @@ export function ResizableVideoPlayer({ analysisId, filename, onClose }: Resizabl
   const videoUrl = `/api/video-stream/${analysisId}`;
 
   // Handle play/pause
-  const togglePlay = () => {
+  const togglePlay = async () => {
     if (videoRef.current) {
       if (isPlaying) {
         videoRef.current.pause();
+        setIsPlaying(false);
       } else {
-        videoRef.current.play();
+        try {
+          await videoRef.current.play();
+          setIsPlaying(true);
+        } catch (error) {
+          console.error('Video playback failed:', error);
+          console.error('Video error:', videoRef.current.error);
+          setIsPlaying(false);
+        }
       }
-      setIsPlaying(!isPlaying);
     }
   };
 
@@ -178,6 +185,14 @@ export function ResizableVideoPlayer({ analysisId, filename, onClose }: Resizabl
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
           onEnded={() => setIsPlaying(false)}
+          onError={(e) => {
+            console.error('Video element error:', e);
+            if (videoRef.current?.error) {
+              console.error('Video error code:', videoRef.current.error.code);
+              console.error('Video error message:', videoRef.current.error.message);
+            }
+          }}
+          onPlay={() => console.log('Video playing')}
           data-testid="video-element"
         />
         

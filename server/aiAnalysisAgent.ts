@@ -169,7 +169,7 @@ Confidence: [0.0-1.0]
 
 ## HIGH-PRIORITY VEHICLES
 [For each vehicle with 3+ appearances, provide:]
-- **Plate ${v.plateNumber} (${v.state})**
+- **Plate [PLATE_NUMBER] ([STATE])**
   - Threat Level: [Critical/High/Medium/Low]
   - Confidence: [0.0-1.0]
   - Appearances: X times
