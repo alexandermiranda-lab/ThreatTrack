@@ -1443,6 +1443,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // THREAT REGISTRY ROUTES
+  // ============================================================================
+
+  // Get all threat registry entries (all users can view)
+  app.get("/api/threat-registry", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const entries = await storage.getAllThreatRegistryEntries();
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching threat registry:", error);
+      res.status(500).json({ error: "Failed to fetch threat registry" });
+    }
+  });
+
+  // Get single threat registry entry with appearances
+  app.get("/api/threat-registry/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const entry = await storage.getThreatRegistryEntryWithAppearances(id);
+      
+      if (!entry) {
+        return res.status(404).json({ error: "Threat registry entry not found" });
+      }
+      
+      res.json(entry);
+    } catch (error) {
+      console.error("Error fetching threat registry entry:", error);
+      res.status(500).json({ error: "Failed to fetch threat registry entry" });
+    }
+  });
+
+  // Create threat registry entry
+  app.post("/api/threat-registry", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      
+      // Check if plate already exists in registry
+      const existing = await storage.getThreatRegistryByPlate(req.body.plateNumber);
+      if (existing) {
+        return res.status(409).json({ error: "Threat already registered with this plate number" });
+      }
+      
+      const entry = await storage.createThreatRegistryEntry({
+        ...req.body,
+        registeredBy: userId,
+      });
+      
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("Error creating threat registry entry:", error);
+      res.status(500).json({ error: "Failed to create threat registry entry" });
+    }
+  });
+
+  // Update threat registry entry
+  app.patch("/api/threat-registry/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      
+      await storage.updateThreatRegistryEntry(id, req.body);
+      res.json({ message: "Threat registry entry updated successfully" });
+    } catch (error) {
+      console.error("Error updating threat registry entry:", error);
+      res.status(500).json({ error: "Failed to update threat registry entry" });
+    }
+  });
+
+  // Delete threat registry entry (admin only)
+  app.delete("/api/threat-registry/:id", isAdminCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      
+      await storage.deleteThreatRegistryEntry(id);
+      res.json({ message: "Threat registry entry deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting threat registry entry:", error);
+      res.status(500).json({ error: "Failed to delete threat registry entry" });
+    }
+  });
+
+  // Add appearance to existing registry entry
+  app.post("/api/threat-registry/:registryId/appearances", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { registryId } = req.params;
+      
+      const appearance = await storage.addThreatRegistryAppearance({
+        registryId,
+        ...req.body,
+      });
+      
+      res.status(201).json(appearance);
+    } catch (error) {
+      console.error("Error adding threat registry appearance:", error);
+      res.status(500).json({ error: "Failed to add threat registry appearance" });
+    }
+  });
+
+  // ============================================================================
   // Video Streaming
   // ============================================================================
 
