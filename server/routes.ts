@@ -1166,6 +1166,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Generating PDF for analysis ${analysis.id}`);
       console.log(`Analysis has ${analysis.vehicles?.length || 0} vehicles`);
+      console.log(`AI Analysis Report: ${analysis.aiAnalysisReport ? `YES (${analysis.aiAnalysisReport.length} chars)` : 'NO'}`);
+      if (analysis.aiAnalysisReport) {
+        console.log(`AI Report preview:`, analysis.aiAnalysisReport.substring(0, 200));
+      }
       if (analysis.vehicles && analysis.vehicles.length > 0) {
         console.log(`First vehicle:`, analysis.vehicles[0]);
         const platesCount = analysis.vehicles.reduce((sum, v) => sum + (v.plates?.length || 0), 0);
