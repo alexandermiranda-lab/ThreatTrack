@@ -44,6 +44,7 @@ import {
   Shield,
   Copy,
   ExternalLink,
+  Sparkles,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -262,10 +263,14 @@ export default function AnalysisDetailPage() {
 
         {/* Main Content Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="threats" data-testid="tab-threats">
               <Shield className="w-4 h-4 mr-2" />
               Threats
+            </TabsTrigger>
+            <TabsTrigger value="ai-analysis" data-testid="tab-ai-analysis">
+              <Sparkles className="w-4 h-4 mr-2" />
+              Threat Analysis
             </TabsTrigger>
             <TabsTrigger value="analytics" data-testid="tab-analytics">
               <TrendingUp className="w-4 h-4 mr-2" />
@@ -308,12 +313,26 @@ export default function AnalysisDetailPage() {
               </Card>
             )}
 
-            {/* AI Threat Analysis */}
+            {/* Vehicle-based Threat Analysis */}
+            {analysis.vehicles && analysis.vehicles.length > 0 ? (
+              <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
+            ) : (
+              <Card>
+                <CardContent className="py-16 text-center">
+                  <Shield className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No potential threats detected in this analysis</p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {/* Threat Analysis Tab (AI-Generated) */}
+          <TabsContent value="ai-analysis" className="space-y-6">
             {analysis.aiAnalysisReport ? (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-primary" />
+                    <Sparkles className="w-5 h-5 text-primary" />
                     Threat Analysis
                   </CardTitle>
                   <CardDescription>
@@ -357,23 +376,11 @@ export default function AnalysisDetailPage() {
                       </>
                     ) : (
                       <>
-                        <TrendingUp className="w-4 h-4" />
+                        <Sparkles className="w-4 h-4" />
                         Generate AI Threat Analysis
                       </>
                     )}
                   </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Detailed Threat Analysis */}
-            {analysis.vehicles && analysis.vehicles.length > 0 ? (
-              <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
-            ) : (
-              <Card>
-                <CardContent className="py-16 text-center">
-                  <Shield className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No potential threats detected in this analysis</p>
                 </CardContent>
               </Card>
             )}
