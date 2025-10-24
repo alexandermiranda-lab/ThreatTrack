@@ -23,12 +23,6 @@ export class PDFReportGenerator {
       margins: { top: 50, bottom: 50, left: 50, right: 50 },
       bufferPages: true
     });
-
-    // Add page numbers as pages are created
-    this.doc.on('pageAdded', () => {
-      this.pageNumber++;
-      this.addPageNumber(this.pageNumber);
-    });
   }
 
   async generateReport(analysis: AnalysisWithVehicles): Promise<PDFKit.PDFDocument> {
@@ -56,6 +50,8 @@ export class PDFReportGenerator {
     this.addSection('Vehicle Detection Statistics');
     this.addVehicleStats(analysis.vehicles);
     this.doc.addPage();
+    this.pageNumber++;
+    this.addPageNumber(this.pageNumber);
 
     // License Plate Analysis
     this.addSection('License Plate Analysis');
@@ -188,6 +184,8 @@ export class PDFReportGenerator {
       // Check if we need a new page
       if (y > 700) {
         this.doc.addPage();
+        this.pageNumber++;
+        this.addPageNumber(this.pageNumber);
         this.doc.y = 50;
       }
 
@@ -219,6 +217,8 @@ export class PDFReportGenerator {
     limitedVehicles.forEach((vehicle, idx) => {
       if (this.doc.y > 650) {
         this.doc.addPage();
+        this.pageNumber++;
+        this.addPageNumber(this.pageNumber);
       }
 
       this.doc.moveDown(0.5);
@@ -249,16 +249,25 @@ export class PDFReportGenerator {
   }
 
   private addPageNumber(pageNum: number) {
+    // Save current position and state
+    const currentY = this.doc.y;
+    
+    // Add page number at bottom without triggering new page
     const bottom = this.doc.page.height - 50;
     this.doc
+      .save()
       .fontSize(9)
       .fillColor('#6B7280')
       .text(
         `Page ${pageNum}`,
         50,
         bottom,
-        { align: 'center', width: this.doc.page.width - 100 }
-      );
+        { align: 'center', width: this.doc.page.width - 100, lineBreak: false }
+      )
+      .restore();
+    
+    // Restore Y position
+    this.doc.y = currentY;
   }
 
   private calculateFrequencyData(vehicles: VehicleWithPlates[]): FrequencyData[] {
