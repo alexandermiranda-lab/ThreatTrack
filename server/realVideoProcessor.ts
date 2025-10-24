@@ -128,6 +128,24 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     await storage.completeVideoAnalysis(analysisId, totalFrames, metadata.duration);
 
     console.log(`[${analysisId}] Video analysis completed. Total detections: ${totalDetections}`);
+
+    // Generate AI analysis report
+    console.log(`[${analysisId}] Generating AI analysis report...`);
+    try {
+      const completedAnalysis = await storage.getVideoAnalysisWithVehicles(analysisId);
+      if (completedAnalysis && completedAnalysis.vehicles.length > 0) {
+        const { AIAnalysisAgent } = await import('./aiAnalysisAgent');
+        const aiAnalysisAgent = new AIAnalysisAgent();
+        const aiReport = await aiAnalysisAgent.generateComprehensiveReport(completedAnalysis);
+        await storage.updateVideoAnalysisAIReport(analysisId, aiReport);
+        console.log(`[${analysisId}] AI analysis report generated successfully`);
+      } else {
+        console.log(`[${analysisId}] Skipping AI report generation - no vehicles detected`);
+      }
+    } catch (aiError) {
+      console.error(`[${analysisId}] Error generating AI report:`, aiError);
+      // Don't fail the entire analysis if AI report generation fails
+    }
   } catch (error) {
     console.error(`[${analysisId}] Error processing video:`, error);
     await storage.updateVideoAnalysisStatus(analysisId, "failed", 0);

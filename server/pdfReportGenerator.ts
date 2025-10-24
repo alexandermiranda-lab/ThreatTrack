@@ -54,6 +54,16 @@ export class PDFReportGenerator {
       this.doc.moveDown(2);
     }
 
+    // AI Analysis Report (if available)
+    if (analysis.aiAnalysisReport) {
+      this.doc.addPage();
+      this.pageNumber++;
+      this.addPageNumber(this.pageNumber);
+      this.addSection('AI Threat Analysis Report');
+      this.addAIAnalysisReport(analysis.aiAnalysisReport);
+      this.doc.moveDown(2);
+    }
+
     // Threat Assessment Overview
     this.addSection('Threat Assessment Overview');
     const frequencyData = this.calculateFrequencyData(analysis.vehicles);
@@ -199,6 +209,76 @@ export class PDFReportGenerator {
     if (analysis.notes) {
       this.doc.font('Helvetica-Bold').text('Notes:', { continued: false }).font('Helvetica');
       this.doc.text(`  ${analysis.notes}`);
+    }
+  }
+
+  private addAIAnalysisReport(report: string) {
+    // Parse the AI report and format it nicely
+    const lines = report.split('\n');
+    let currentSection = '';
+    
+    this.doc.fontSize(10).fillColor('#374151');
+    
+    for (const line of lines) {
+      const trimmedLine = line.trim();
+      
+      // Skip empty lines but add spacing
+      if (!trimmedLine) {
+        this.doc.moveDown(0.3);
+        continue;
+      }
+      
+      // Check if we need a new page
+      if (this.doc.y > 700) {
+        this.doc.addPage();
+        this.pageNumber++;
+        this.addPageNumber(this.pageNumber);
+      }
+      
+      // Detect section headers (lines ending with colon or ALL CAPS headers)
+      if (trimmedLine.match(/^[A-Z\s]{5,}:?$/) || trimmedLine.match(/^#{1,3}\s/)) {
+        // Major section header
+        const headerText = trimmedLine.replace(/^#+\s*/, '').replace(/:$/, '');
+        this.doc
+          .moveDown(0.5)
+          .fontSize(12)
+          .fillColor('#2563EB')
+          .font('Helvetica-Bold')
+          .text(headerText)
+          .moveDown(0.3)
+          .fontSize(10)
+          .fillColor('#374151')
+          .font('Helvetica');
+        currentSection = headerText;
+      } else if (trimmedLine.match(/^[A-Z][a-zA-Z\s]+:$/)) {
+        // Sub-section header (Title Case with colon)
+        this.doc
+          .moveDown(0.3)
+          .fontSize(11)
+          .fillColor('#1F2937')
+          .font('Helvetica-Bold')
+          .text(trimmedLine.replace(/:$/, ''))
+          .moveDown(0.2)
+          .fontSize(10)
+          .fillColor('#374151')
+          .font('Helvetica');
+      } else if (trimmedLine.match(/^[-•*]\s/)) {
+        // Bullet point
+        const bulletText = trimmedLine.replace(/^[-•*]\s/, '');
+        this.doc
+          .fillColor('#374151')
+          .text('• ' + bulletText, { indent: 15 });
+      } else if (trimmedLine.match(/^\d+\.\s/)) {
+        // Numbered list
+        this.doc
+          .fillColor('#374151')
+          .text(trimmedLine, { indent: 15 });
+      } else {
+        // Regular paragraph text
+        this.doc
+          .fillColor('#374151')
+          .text(trimmedLine, { align: 'left' });
+      }
     }
   }
 
