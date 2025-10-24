@@ -115,6 +115,7 @@ export const videoAnalyses = pgTable("video_analyses", {
   weatherConditions: text("weather_conditions"), // weather during recording
   tags: jsonb("tags").default(sql`'[]'::jsonb`), // custom user tags
   notes: text("notes"), // user notes about the video
+  aiAnalysisReport: text("ai_analysis_report"), // AI-generated comprehensive analysis report
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
 });

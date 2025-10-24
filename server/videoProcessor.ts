@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import type { InsertDetectedVehicle, InsertLicensePlate } from "@shared/schema";
+import { aiAnalysisAgent } from "./aiAnalysisAgent";
 
 // Simulated video processing for MVP
 // In production, this would use actual ML models like YOLO for vehicle detection
@@ -136,6 +137,20 @@ export async function processVideo(analysisId: string, videoUrl: string) {
     await storage.completeVideoAnalysis(analysisId, totalFrames, duration);
 
     console.log(`Video analysis completed: ${analysisId}`);
+    
+    // Generate AI-powered comprehensive analysis report
+    console.log(`Generating AI analysis report for: ${analysisId}`);
+    try {
+      const completedAnalysis = await storage.getVideoAnalysisWithVehicles(analysisId);
+      if (completedAnalysis) {
+        const aiReport = await aiAnalysisAgent.generateComprehensiveReport(completedAnalysis);
+        await storage.updateVideoAnalysisAIReport(analysisId, aiReport);
+        console.log(`AI analysis report generated for: ${analysisId}`);
+      }
+    } catch (aiError) {
+      console.error(`Error generating AI report for ${analysisId}:`, aiError);
+      // Don't fail the entire analysis if AI report generation fails
+    }
   } catch (error) {
     console.error("Error processing video:", error);
     await storage.updateVideoAnalysisStatus(analysisId, "failed", 0);
