@@ -142,6 +142,17 @@ export const licensePlates = pgTable("license_plates", {
   state: text("state"),
 });
 
+// Vehicle labels - user-assigned classifications for vehicles
+export const vehicleLabels = pgTable("vehicle_labels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => detectedVehicles.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  label: text("label").notNull(), // 'suspicious', 'high-risk', 'authorized', 'under-review', 'false-positive', or custom
+  notes: text("notes"), // optional notes about the label
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Threat types for counter-intelligence analysis
 export const threatTypes = pgTable("threat_types", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -293,12 +304,24 @@ export const detectedVehiclesRelations = relations(detectedVehicles, ({ one, man
     references: [videoAnalyses.id],
   }),
   plates: many(licensePlates),
+  labels: many(vehicleLabels),
 }));
 
 export const licensePlatesRelations = relations(licensePlates, ({ one }) => ({
   vehicle: one(detectedVehicles, {
     fields: [licensePlates.vehicleId],
     references: [detectedVehicles.id],
+  }),
+}));
+
+export const vehicleLabelsRelations = relations(vehicleLabels, ({ one }) => ({
+  vehicle: one(detectedVehicles, {
+    fields: [vehicleLabels.vehicleId],
+    references: [detectedVehicles.id],
+  }),
+  user: one(users, {
+    fields: [vehicleLabels.userId],
+    references: [users.id],
   }),
 }));
 
@@ -344,6 +367,12 @@ export const insertDetectedVehicleSchema = createInsertSchema(detectedVehicles).
 
 export const insertLicensePlateSchema = createInsertSchema(licensePlates).omit({
   id: true,
+});
+
+export const insertVehicleLabelSchema = createInsertSchema(vehicleLabels).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertThreatTypeSchema = createInsertSchema(threatTypes).omit({
@@ -419,6 +448,9 @@ export type InsertDetectedVehicle = z.infer<typeof insertDetectedVehicleSchema>;
 export type LicensePlate = typeof licensePlates.$inferSelect;
 export type InsertLicensePlate = z.infer<typeof insertLicensePlateSchema>;
 
+export type VehicleLabel = typeof vehicleLabels.$inferSelect;
+export type InsertVehicleLabel = z.infer<typeof insertVehicleLabelSchema>;
+
 export type ThreatType = typeof threatTypes.$inferSelect;
 export type InsertThreatType = z.infer<typeof insertThreatTypeSchema>;
 
@@ -442,6 +474,7 @@ export type VideoMetadata = z.infer<typeof updateVideoMetadataSchema>;
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
   plates: LicensePlate[];
+  labels?: VehicleLabel[];
 };
 
 export type AnalysisWithVehicles = VideoAnalysis & {
