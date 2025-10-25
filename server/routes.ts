@@ -125,17 +125,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
 
   // Combined admin check
-  const isAdminCombined = (req: any, res: any, next: any) => {
+  const isAdminCombined = async (req: any, res: any, next: any) => {
     const user = req.user;
+    
+    console.log('[isAdminCombined] Debug:', {
+      hasUser: !!user,
+      hasClaims: !!user?.claims,
+      sub: user?.claims?.sub,
+      userRole: user?.role
+    });
+    
     // Check local auth user
     if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.isAdmin)) {
+      console.log('[isAdminCombined] Local auth user authorized');
       return next();
     }
+    
     // Check Replit Auth user  
     if (req.user?.claims?.sub) {
+      console.log('[isAdminCombined] Checking Replit Auth user via isAdmin middleware');
       // For Replit Auth, we need to check the database
       return isAdmin(req, res, next);
     }
+    
+    console.log('[isAdminCombined] No valid admin credentials found');
     res.status(403).json({ error: "Forbidden - Admin access required" });
   };
 
