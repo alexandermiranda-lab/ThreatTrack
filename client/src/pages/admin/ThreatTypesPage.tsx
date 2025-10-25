@@ -24,6 +24,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import type { ThreatType } from "@shared/schema";
 
@@ -37,6 +38,10 @@ const severityColors = {
 
 export default function ThreatTypesPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  
+  // Check if user is super_admin (only super_admin can delete threat types)
+  const canDeleteThreatTypes = user?.role === "super_admin";
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingThreat, setEditingThreat] = useState<ThreatType | null>(null);
 
@@ -275,6 +280,8 @@ export default function ThreatTypesPage() {
                         size="icon" 
                         variant="ghost" 
                         onClick={() => deleteMutation.mutate(threat.id)}
+                        disabled={!canDeleteThreatTypes}
+                        title={!canDeleteThreatTypes ? "Only Super Admin can delete threat types" : "Delete threat type"}
                         data-testid={`button-delete-${threat.name}`}
                       >
                         <Trash2 className="w-4 h-4" />

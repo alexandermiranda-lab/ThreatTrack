@@ -17,6 +17,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Settings, AlertTriangle, Info } from "lucide-react";
 import type { ThreatType, ThreatTypeTuningConfig } from "@shared/schema";
 
@@ -69,6 +70,11 @@ const severityConstraints = {
 
 export default function ThreatTuningPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  
+  // Check if user is super_admin (only super_admin can update threat tuning configs)
+  const canUpdateTuning = user?.role === "super_admin";
+  
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedThreat, setSelectedThreat] = useState<ThreatType | null>(null);
   const [tuningConfig, setTuningConfig] = useState<Partial<ThreatTypeTuningConfig>>({});
@@ -175,6 +181,8 @@ export default function ThreatTuningPage() {
                   size="icon"
                   variant="ghost"
                   onClick={() => handleEditTuning(threat)}
+                  disabled={!canUpdateTuning}
+                  title={!canUpdateTuning ? "Only Super Admin can update threat tuning configurations" : "Configure tuning"}
                   data-testid={`button-edit-tuning-${threat.id}`}
                 >
                   <Settings className="w-4 h-4" />

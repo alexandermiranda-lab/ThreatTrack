@@ -24,6 +24,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Plus, Pencil, Trash2, Zap, Eye, BarChart3, FileText } from "lucide-react";
 import type { IntelligenceFeature } from "@shared/schema";
 
@@ -49,6 +50,10 @@ const categoryColors = {
 
 export default function IntelligenceFeaturesPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  
+  // Check if user is super_admin (only super_admin can delete intelligence features)
+  const canDeleteFeatures = user?.role === "super_admin";
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingFeature, setEditingFeature] = useState<IntelligenceFeature | null>(null);
 
@@ -279,6 +284,8 @@ export default function IntelligenceFeaturesPage() {
                         size="icon" 
                         variant="ghost" 
                         onClick={() => deleteMutation.mutate(feature.id)}
+                        disabled={!canDeleteFeatures}
+                        title={!canDeleteFeatures ? "Only Super Admin can delete intelligence features" : "Delete intelligence feature"}
                         data-testid={`button-delete-${feature.name}`}
                       >
                         <Trash2 className="w-4 h-4" />

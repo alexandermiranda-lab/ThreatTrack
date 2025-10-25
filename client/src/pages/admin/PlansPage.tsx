@@ -27,6 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import {
   DollarSign,
   Plus,
@@ -43,6 +44,10 @@ import type { SubscriptionPlan } from "@shared/schema";
 
 export default function PlansPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  
+  // Check if user is super_admin (only super_admin can delete plans)
+  const canDeletePlans = user?.role === "super_admin";
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
@@ -347,6 +352,8 @@ export default function PlansPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handleDelete(plan.id)}
+                        disabled={!canDeletePlans}
+                        title={!canDeletePlans ? "Only Super Admin can delete subscription plans" : "Delete plan"}
                         data-testid={`button-delete-${plan.id}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -397,6 +404,8 @@ export default function PlansPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handleDelete(plan.id)}
+                        disabled={!canDeletePlans}
+                        title={!canDeletePlans ? "Only Super Admin can delete subscription plans" : "Delete plan"}
                         data-testid={`button-delete-inactive-${plan.id}`}
                       >
                         <Trash2 className="w-4 h-4" />

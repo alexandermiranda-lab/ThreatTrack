@@ -101,8 +101,19 @@ The application implements a comprehensive role-based access control (RBAC) syst
 
 **Permission Enforcement:**
 - API endpoints enforce role-based permissions using middleware (`isAdminCombined`, `isThreatAnalystOrAdminCombined`)
-- Helper functions (`canDeletePlan`, `canDeleteThreatType`, `canDeleteIntelligenceFeature`, `canDeleteUserObject`) validate specific operations
+- Helper functions (`canDeletePlan`, `canDeleteThreatType`, `canDeleteIntelligenceFeature`, `canDeleteUserObject`, `canAssignRole`) validate specific operations
 - Permission checks prevent privilege escalation and protect critical system resources
+- Role assignment endpoint validates target role using `canAssignRole` to prevent Admin from assigning super_admin role
+- Comprehensive audit logging for all role assignment operations (successful, failed, and invalid attempts)
+
+**Admin UI Restrictions:**
+Admin interface enforces visual restrictions based on user role:
+- **Subscription Plans Page**: Delete buttons disabled for Admin users (only Super Admin can delete plans)
+- **Threat Types Page**: Delete buttons disabled for Admin users (only Super Admin can delete threat types)
+- **Intelligence Features Page**: Delete buttons disabled for Admin users (only Super Admin can delete features)
+- **Threat Tuning Page**: Configure buttons disabled for Admin users (only Super Admin can update tuning configs)
+- All disabled buttons include tooltip explanations: "Only Super Admin can [action]"
+- Role checks use `useAuth` hook: `user?.role === "super_admin"`
 
 ### Analyst Review Request System
 Users can request professional threat analyst review of their video analyses:
