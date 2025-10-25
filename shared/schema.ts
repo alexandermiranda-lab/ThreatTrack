@@ -376,6 +376,22 @@ export const analystReviewRequests = pgTable("analyst_review_requests", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// User Analysis Shares - users can share their analyses with other app users
+export const analysisAccessLevelEnum = ["view_basic", "view_vehicles", "view_full"] as const;
+export type AnalysisAccessLevel = typeof analysisAccessLevelEnum[number];
+
+export const userAnalysisShares = pgTable("user_analysis_shares", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  analysisId: varchar("analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: 'cascade' }), // user who owns the analysis
+  sharedWithId: varchar("shared_with_id").notNull().references(() => users.id, { onDelete: 'cascade' }), // user receiving access
+  accessLevel: text("access_level").notNull().default('view_basic'), // 'view_basic', 'view_vehicles', 'view_full'
+  expiresAt: timestamp("expires_at"), // null = never expires
+  revokedAt: timestamp("revoked_at"), // null = still active, set when manually revoked
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -511,6 +527,21 @@ export const analystReviewRequestsRelations = relations(analystReviewRequests, (
   }),
   analyst: one(users, {
     fields: [analystReviewRequests.assignedTo],
+    references: [users.id],
+  }),
+}));
+
+export const userAnalysisSharesRelations = relations(userAnalysisShares, ({ one }) => ({
+  analysis: one(videoAnalyses, {
+    fields: [userAnalysisShares.analysisId],
+    references: [videoAnalyses.id],
+  }),
+  owner: one(users, {
+    fields: [userAnalysisShares.ownerId],
+    references: [users.id],
+  }),
+  sharedWith: one(users, {
+    fields: [userAnalysisShares.sharedWithId],
     references: [users.id],
   }),
 }));
@@ -679,6 +710,18 @@ export const updateAnalystReviewRequestSchema = createInsertSchema(analystReview
   recommendations: true,
 }).partial();
 
+export const insertUserAnalysisShareSchema = createInsertSchema(userAnalysisShares).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateUserAnalysisShareSchema = createInsertSchema(userAnalysisShares).pick({
+  accessLevel: true,
+  expiresAt: true,
+  revokedAt: true,
+}).partial();
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -747,6 +790,10 @@ export type InsertThreatRegistryAppearance = z.infer<typeof insertThreatRegistry
 export type AnalystReviewRequest = typeof analystReviewRequests.$inferSelect;
 export type InsertAnalystReviewRequest = z.infer<typeof insertAnalystReviewRequestSchema>;
 export type UpdateAnalystReviewRequest = z.infer<typeof updateAnalystReviewRequestSchema>;
+
+export type UserAnalysisShare = typeof userAnalysisShares.$inferSelect;
+export type InsertUserAnalysisShare = z.infer<typeof insertUserAnalysisShareSchema>;
+export type UpdateUserAnalysisShare = z.infer<typeof updateUserAnalysisShareSchema>;
 
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
