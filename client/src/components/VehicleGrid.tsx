@@ -241,31 +241,38 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
                 <div className="flex items-center gap-2">
                   <div 
                     className="w-4 h-4 rounded border border-border" 
-                    style={{ backgroundColor: selectedVehicle.color?.toLowerCase() }}
+                    style={{ backgroundColor: selectedVehicle.color?.toLowerCase() || 'gray' }}
                   />
                   <p className="text-sm font-semibold capitalize">{selectedVehicle.color || "Unknown"}</p>
                 </div>
               </div>
-              {selectedVehicle.boundingBox && typeof selectedVehicle.boundingBox === 'object' && 'x' in selectedVehicle.boundingBox && (
-                <>
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box X</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).x}px</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box Y</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).y}px</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground font-medium uppercase">Width</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).width}px</p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground font-medium uppercase">Height</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).height}px</p>
-                  </div>
-                </>
-              )}
+              {(() => {
+                const bbox = selectedVehicle.boundingBox;
+                if (bbox && typeof bbox === 'object' && 'x' in bbox && 'y' in bbox && 'width' in bbox && 'height' in bbox) {
+                  const box = bbox as BoundingBox;
+                  return (
+                    <>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box X</p>
+                        <p className="text-sm font-mono">{box.x}px</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box Y</p>
+                        <p className="text-sm font-mono">{box.y}px</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground font-medium uppercase">Width</p>
+                        <p className="text-sm font-mono">{box.width}px</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs text-muted-foreground font-medium uppercase">Height</p>
+                        <p className="text-sm font-mono">{box.height}px</p>
+                      </div>
+                    </>
+                  );
+                }
+                return null;
+              })()}
             </div>
 
             {/* License Plates */}

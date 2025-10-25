@@ -24,6 +24,37 @@ export interface VehicleDetection {
 }
 
 /**
+ * Validate bounding box coordinates to ensure they are reasonable
+ * Returns true if the bounding box is valid, false otherwise
+ */
+export function isValidBoundingBox(bbox: { x: number; y: number; width: number; height: number }): boolean {
+  // Bounding box must be within 0-100 percentage range
+  if (bbox.x < 0 || bbox.x > 100) return false;
+  if (bbox.y < 0 || bbox.y > 100) return false;
+  if (bbox.width < 0 || bbox.width > 100) return false;
+  if (bbox.height < 0 || bbox.height > 100) return false;
+  
+  // Bounding box must not extend beyond image bounds
+  if (bbox.x + bbox.width > 100) return false;
+  if (bbox.y + bbox.height > 100) return false;
+  
+  // Bounding box must have minimum size (at least 2% of image in each dimension)
+  // This filters out tiny detections that are likely errors
+  if (bbox.width < 2 || bbox.height < 2) return false;
+  
+  // Bounding box should not be unreasonably large (>80% of entire frame)
+  // A vehicle detection that covers 80%+ of the frame is likely incorrect
+  if (bbox.width > 80 || bbox.height > 80) return false;
+  
+  // Check aspect ratio - vehicles should not have extreme aspect ratios
+  const aspectRatio = bbox.width / bbox.height;
+  // Allow aspect ratios between 0.3 (tall/narrow) and 4 (wide/short)
+  if (aspectRatio < 0.3 || aspectRatio > 4) return false;
+  
+  return true;
+}
+
+/**
  * Analyze a video frame using GPT-4 Vision to detect vehicles
  */
 export async function analyzeFrameForVehicles(
@@ -136,23 +167,51 @@ If a license plate is not visible or readable, set licensePlate to null.`,
         return [];
       }
 
-      return detections.map((d: any) => ({
-        vehicleType: (d.vehicleType || 'unknown').toLowerCase(),
-        vehicleModel: d.vehicleModel || null,
-        color: (d.color || 'unknown').toLowerCase(),
-        confidence: Math.min(1, Math.max(0, d.confidence || 0.7)),
-        licensePlate: d.licensePlate ? {
-          plateNumber: (d.licensePlate.plateNumber || '').toUpperCase(),
-          state: d.licensePlate.state ? d.licensePlate.state.toUpperCase() : null,
-          confidence: Math.min(1, Math.max(0, d.licensePlate.confidence || 0.6)),
-        } : null,
-        boundingBox: {
-          x: Math.max(0, Math.min(100, d.boundingBox?.x || 0)),
-          y: Math.max(0, Math.min(100, d.boundingBox?.y || 0)),
-          width: Math.max(0, Math.min(100, d.boundingBox?.width || 20)),
-          height: Math.max(0, Math.min(100, d.boundingBox?.height || 20)),
-        },
-      }));
+      // Filter and validate detections
+      const validDetections = detections
+        .map((d: any) => {
+          const bbox = {
+            x: Math.max(0, Math.min(100, d.boundingBox?.x || 0)),
+            y: Math.max(0, Math.min(100, d.boundingBox?.y || 0)),
+            width: Math.max(0, Math.min(100, d.boundingBox?.width || 20)),
+            height: Math.max(0, Math.min(100, d.boundingBox?.height || 20)),
+          };
+
+          return {
+            vehicleType: (d.vehicleType || 'unknown').toLowerCase(),
+            vehicleModel: d.vehicleModel || null,
+            color: (d.color || 'unknown').toLowerCase(),
+            confidence: Math.min(1, Math.max(0, d.confidence || 0.7)),
+            licensePlate: d.licensePlate ? {
+              plateNumber: (d.licensePlate.plateNumber || '').toUpperCase(),
+              state: d.licensePlate.state ? d.licensePlate.state.toUpperCase() : null,
+              confidence: Math.min(1, Math.max(0, d.licensePlate.confidence || 0.6)),
+            } : null,
+            boundingBox: bbox,
+            isValidBox: isValidBoundingBox(bbox), // Add validation flag
+          };
+        })
+        .filter((d: any) => {
+          // Only keep detections with valid bounding boxes
+          if (!d.isValidBox) {
+            console.warn(`[AI] Rejected detection with invalid bounding box:`, d.boundingBox);
+            return false;
+          }
+          // Also require minimum confidence for the overall detection
+          if (d.confidence < 0.5) {
+            console.warn(`[AI] Rejected detection with low confidence: ${d.confidence}`);
+            return false;
+          }
+          return true;
+        })
+        .map((d: any) => {
+          // Remove the validation flag before returning
+          const { isValidBox, ...detection } = d;
+          return detection;
+        });
+
+      console.log(`[AI] Validated ${validDetections.length} out of ${detections.length} detections`);
+      return validDetections;
     } catch (parseError) {
       console.error('Failed to parse AI response as JSON:', content);
       console.error('Parse error:', parseError);
