@@ -18,6 +18,7 @@ import {
   threatRegistry,
   threatRegistryAppearances,
   analystReviewRequests,
+  userAnalysisShares,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -65,6 +66,9 @@ import {
   type AnalystReviewRequest,
   type InsertAnalystReviewRequest,
   type UpdateAnalystReviewRequest,
+  type UserAnalysisShare,
+  type InsertUserAnalysisShare,
+  type UpdateUserAnalysisShare,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte } from "drizzle-orm";
@@ -194,6 +198,17 @@ export interface IStorage {
   updateAnalystReviewRequest(id: string, updates: UpdateAnalystReviewRequest): Promise<void>;
   assignAnalystToRequest(requestId: string, analystId: string): Promise<void>;
   deleteAnalystReviewRequest(id: string): Promise<void>;
+
+  // User Analysis Sharing
+  createUserAnalysisShare(share: InsertUserAnalysisShare): Promise<UserAnalysisShare>;
+  getUserAnalysisShare(id: string): Promise<UserAnalysisShare | undefined>;
+  getUserAnalysisSharesByAnalysisId(analysisId: string): Promise<UserAnalysisShare[]>;
+  getUserAnalysisSharesByOwner(ownerId: string): Promise<UserAnalysisShare[]>;
+  getAnalysesSharedWithUser(userId: string): Promise<(UserAnalysisShare & { analysis: AnalysisWithVehicles; owner: User })[]>;
+  updateUserAnalysisShare(id: string, updates: UpdateUserAnalysisShare): Promise<void>;
+  revokeUserAnalysisShare(id: string): Promise<void>;
+  deleteUserAnalysisShare(id: string): Promise<void>;
+  checkUserAnalysisAccess(analysisId: string, userId: string): Promise<UserAnalysisShare | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -792,6 +807,90 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(analystReviewRequests)
       .where(eq(analystReviewRequests.id, id));
+  }
+
+  // User Analysis Sharing
+  async createUserAnalysisShare(share: InsertUserAnalysisShare): Promise<UserAnalysisShare> {
+    const [newShare] = await db.insert(userAnalysisShares).values(share).returning();
+    return newShare;
+  }
+  
+  async getUserAnalysisShare(id: string): Promise<UserAnalysisShare | undefined> {
+    const [share] = await db
+      .select()
+      .from(userAnalysisShares)
+      .where(eq(userAnalysisShares.id, id));
+    return share;
+  }
+  
+  async getUserAnalysisSharesByAnalysisId(analysisId: string): Promise<UserAnalysisShare[]> {
+    return await db
+      .select()
+      .from(userAnalysisShares)
+      .where(eq(userAnalysisShares.analysisId, analysisId))
+      .orderBy(desc(userAnalysisShares.createdAt));
+  }
+  
+  async getUserAnalysisSharesByOwner(ownerId: string): Promise<UserAnalysisShare[]> {
+    return await db
+      .select()
+      .from(userAnalysisShares)
+      .where(eq(userAnalysisShares.ownerId, ownerId))
+      .orderBy(desc(userAnalysisShares.createdAt));
+  }
+  
+  async getAnalysesSharedWithUser(userId: string): Promise<(UserAnalysisShare & { analysis: AnalysisWithVehicles; owner: User })[]> {
+    const shares = await db
+      .select()
+      .from(userAnalysisShares)
+      .where(eq(userAnalysisShares.sharedWithId, userId))
+      .orderBy(desc(userAnalysisShares.createdAt));
+    
+    // Fetch analysis and owner details for each share
+    const result = [];
+    for (const share of shares) {
+      const analysis = await this.getVideoAnalysisWithVehicles(share.analysisId);
+      const owner = await this.getUser(share.ownerId);
+      
+      if (analysis && owner) {
+        result.push({ ...share, analysis, owner });
+      }
+    }
+    
+    return result;
+  }
+  
+  async updateUserAnalysisShare(id: string, updates: UpdateUserAnalysisShare): Promise<void> {
+    await db
+      .update(userAnalysisShares)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userAnalysisShares.id, id));
+  }
+  
+  async revokeUserAnalysisShare(id: string): Promise<void> {
+    await db
+      .update(userAnalysisShares)
+      .set({ revokedAt: new Date(), updatedAt: new Date() })
+      .where(eq(userAnalysisShares.id, id));
+  }
+  
+  async deleteUserAnalysisShare(id: string): Promise<void> {
+    await db
+      .delete(userAnalysisShares)
+      .where(eq(userAnalysisShares.id, id));
+  }
+  
+  async checkUserAnalysisAccess(analysisId: string, userId: string): Promise<UserAnalysisShare | undefined> {
+    const [share] = await db
+      .select()
+      .from(userAnalysisShares)
+      .where(
+        and(
+          eq(userAnalysisShares.analysisId, analysisId),
+          eq(userAnalysisShares.sharedWithId, userId)
+        )
+      );
+    return share;
   }
 
   // Intelligence Features
