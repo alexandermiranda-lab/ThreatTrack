@@ -1,13 +1,17 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { VehicleWithPlates } from "@shared/schema";
-import { Car, Clock } from "lucide-react";
+import { Car, Clock, Film, Maximize2 } from "lucide-react";
 
 interface VehicleGridProps {
   vehicles: VehicleWithPlates[];
 }
 
 export function VehicleGrid({ vehicles }: VehicleGridProps) {
+  const [selectedVehicle, setSelectedVehicle] = useState<VehicleWithPlates | null>(null);
+
   const getConfidenceColor = (confidence: number) => {
     if (confidence >= 0.8) return "default";
     if (confidence >= 0.6) return "secondary";
@@ -29,21 +33,33 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
     return { level: "Low", color: "outline" as const };
   };
 
+  const formatTimestamp = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  };
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {vehicles.map((vehicle) => {
         const threat = getThreatLevel(vehicle);
         return (
           <Card key={vehicle.id} className="p-4 hover-elevate" data-testid={`card-vehicle-${vehicle.id}`}>
             {/* Thumbnail */}
-            <div className="aspect-video bg-muted rounded-md mb-4 flex items-center justify-center overflow-hidden relative">
+            <div 
+              className="aspect-video bg-muted rounded-md mb-4 flex items-center justify-center overflow-hidden relative group cursor-pointer"
+              onClick={() => vehicle.thumbnailUrl && setSelectedVehicle(vehicle)}
+              data-testid={`button-view-image-${vehicle.id}`}
+            >
               {vehicle.thumbnailUrl ? (
-                <img 
-                  src={vehicle.thumbnailUrl} 
-                  alt={`${vehicle.vehicleType} detection`}
-                  className="w-full h-full object-cover rounded-md"
-                  data-testid={`img-vehicle-${vehicle.id}`}
-                  onError={(e) => {
+                <>
+                  <img 
+                    src={vehicle.thumbnailUrl} 
+                    alt={`${vehicle.vehicleType} detection`}
+                    className="w-full h-full object-cover rounded-md"
+                    data-testid={`img-vehicle-${vehicle.id}`}
+                    onError={(e) => {
                     // Fallback to placeholder on error
                     e.currentTarget.style.display = 'none';
                     const parent = e.currentTarget.parentElement;
@@ -61,6 +77,22 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
                     }
                   }}
                 />
+                {/* Overlay with zoom icon */}
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
+                  <Maximize2 className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
+                {/* Frame metadata overlay */}
+                <div className="absolute top-2 left-2 bg-black/70 text-white px-2 py-1 rounded text-xs font-mono space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <Film className="w-3 h-3" />
+                    <span>Frame {vehicle.frameNumber}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    <span>{formatTimestamp(vehicle.timestamp)}</span>
+                  </div>
+                </div>
+              </>
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-muted to-card">
                   <Car className="w-16 h-16 text-muted-foreground mb-2" />
@@ -133,11 +165,19 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
 
               {/* Metadata */}
               <div className="flex items-center justify-between pt-2 border-t border-border text-xs text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  <span data-testid={`text-timestamp-${vehicle.id}`}>
-                    {Math.floor(vehicle.timestamp / 60)}:{String(Math.floor(vehicle.timestamp % 60)).padStart(2, '0')}
-                  </span>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <Film className="w-3 h-3" />
+                    <span data-testid={`text-frame-${vehicle.id}`}>
+                      Frame {vehicle.frameNumber}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    <span data-testid={`text-timestamp-${vehicle.id}`}>
+                      {formatTimestamp(vehicle.timestamp)}
+                    </span>
+                  </div>
                 </div>
                 <Badge 
                   variant={getConfidenceColor(vehicle.confidence)} 
@@ -151,6 +191,101 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
           </Card>
         );
       })}
-    </div>
+      </div>
+
+      {/* Image Preview Dialog */}
+      <Dialog open={!!selectedVehicle} onOpenChange={(open) => !open && setSelectedVehicle(null)}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Car className="w-5 h-5" />
+            {selectedVehicle?.vehicleModel || selectedVehicle?.vehicleType || "Vehicle"} Detection
+          </DialogTitle>
+        </DialogHeader>
+        
+        {selectedVehicle && (
+          <div className="space-y-4">
+            {/* Large Image */}
+            <div className="relative bg-black rounded-lg overflow-hidden">
+              <img 
+                src={selectedVehicle.thumbnailUrl!} 
+                alt="Vehicle detection enlarged"
+                className="w-full h-auto"
+                data-testid="img-vehicle-enlarged"
+              />
+            </div>
+
+            {/* Detailed Metadata */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-muted rounded-lg">
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground font-medium uppercase">Frame</p>
+                <p className="text-sm font-mono font-semibold">{selectedVehicle.frameNumber}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground font-medium uppercase">Timestamp</p>
+                <p className="text-sm font-mono font-semibold">{formatTimestamp(selectedVehicle.timestamp)}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground font-medium uppercase">Confidence</p>
+                <p className="text-sm font-semibold">{Math.round(selectedVehicle.confidence * 100)}%</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground font-medium uppercase">Color</p>
+                <div className="flex items-center gap-2">
+                  <div 
+                    className="w-4 h-4 rounded border border-border" 
+                    style={{ backgroundColor: selectedVehicle.color?.toLowerCase() }}
+                  />
+                  <p className="text-sm font-semibold capitalize">{selectedVehicle.color || "Unknown"}</p>
+                </div>
+              </div>
+              {selectedVehicle.boundingBox && typeof selectedVehicle.boundingBox === 'object' && (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box X</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).x}px</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box Y</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).y}px</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-medium uppercase">Width</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).width}px</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground font-medium uppercase">Height</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).height}px</p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* License Plates */}
+            {selectedVehicle.plates && selectedVehicle.plates.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">License Plates Detected</p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedVehicle.plates.map((plate) => (
+                    <Badge 
+                      key={plate.id} 
+                      variant="outline" 
+                      className="font-mono font-semibold text-base px-3 py-1"
+                    >
+                      {plate.plateNumber}
+                      {plate.state && ` (${plate.state})`}
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {Math.round(plate.confidence * 100)}%
+                      </span>
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+      </Dialog>
+    </>
   );
 }
