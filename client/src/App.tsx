@@ -20,6 +20,8 @@ import AnalysesPage from "@/pages/user/AnalysesPage";
 import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
 import SimplifiedThreatsPage from "@/pages/user/SimplifiedThreatsPage";
 import ThreatRegistryPage from "@/pages/user/ThreatRegistryPage";
+import InvestigationsPage from "@/pages/user/InvestigationsPage";
+import InvestigationDetailPage from "@/pages/user/InvestigationDetailPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
 import SettingsPage from "@/pages/user/SettingsPage";
 import SecureSharesPage from "@/pages/user/SecureSharesPage";
@@ -67,6 +69,12 @@ function Router() {
       </Route>
       <Route path="/threat-registry">
         <UserLayout><ThreatRegistryPage /></UserLayout>
+      </Route>
+      <Route path="/user/investigations">
+        <UserLayout><InvestigationsPage /></UserLayout>
+      </Route>
+      <Route path="/user/investigations/:id">
+        <UserLayout><InvestigationDetailPage /></UserLayout>
       </Route>
       <Route path="/shares">
         <UserLayout><SecureSharesPage /></UserLayout>
