@@ -1170,13 +1170,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         req.file.mimetype
       );
 
-      // Create video analysis
+      // Extract route context from request body
+      const routeContext: any = {};
+      if (req.body.routeStartLocation) routeContext.routeStartLocation = req.body.routeStartLocation;
+      if (req.body.routeEndLocation) routeContext.routeEndLocation = req.body.routeEndLocation;
+      if (req.body.routeStartTime) routeContext.routeStartTime = new Date(req.body.routeStartTime);
+      if (req.body.routeDuration) routeContext.routeDuration = req.body.routeDuration;
+      if (req.body.vehicleOccupants) routeContext.vehicleOccupants = req.body.vehicleOccupants;
+      if (req.body.finalDestination) routeContext.finalDestination = req.body.finalDestination;
+      if (req.body.userThreatConfidence) routeContext.userThreatConfidence = req.body.userThreatConfidence;
+
+      // Create video analysis with route context
       const analysis = await storage.createVideoAnalysis({
         userId,
         filename: req.file.originalname,
         videoUrl: objectPath,
         status: "processing",
         progress: 0,
+        ...routeContext,
       });
 
       // Increment video usage count

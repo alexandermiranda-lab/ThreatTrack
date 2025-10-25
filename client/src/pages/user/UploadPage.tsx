@@ -1,18 +1,25 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { UploadZone } from "@/components/UploadZone";
+import { RouteContextForm, RouteContextData } from "@/components/RouteContextForm";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Upload,
   FileVideo,
   TrendingUp,
   Clock,
   CheckCircle2,
+  Info,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export default function UploadPage() {
   const [, setLocation] = useLocation();
+  const [routeContext, setRouteContext] = useState<RouteContextData | null>(null);
+  const [activeTab, setActiveTab] = useState<"context" | "upload">("context");
 
   // Fetch user usage
   const { data: usageData } = useQuery<{
@@ -27,6 +34,16 @@ export default function UploadPage() {
   const { data: analyses } = useQuery<any[]>({
     queryKey: ["/api/video-analyses"],
   });
+
+  const handleContextSubmit = (data: RouteContextData) => {
+    setRouteContext(data);
+    setActiveTab("upload");
+  };
+
+  const handleContextSkip = () => {
+    setRouteContext(null);
+    setActiveTab("upload");
+  };
 
   const handleUploadComplete = (analysisId: number) => {
     // Navigate to the new analysis detail page
@@ -97,21 +114,56 @@ export default function UploadPage() {
           </Card>
         </div>
 
-        {/* Upload Zone */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Select Video File</CardTitle>
-            <CardDescription>
-              Supports MP4, AVI, MOV, MKV, WebM formats (max 750MB)
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <UploadZone 
-              onUploadComplete={handleUploadComplete} 
-              data-testid="upload-zone"
-            />
-          </CardContent>
-        </Card>
+        {/* Tabbed Upload Flow */}
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "context" | "upload")}>
+          <TabsList className="grid w-full grid-cols-2" data-testid="tabs-upload-flow">
+            <TabsTrigger value="context" data-testid="tab-context">
+              <Info className="w-4 h-4 mr-2" />
+              Route Context (Optional)
+            </TabsTrigger>
+            <TabsTrigger value="upload" data-testid="tab-upload">
+              <Upload className="w-4 h-4 mr-2" />
+              Upload Video
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="context" className="space-y-4 mt-6">
+            <Alert data-testid="alert-context-info">
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                Providing route context helps correlate AI analysis with your knowledge of the situation. All fields are optional. You can skip this step and go directly to upload.
+              </AlertDescription>
+            </Alert>
+            <RouteContextForm onSubmit={handleContextSubmit} onSkip={handleContextSkip} />
+          </TabsContent>
+
+          <TabsContent value="upload" className="space-y-4 mt-6">
+            {routeContext && Object.values(routeContext).some(v => v) && (
+              <Alert data-testid="alert-context-provided">
+                <CheckCircle2 className="h-4 w-4" />
+                <AlertDescription>
+                  Route context information has been saved and will be included with your analysis.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Select Video File</CardTitle>
+                <CardDescription>
+                  Supports MP4, AVI, MOV, MKV, WebM formats (max 750MB)
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <UploadZone 
+                  onUploadComplete={handleUploadComplete}
+                  routeContext={routeContext}
+                  data-testid="upload-zone"
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         {/* Info Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -119,6 +119,14 @@ export const videoAnalyses = pgTable("video_analyses", {
   weatherConditions: text("weather_conditions"), // weather during recording
   tags: jsonb("tags").default(sql`'[]'::jsonb`), // custom user tags
   notes: text("notes"), // user notes about the video
+  // Pre-analysis route context (user-provided before analysis)
+  routeStartLocation: text("route_start_location"), // where the route/surveillance started
+  routeEndLocation: text("route_end_location"), // where the route/surveillance ended
+  routeStartTime: timestamp("route_start_time"), // when the route started
+  routeDuration: text("route_duration"), // how long the route took (user's estimate)
+  vehicleOccupants: text("vehicle_occupants"), // who was in the vehicle
+  finalDestination: text("final_destination"), // final destination of the route
+  userThreatConfidence: text("user_threat_confidence"), // user's confidence in threat assessment: 'very_low', 'low', 'moderate', 'high', 'very_high'
   aiAnalysisReport: text("ai_analysis_report"), // AI-generated comprehensive analysis report
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),

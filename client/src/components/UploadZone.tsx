@@ -13,9 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { RouteContextData } from "./RouteContextForm";
 
 interface UploadZoneProps {
   onUploadComplete?: (analysisId: number) => void;
+  routeContext?: RouteContextData | null;
 }
 
 interface CodecInfo {
@@ -31,7 +33,7 @@ interface CodecInfo {
   size: number;
 }
 
-export function UploadZone({ onUploadComplete }: UploadZoneProps) {
+export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) {
   const [uploading, setUploading] = useState(false);
   const [validating, setValidating] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -62,6 +64,22 @@ export function UploadZone({ onUploadComplete }: UploadZoneProps) {
   const uploadVideo = async (file: File) => {
     const formData = new FormData();
     formData.append('video', file);
+    
+    // Include route context if provided
+    if (routeContext) {
+      // Convert routeStartTime to ISO string if provided
+      if (routeContext.routeStartTime) {
+        formData.append('routeStartTime', new Date(routeContext.routeStartTime).toISOString());
+      }
+      
+      // Add other context fields
+      if (routeContext.routeStartLocation) formData.append('routeStartLocation', routeContext.routeStartLocation);
+      if (routeContext.routeEndLocation) formData.append('routeEndLocation', routeContext.routeEndLocation);
+      if (routeContext.routeDuration) formData.append('routeDuration', routeContext.routeDuration);
+      if (routeContext.vehicleOccupants) formData.append('vehicleOccupants', routeContext.vehicleOccupants);
+      if (routeContext.finalDestination) formData.append('finalDestination', routeContext.finalDestination);
+      if (routeContext.userThreatConfidence) formData.append('userThreatConfidence', routeContext.userThreatConfidence);
+    }
 
     const xhr = new XMLHttpRequest();
 
