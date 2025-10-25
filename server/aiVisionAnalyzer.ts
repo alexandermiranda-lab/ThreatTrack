@@ -179,12 +179,35 @@ If a license plate is not visible or readable, set licensePlate to null.`,
 
       // Filter and validate detections
       const validDetections = detections
+        .filter((d: any) => {
+          // FIRST: Reject detections without proper bounding box data
+          // Don't allow missing or zero-value coordinates to pass through
+          if (!d.boundingBox) {
+            console.warn(`[AI] Rejected detection - missing boundingBox entirely`);
+            return false;
+          }
+          
+          // Check that all required bbox fields exist and are non-zero
+          const hasValidCoordinates = 
+            typeof d.boundingBox.x === 'number' &&
+            typeof d.boundingBox.y === 'number' &&
+            typeof d.boundingBox.width === 'number' && d.boundingBox.width > 0 &&
+            typeof d.boundingBox.height === 'number' && d.boundingBox.height > 0;
+          
+          if (!hasValidCoordinates) {
+            console.warn(`[AI] Rejected detection - invalid or zero bounding box coordinates:`, d.boundingBox);
+            return false;
+          }
+          
+          return true;
+        })
         .map((d: any) => {
+          // Now that we know bbox exists and has valid data, clamp to safe ranges
           const bbox = {
-            x: Math.max(0, Math.min(100, d.boundingBox?.x || 0)),
-            y: Math.max(0, Math.min(100, d.boundingBox?.y || 0)),
-            width: Math.max(0, Math.min(100, d.boundingBox?.width || 20)),
-            height: Math.max(0, Math.min(100, d.boundingBox?.height || 20)),
+            x: Math.max(0, Math.min(100, d.boundingBox.x)),
+            y: Math.max(0, Math.min(100, d.boundingBox.y)),
+            width: Math.max(0, Math.min(100, d.boundingBox.width)),
+            height: Math.max(0, Math.min(100, d.boundingBox.height)),
           };
 
           return {
@@ -202,9 +225,9 @@ If a license plate is not visible or readable, set licensePlate to null.`,
           };
         })
         .filter((d: any) => {
-          // Only keep detections with valid bounding boxes
+          // SECOND: Validate the bounding box geometry
           if (!d.isValidBox) {
-            console.warn(`[AI] Rejected detection with invalid bounding box:`, d.boundingBox);
+            console.warn(`[AI] Rejected detection with invalid bounding box geometry:`, d.boundingBox);
             return false;
           }
           // Also require minimum confidence for the overall detection
