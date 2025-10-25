@@ -343,6 +343,11 @@ export default function AnalysisDetailPage() {
                       ? `Processing video... ${analysis.progress}% complete`
                       : "This analysis did not complete successfully. Please upload a new video."}
                   </p>
+                  {analysis.status === "processing" && analysis.progress > 0 && (
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Estimated time remaining: ~{Math.ceil((100 - analysis.progress) * 0.06)} minutes
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -468,6 +473,11 @@ export default function AnalysisDetailPage() {
                       ? `Analytics will be available after processing completes (${analysis.progress}% complete)`
                       : "This analysis did not complete successfully. Analytics data is not available."}
                   </p>
+                  {analysis.status === "processing" && analysis.progress > 0 && (
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Estimated time remaining: ~{Math.ceil((100 - analysis.progress) * 0.06)} minutes
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -546,6 +556,11 @@ export default function AnalysisDetailPage() {
                       ? `Vehicle data will be available after processing completes (${analysis.progress}% complete)`
                       : "This analysis did not complete successfully. Vehicle data is not available."}
                   </p>
+                  {analysis.status === "processing" && analysis.progress > 0 && (
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Estimated time remaining: ~{Math.ceil((100 - analysis.progress) * 0.06)} minutes
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             )}

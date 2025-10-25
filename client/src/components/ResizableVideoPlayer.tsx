@@ -20,6 +20,8 @@ export function ResizableVideoPlayer({ analysisId, filename, onClose }: Resizabl
   const [size, setSize] = useState({ width: 640, height: 360 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [hasError, setHasError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -178,33 +180,59 @@ export function ResizableVideoPlayer({ analysisId, filename, onClose }: Resizabl
 
       {/* Video */}
       <div className="relative bg-black" style={{ aspectRatio: '16/9' }}>
-        <video
-          ref={videoRef}
-          src={videoUrl}
-          className="w-full h-full"
-          onTimeUpdate={handleTimeUpdate}
-          onLoadedMetadata={handleLoadedMetadata}
-          onEnded={() => setIsPlaying(false)}
-          onError={(e) => {
-            console.error('Video element error:', e);
-            if (videoRef.current?.error) {
-              console.error('Video error code:', videoRef.current.error.code);
-              console.error('Video error message:', videoRef.current.error.message);
-            }
-          }}
-          onPlay={() => console.log('Video playing')}
-          data-testid="video-element"
-        />
-        
-        {/* Play overlay when paused */}
-        {!isPlaying && (
-          <div 
-            className="absolute inset-0 flex items-center justify-center bg-black/20 cursor-pointer"
-            onClick={togglePlay}
-            data-testid="video-play-overlay"
-          >
-            <div className="w-20 h-20 rounded-full bg-black/60 flex items-center justify-center hover-elevate active-elevate-2">
-              <Play className="w-10 h-10 text-white ml-1" />
+        {!hasError ? (
+          <>
+            <video
+              ref={videoRef}
+              src={videoUrl}
+              className="w-full h-full"
+              onTimeUpdate={handleTimeUpdate}
+              onLoadedMetadata={handleLoadedMetadata}
+              onEnded={() => setIsPlaying(false)}
+              onError={(e) => {
+                console.error('Video element error:', e);
+                if (videoRef.current?.error) {
+                  const errorCode = videoRef.current.error.code;
+                  console.error('Video error code:', errorCode);
+                  console.error('Video error message:', videoRef.current.error.message);
+                  
+                  // Error code 3 = MEDIA_ERR_DECODE - codec not supported
+                  if (errorCode === 3) {
+                    setHasError(true);
+                    setErrorMessage("Your browser cannot play this video format. The video may be encoded with H.265/HEVC codec which is not widely supported in browsers. Please try re-uploading the video in H.264/MP4 format, or download the video to play in VLC or another media player.");
+                  } else {
+                    setHasError(true);
+                    setErrorMessage(`Video playback error (code ${errorCode}). Please try refreshing the page or contact support.`);
+                  }
+                }
+              }}
+              onPlay={() => console.log('Video playing')}
+              data-testid="video-element"
+            />
+            
+            {/* Play overlay when paused */}
+            {!isPlaying && (
+              <div 
+                className="absolute inset-0 flex items-center justify-center bg-black/20 cursor-pointer"
+                onClick={togglePlay}
+                data-testid="video-play-overlay"
+              >
+                <div className="w-20 h-20 rounded-full bg-black/60 flex items-center justify-center hover-elevate active-elevate-2">
+                  <Play className="w-10 h-10 text-white ml-1" />
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+            <div className="max-w-md space-y-4">
+              <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
+                <X className="w-8 h-8 text-destructive" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg text-white mb-2">Video Playback Error</h3>
+                <p className="text-sm text-muted-foreground">{errorMessage}</p>
+              </div>
             </div>
           </div>
         )}
