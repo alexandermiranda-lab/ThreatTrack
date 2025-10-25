@@ -2329,28 +2329,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const userId = req.user.id || req.user.claims?.sub;
 
-      // Check subscription and video limits
-      const subscription = await storage.getUserSubscription(userId);
-      if (!subscription) {
-        return res.status(403).json({ error: "Active subscription required to upload videos" });
+      // Get user to check role
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
       }
 
-      const usage = await storage.getCurrentVideoUsage(userId);
-      
-      // Check for user-specific overrides FIRST, then fall back to plan defaults
-      const planOverride = await storage.getUserPlanOverride(userId);
-      const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
-        ? planOverride.videoLimitOverride
-        : subscription.plan.videoLimit;
-      
-      if (videoLimit !== -1) { // -1 means unlimited
-        const currentCount = usage?.videoCount || 0;
-        if (currentCount >= videoLimit) {
-          return res.status(403).json({ 
-            error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
-            limit: videoLimit,
-            used: currentCount
-          });
+      // Super Admin and Admin have unlimited video access for testing
+      const isAdminUser = user.role === 'super_admin' || user.role === 'admin';
+
+      // Check subscription and video limits (skip for admins)
+      if (!isAdminUser) {
+        const subscription = await storage.getUserSubscription(userId);
+        if (!subscription) {
+          return res.status(403).json({ error: "Active subscription required to upload videos" });
+        }
+
+        const usage = await storage.getCurrentVideoUsage(userId);
+        
+        // Check for user-specific overrides FIRST, then fall back to plan defaults
+        const planOverride = await storage.getUserPlanOverride(userId);
+        const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
+          ? planOverride.videoLimitOverride
+          : subscription.plan.videoLimit;
+        
+        if (videoLimit !== -1) { // -1 means unlimited
+          const currentCount = usage?.videoCount || 0;
+          if (currentCount >= videoLimit) {
+            return res.status(403).json({ 
+              error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
+              limit: videoLimit,
+              used: currentCount
+            });
+          }
         }
       }
 
@@ -2392,28 +2403,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const userId = req.user.id || req.user.claims?.sub;
 
-      // Check subscription and video limits
-      const subscription = await storage.getUserSubscription(userId);
-      if (!subscription) {
-        return res.status(403).json({ error: "Active subscription required to upload videos" });
+      // Get user to check role
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
       }
 
-      const usage = await storage.getCurrentVideoUsage(userId);
-      
-      // Check for user-specific overrides FIRST, then fall back to plan defaults
-      const planOverride = await storage.getUserPlanOverride(userId);
-      const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
-        ? planOverride.videoLimitOverride
-        : subscription.plan.videoLimit;
-      
-      if (videoLimit !== -1) { // -1 means unlimited
-        const currentCount = usage?.videoCount || 0;
-        if (currentCount >= videoLimit) {
-          return res.status(403).json({ 
-            error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
-            limit: videoLimit,
-            used: currentCount
-          });
+      // Super Admin and Admin have unlimited video access for testing
+      const isAdminUser = user.role === 'super_admin' || user.role === 'admin';
+
+      // Check subscription and video limits (skip for admins)
+      if (!isAdminUser) {
+        const subscription = await storage.getUserSubscription(userId);
+        if (!subscription) {
+          return res.status(403).json({ error: "Active subscription required to upload videos" });
+        }
+
+        const usage = await storage.getCurrentVideoUsage(userId);
+        
+        // Check for user-specific overrides FIRST, then fall back to plan defaults
+        const planOverride = await storage.getUserPlanOverride(userId);
+        const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
+          ? planOverride.videoLimitOverride
+          : subscription.plan.videoLimit;
+        
+        if (videoLimit !== -1) { // -1 means unlimited
+          const currentCount = usage?.videoCount || 0;
+          if (currentCount >= videoLimit) {
+            return res.status(403).json({ 
+              error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
+              limit: videoLimit,
+              used: currentCount
+            });
+          }
         }
       }
 
