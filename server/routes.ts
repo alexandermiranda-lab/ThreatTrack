@@ -5,7 +5,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
-import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, insertAnalystReviewRequestSchema, updateAnalystReviewRequestSchema, type VehicleWithPlates } from "@shared/schema";
+import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, insertAnalystReviewRequestSchema, updateAnalystReviewRequestSchema, insertInvestigationSchema, updateInvestigationSchema, insertInvestigationAnalysisSchema, type VehicleWithPlates } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
 import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
@@ -1455,6 +1455,285 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching analyses:", error);
       res.status(500).json({ error: "Failed to fetch analyses" });
+    }
+  });
+
+  // ============================================================================
+  // INVESTIGATION ROUTES
+  // ============================================================================
+
+  // Create investigation
+  app.post("/api/investigations", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = insertInvestigationSchema.safeParse({
+        ...req.body,
+        userId: currentUserId,
+      });
+
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid investigation data",
+          details: validation.error.issues 
+        });
+      }
+
+      const investigation = await storage.createInvestigation(validation.data);
+      res.status(201).json(investigation);
+    } catch (error) {
+      console.error("Error creating investigation:", error);
+      res.status(500).json({ error: "Failed to create investigation" });
+    }
+  });
+
+  // Get user's investigations
+  app.get("/api/investigations", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const investigations = await storage.getUserInvestigations(currentUserId);
+      res.json(investigations);
+    } catch (error) {
+      console.error("Error fetching investigations:", error);
+      res.status(500).json({ error: "Failed to fetch investigations" });
+    }
+  });
+
+  // Get investigation with analyses
+  app.get("/api/investigations/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const investigation = await storage.getInvestigationWithAnalyses(req.params.id);
+      
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+
+      // Verify user owns this investigation
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      res.json(investigation);
+    } catch (error) {
+      console.error("Error fetching investigation:", error);
+      res.status(500).json({ error: "Failed to fetch investigation" });
+    }
+  });
+
+  // Update investigation
+  app.patch("/api/investigations/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const investigation = await storage.getInvestigation(req.params.id);
+      
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+
+      // Verify user owns this investigation
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const validation = updateInvestigationSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid update data",
+          details: validation.error.issues 
+        });
+      }
+
+      await storage.updateInvestigation(req.params.id, validation.data);
+      res.json({ message: "Investigation updated successfully" });
+    } catch (error) {
+      console.error("Error updating investigation:", error);
+      res.status(500).json({ error: "Failed to update investigation" });
+    }
+  });
+
+  // Close investigation
+  app.post("/api/investigations/:id/close", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const investigation = await storage.getInvestigation(req.params.id);
+      
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+
+      // Verify user owns this investigation
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.closeInvestigation(req.params.id);
+      res.json({ message: "Investigation closed successfully" });
+    } catch (error) {
+      console.error("Error closing investigation:", error);
+      res.status(500).json({ error: "Failed to close investigation" });
+    }
+  });
+
+  // Delete investigation
+  app.delete("/api/investigations/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const investigation = await storage.getInvestigation(req.params.id);
+      
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+
+      // Verify user owns this investigation
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.deleteInvestigation(req.params.id);
+      res.json({ message: "Investigation deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting investigation:", error);
+      res.status(500).json({ error: "Failed to delete investigation" });
+    }
+  });
+
+  // Add analysis to investigation
+  app.post("/api/investigations/:id/analyses", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.body;
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "You can only add your own analyses" });
+      }
+
+      const validation = insertInvestigationAnalysisSchema.safeParse({
+        investigationId,
+        analysisId,
+      });
+
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid data",
+          details: validation.error.issues 
+        });
+      }
+
+      const result = await storage.addAnalysisToInvestigation(validation.data);
+      res.status(201).json(result);
+    } catch (error) {
+      console.error("Error adding analysis to investigation:", error);
+      res.status(500).json({ error: "Failed to add analysis" });
+    }
+  });
+
+  // Remove analysis from investigation
+  app.delete("/api/investigations/:id/analyses/:analysisLinkId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id: investigationId, analysisLinkId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.removeAnalysisFromInvestigation(analysisLinkId);
+      res.json({ message: "Analysis removed from investigation" });
+    } catch (error) {
+      console.error("Error removing analysis from investigation:", error);
+      res.status(500).json({ error: "Failed to remove analysis" });
     }
   });
 
