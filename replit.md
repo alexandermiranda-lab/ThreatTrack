@@ -48,6 +48,30 @@ The database schema includes tables for users, subscription plans, user subscrip
 ### Production Domain Configuration
 The production domain is `whoisfollowingme.com`. File sharing URLs automatically use this domain in production. The system supports environment variables (`APP_DOMAIN`, `NODE_ENV=production`) for flexible domain configuration.
 
+### Admin Panel Features
+The Super Admin Dashboard (`/admin`) provides comprehensive site management capabilities with a dark-mode optimized interface using shadcn components:
+
+**Core Admin Pages:**
+- **Dashboard**: System overview with key metrics and recent activity
+- **Users Management**: User administration, role assignment, 2FA management, and bulk operations
+- **Subscriptions**: Active subscription tracking, plan assignments, and billing oversight
+- **Subscription Plans**: Full CRUD operations for pricing tiers (create, edit, delete plans), feature configuration, video limits, and premium flags
+- **Threat Types**: Intelligence threat classification management
+- **Intelligence Features**: Feature flag and capability management
+- **Analysis Configuration**: AI analysis settings and default configurations
+- **Video Analyses**: Complete analysis monitoring and management
+- **User Plan Overrides**: Per-user subscription customization
+- **Activity Logs**: Real-time user action monitoring with filtering by action type, resource type, and search
+- **Reports**: System statistics dashboard with CSV/PDF export for user reports, subscription reports, analysis reports, and system overview
+- **Database Monitoring**: Health metrics, connection status, table statistics, size tracking, and backup information
+
+**Technical Implementation:**
+- All admin pages use theme-aware components (CSS variable-based tokens) for consistent dark/light mode support
+- Comprehensive `data-testid` attributes on all interactive elements and key metrics for automated testing
+- Form validation with NaN guards preventing invalid numeric submissions
+- Real-time statistics and dynamic data visualization
+- Export functionality for reports in multiple formats (CSV, PDF)
+
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.
 - **GPT-4 Vision**: Via Replit AI Integrations for AI-powered analysis.
