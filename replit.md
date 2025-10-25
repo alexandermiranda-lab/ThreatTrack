@@ -45,6 +45,18 @@ The database schema includes tables for users, subscription plans, user subscrip
 - **Visual quality indicators**: UI displays yellow warning banners on vehicle cards with moderate confidence (50-75%), helping users identify detections that may need visual verification
 - **Detailed logging**: System logs all rejected detections with specific reasons for quality monitoring
 
+**Threat Type Tuning System:** The platform includes a comprehensive threat tuning system (`threat_type_tuning_configs` table, `server/seedThreatTuning.ts`) that allows Super Admins to configure detection parameters for each threat type with severity-based constraints:
+- **Tunable Parameters**: minAppearances, maxAppearances, temporalWindowHours, patternSensitivity, requireFollowingPattern, requireSurveillancePattern, minConfidenceScore, geofenceEnabled, geofenceRadius, customDescription, notes
+- **Severity-Based Constraints**: Each severity level (critical, high, medium, low, none) has predefined constraint ranges to prevent inappropriate tuning that would compromise threat classification integrity
+  - Critical: 5-10 min appearances, 20-100 or unlimited max, high sensitivity (0.6-1.0)
+  - High: 3-8 min appearances, 5-20 max, moderate-high sensitivity (0.5-0.9)
+  - Medium: 2-4 min appearances, 3-10 max, moderate sensitivity (0.3-0.7)
+  - Low: 1-2 min appearances, 1-5 max, low-moderate sensitivity (0.2-0.6)
+  - None: 1 min appearance, 1-2 max, low sensitivity (0.1-0.5)
+- **Admin UI**: Dedicated Threat Tuning page (`/admin/threat-tuning`) with constraint validation, active/inactive toggles, and geofencing options
+- **Default Configurations**: System automatically seeds default tuning configurations for all threat types on first run, aligned with severity constraints
+- **Validation**: Form validation with NaN guards and constraint enforcement prevents invalid submissions and maintains threat level integrity
+
 ### Production Domain Configuration
 The production domain is `whoisfollowingme.com`. File sharing URLs automatically use this domain in production. The system supports environment variables (`APP_DOMAIN`, `NODE_ENV=production`) for flexible domain configuration.
 
@@ -57,6 +69,7 @@ The Super Admin Dashboard (`/admin`) provides comprehensive site management capa
 - **Subscriptions**: Active subscription tracking, plan assignments, and billing oversight
 - **Subscription Plans**: Full CRUD operations for pricing tiers (create, edit, delete plans), feature configuration, video limits, and premium flags
 - **Threat Types**: Intelligence threat classification management
+- **Threat Tuning**: Configurable detection parameters for each threat type with severity-based constraints
 - **Intelligence Features**: Feature flag and capability management
 - **Analysis Configuration**: AI analysis settings and default configurations
 - **Video Analyses**: Complete analysis monitoring and management
