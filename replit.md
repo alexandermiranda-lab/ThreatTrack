@@ -27,6 +27,15 @@ The database schema includes tables for users, subscription plans, user subscrip
 
 **Video Processing Recovery:** Video analysis runs as background async jobs in memory. If the server restarts during processing, the job is lost. The automatic recovery system (`server/videoRecovery.ts`) runs on server startup to detect videos stuck in "processing" state and marks them as "failed", allowing users to retry. This prevents videos from being permanently stuck at partial completion.
 
+**Detection Accuracy System:** The platform includes comprehensive bounding box validation and quality control for vehicle detections (`server/aiVisionAnalyzer.ts`):
+- **Pre-validation filtering**: Rejects detections without proper bounding box coordinates before applying defaults
+- **Coordinate validation**: Requires all bbox fields (x, y, width, height) to be valid numbers with non-zero dimensions
+- **Geometry validation**: Size constraints (2-80% of image), aspect ratio limits (0.3-4.0), boundary checking
+- **Confidence threshold**: Minimum 50% confidence required for all detections
+- **Enhanced AI prompts**: GPT-4 Vision receives explicit instructions about bounding box requirements and vehicle-only detection
+- **Visual quality indicators**: UI displays yellow warning banners on vehicle cards with moderate confidence (50-75%), helping users identify detections that may need visual verification
+- **Detailed logging**: System logs all rejected detections with specific reasons for quality monitoring
+
 ### Production Domain Configuration
 The production domain is `whoisfollowingme.com`. File sharing URLs automatically use this domain in production. The system supports environment variables (`APP_DOMAIN`, `NODE_ENV=production`) for flexible domain configuration.
 
