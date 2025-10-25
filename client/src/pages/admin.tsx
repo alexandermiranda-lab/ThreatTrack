@@ -17,11 +17,16 @@ import UsersPage from "@/pages/admin/UsersPage";
 import SubscriptionsPage from "@/pages/admin/SubscriptionsPage";
 import VideoAnalysesPage from "@/pages/admin/VideoAnalysesPage";
 import UserPlanOverridesPage from "@/pages/admin/UserPlanOverridesPage";
+import PlansPage from "@/pages/admin/PlansPage";
+import ActivityLogsPage from "@/pages/admin/ActivityLogsPage";
+import ReportsPage from "@/pages/admin/ReportsPage";
+import DatabasePage from "@/pages/admin/DatabasePage";
 
 const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin": { title: "Dashboard" },
   "/admin/users": { title: "Users", parent: "User Management" },
   "/admin/subscriptions": { title: "Subscriptions", parent: "User Management" },
+  "/admin/plans": { title: "Subscription Plans", parent: "User Management" },
   "/admin/threat-types": { title: "Threat Types", parent: "Intelligence & Threats" },
   "/admin/features": { title: "Intelligence Features", parent: "Intelligence & Threats" },
   "/admin/analysis-config": { title: "Analysis Configuration", parent: "Intelligence & Threats" },
@@ -133,25 +138,15 @@ export default function AdminDashboard() {
               <Route path="/admin" component={AdminDashboardPage} />
               <Route path="/admin/users" component={UsersPage} />
               <Route path="/admin/subscriptions" component={SubscriptionsPage} />
+              <Route path="/admin/plans" component={PlansPage} />
               <Route path="/admin/analyses" component={VideoAnalysesPage} />
               <Route path="/admin/user-plan-overrides" component={UserPlanOverridesPage} />
               <Route path="/admin/threat-types" component={ThreatTypesPage} />
               <Route path="/admin/features" component={IntelligenceFeaturesPage} />
               <Route path="/admin/analysis-config" component={AnalysisConfigPage} />
-              
-              {/* Placeholder routes for future pages */}
-              <Route path="/admin/activity">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">Activity Logs</h2>
-                  <p className="text-muted-foreground">Coming soon - System audit trail</p>
-                </div>
-              </Route>
-              <Route path="/admin/reports">
-                <div className="text-center py-12">
-                  <h2 className="text-2xl font-bold mb-2">Reports</h2>
-                  <p className="text-muted-foreground">Coming soon - Generate system reports</p>
-                </div>
-              </Route>
+              <Route path="/admin/activity" component={ActivityLogsPage} />
+              <Route path="/admin/reports" component={ReportsPage} />
+              <Route path="/admin/database" component={DatabasePage} />
             </Switch>
           </main>
         </div>

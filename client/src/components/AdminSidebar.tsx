@@ -23,6 +23,7 @@ import {
   Database,
   Bell,
   LogOut,
+  DollarSign,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,12 @@ const navigationItems = [
         url: "/admin/subscriptions",
         icon: Shield,
         description: "Monitor subscription plans and billing",
+      },
+      {
+        title: "Subscription Plans",
+        url: "/admin/plans",
+        icon: DollarSign,
+        description: "Manage pricing tiers and features",
       },
     ],
   },
