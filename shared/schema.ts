@@ -392,6 +392,55 @@ export const userAnalysisShares = pgTable("user_analysis_shares", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// Investigations - custom multi-video analysis for tracking specific threats
+export const investigationStatusEnum = ["active", "monitoring", "closed", "archived"] as const;
+export type InvestigationStatus = typeof investigationStatusEnum[number];
+
+export const investigations = pgTable("investigations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default('active'), // 'active', 'monitoring', 'closed', 'archived'
+  
+  // Target information (what we're investigating)
+  targetType: text("target_type"), // 'license_plate', 'vehicle_description', 'threat_registry', 'custom'
+  targetLicensePlate: text("target_license_plate"),
+  targetVehicleMake: text("target_vehicle_make"),
+  targetVehicleModel: text("target_vehicle_model"),
+  targetVehicleColor: text("target_vehicle_color"),
+  targetDescription: text("target_description"), // free-form description of target
+  threatRegistryId: varchar("threat_registry_id").references(() => threatRegistry.id, { onDelete: 'set null' }),
+  
+  // Filtering criteria for multi-video analysis
+  dateRangeStart: timestamp("date_range_start"),
+  dateRangeEnd: timestamp("date_range_end"),
+  timeOfDayStart: text("time_of_day_start"), // HH:MM format
+  timeOfDayEnd: text("time_of_day_end"), // HH:MM format
+  locationFilters: jsonb("location_filters").default(sql`'[]'::jsonb`), // array of location names/patterns
+  routeFilters: jsonb("route_filters").default(sql`'[]'::jsonb`), // array of route patterns
+  
+  // Investigation findings and notes
+  findings: text("findings"),
+  notes: text("notes"),
+  priority: text("priority").notNull().default('normal'), // 'low', 'normal', 'high', 'urgent'
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  closedAt: timestamp("closed_at"),
+});
+
+// Investigation Analyses - many-to-many relationship between investigations and video analyses
+export const investigationAnalyses = pgTable("investigation_analyses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  investigationId: varchar("investigation_id").notNull().references(() => investigations.id, { onDelete: 'cascade' }),
+  analysisId: varchar("analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  relevanceScore: real("relevance_score"), // 0.0 - 1.0, how relevant this analysis is to the investigation
+  matchedCriteria: jsonb("matched_criteria").default(sql`'[]'::jsonb`), // which criteria matched
+  notes: text("notes"), // investigation-specific notes about this analysis
+  addedAt: timestamp("added_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -543,6 +592,29 @@ export const userAnalysisSharesRelations = relations(userAnalysisShares, ({ one 
   sharedWith: one(users, {
     fields: [userAnalysisShares.sharedWithId],
     references: [users.id],
+  }),
+}));
+
+export const investigationsRelations = relations(investigations, ({ one, many }) => ({
+  user: one(users, {
+    fields: [investigations.userId],
+    references: [users.id],
+  }),
+  threatRegistry: one(threatRegistry, {
+    fields: [investigations.threatRegistryId],
+    references: [threatRegistry.id],
+  }),
+  analyses: many(investigationAnalyses),
+}));
+
+export const investigationAnalysesRelations = relations(investigationAnalyses, ({ one }) => ({
+  investigation: one(investigations, {
+    fields: [investigationAnalyses.investigationId],
+    references: [investigations.id],
+  }),
+  analysis: one(videoAnalyses, {
+    fields: [investigationAnalyses.analysisId],
+    references: [videoAnalyses.id],
   }),
 }));
 
@@ -722,6 +794,27 @@ export const updateUserAnalysisShareSchema = createInsertSchema(userAnalysisShar
   revokedAt: true,
 }).partial();
 
+export const insertInvestigationSchema = createInsertSchema(investigations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  closedAt: true,
+});
+
+export const updateInvestigationSchema = createInsertSchema(investigations).pick({
+  name: true,
+  description: true,
+  status: true,
+  findings: true,
+  notes: true,
+  priority: true,
+}).partial();
+
+export const insertInvestigationAnalysisSchema = createInsertSchema(investigationAnalyses).omit({
+  id: true,
+  addedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -795,7 +888,19 @@ export type UserAnalysisShare = typeof userAnalysisShares.$inferSelect;
 export type InsertUserAnalysisShare = z.infer<typeof insertUserAnalysisShareSchema>;
 export type UpdateUserAnalysisShare = z.infer<typeof updateUserAnalysisShareSchema>;
 
+export type Investigation = typeof investigations.$inferSelect;
+export type InsertInvestigation = z.infer<typeof insertInvestigationSchema>;
+export type UpdateInvestigation = z.infer<typeof updateInvestigationSchema>;
+
+export type InvestigationAnalysis = typeof investigationAnalyses.$inferSelect;
+export type InsertInvestigationAnalysis = z.infer<typeof insertInvestigationAnalysisSchema>;
+
 // Complex types for API responses
+export type InvestigationWithAnalyses = Investigation & {
+  analyses: (InvestigationAnalysis & { analysis: AnalysisWithVehicles })[];
+  threatRegistry?: ThreatRegistry;
+};
+
 export type VehicleWithPlates = DetectedVehicle & {
   plates: LicensePlate[];
   labels?: VehicleLabel[];
