@@ -16,7 +16,7 @@ export const sessions = pgTable(
 );
 
 // User roles enum
-export const userRoleEnum = ["super_admin", "administrator", "threat_analyst", "user"] as const;
+export const userRoleEnum = ["super_admin", "admin", "threat_analyst", "user"] as const;
 export type UserRole = typeof userRoleEnum[number];
 
 // User storage table (supports both Replit Auth and local authentication)
@@ -357,6 +357,25 @@ export const threatRegistryAppearances = pgTable("threat_registry_appearances", 
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Analyst Review Requests - users can request Threat Analyst help with their video analysis
+export const analystReviewRequests = pgTable("analyst_review_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  analysisId: varchar("analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  requestedBy: varchar("requested_by").notNull().references(() => users.id, { onDelete: 'cascade' }), // user requesting help
+  assignedTo: varchar("assigned_to").references(() => users.id, { onDelete: 'set null' }), // threat analyst assigned
+  status: text("status").notNull().default('pending'), // 'pending', 'assigned', 'in_review', 'completed', 'cancelled'
+  priority: text("priority").notNull().default('normal'), // 'low', 'normal', 'high', 'urgent'
+  requestReason: text("request_reason"), // why user is requesting help
+  userQuestions: text("user_questions"), // specific questions from the user
+  analystNotes: text("analyst_notes"), // notes from the threat analyst
+  analystAssessment: text("analyst_assessment"), // analyst's professional assessment
+  recommendations: text("recommendations"), // analyst's recommendations
+  reviewStartedAt: timestamp("review_started_at"),
+  reviewCompletedAt: timestamp("review_completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -478,6 +497,21 @@ export const threatRegistryAppearancesRelations = relations(threatRegistryAppear
   vehicle: one(detectedVehicles, {
     fields: [threatRegistryAppearances.vehicleId],
     references: [detectedVehicles.id],
+  }),
+}));
+
+export const analystReviewRequestsRelations = relations(analystReviewRequests, ({ one }) => ({
+  analysis: one(videoAnalyses, {
+    fields: [analystReviewRequests.analysisId],
+    references: [videoAnalyses.id],
+  }),
+  requester: one(users, {
+    fields: [analystReviewRequests.requestedBy],
+    references: [users.id],
+  }),
+  analyst: one(users, {
+    fields: [analystReviewRequests.assignedTo],
+    references: [users.id],
   }),
 }));
 
@@ -628,6 +662,23 @@ export const insertThreatRegistryAppearanceSchema = createInsertSchema(threatReg
   createdAt: true,
 });
 
+export const insertAnalystReviewRequestSchema = createInsertSchema(analystReviewRequests).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  reviewStartedAt: true,
+  reviewCompletedAt: true,
+});
+
+export const updateAnalystReviewRequestSchema = createInsertSchema(analystReviewRequests).pick({
+  assignedTo: true,
+  status: true,
+  priority: true,
+  analystNotes: true,
+  analystAssessment: true,
+  recommendations: true,
+}).partial();
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -692,6 +743,10 @@ export type UpdateThreatRegistry = z.infer<typeof updateThreatRegistrySchema>;
 
 export type ThreatRegistryAppearance = typeof threatRegistryAppearances.$inferSelect;
 export type InsertThreatRegistryAppearance = z.infer<typeof insertThreatRegistryAppearanceSchema>;
+
+export type AnalystReviewRequest = typeof analystReviewRequests.$inferSelect;
+export type InsertAnalystReviewRequest = z.infer<typeof insertAnalystReviewRequestSchema>;
+export type UpdateAnalystReviewRequest = z.infer<typeof updateAnalystReviewRequestSchema>;
 
 // Complex types for API responses
 export type VehicleWithPlates = DetectedVehicle & {
