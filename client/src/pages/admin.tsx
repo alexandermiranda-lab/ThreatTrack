@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Route, Switch, useLocation } from "wouter";
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
 import ThreatTypesPage from "@/pages/admin/ThreatTypesPage";
+import ThreatTuningPage from "@/pages/admin/ThreatTuningPage";
 import IntelligenceFeaturesPage from "@/pages/admin/IntelligenceFeaturesPage";
 import AnalysisConfigPage from "@/pages/admin/AnalysisConfigPage";
 import UsersPage from "@/pages/admin/UsersPage";
@@ -28,6 +29,7 @@ const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin/subscriptions": { title: "Subscriptions", parent: "User Management" },
   "/admin/plans": { title: "Subscription Plans", parent: "User Management" },
   "/admin/threat-types": { title: "Threat Types", parent: "Intelligence & Threats" },
+  "/admin/threat-tuning": { title: "Threat Tuning", parent: "Intelligence & Threats" },
   "/admin/features": { title: "Intelligence Features", parent: "Intelligence & Threats" },
   "/admin/analysis-config": { title: "Analysis Configuration", parent: "Intelligence & Threats" },
   "/admin/analyses": { title: "Video Analyses", parent: "System" },
@@ -142,6 +144,7 @@ export default function AdminDashboard() {
               <Route path="/admin/analyses" component={VideoAnalysesPage} />
               <Route path="/admin/user-plan-overrides" component={UserPlanOverridesPage} />
               <Route path="/admin/threat-types" component={ThreatTypesPage} />
+              <Route path="/admin/threat-tuning" component={ThreatTuningPage} />
               <Route path="/admin/features" component={IntelligenceFeaturesPage} />
               <Route path="/admin/analysis-config" component={AnalysisConfigPage} />
               <Route path="/admin/activity" component={ActivityLogsPage} />

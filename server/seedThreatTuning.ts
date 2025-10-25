@@ -20,7 +20,7 @@ export async function seedThreatTuning() {
         tuningConfig = {
           threatTypeId: threatType.id,
           minAppearances: 5, // 5+ appearances
-          maxAppearances: null, // unlimited
+          maxAppearances: null, // unlimited (within constraint range)
           temporalWindowHours: 24, // within 24 hours
           patternSensitivity: 0.7, // high sensitivity
           requireFollowingPattern: true, // must show following
@@ -36,8 +36,8 @@ export async function seedThreatTuning() {
       case "high":
         tuningConfig = {
           threatTypeId: threatType.id,
-          minAppearances: 3, // 3-4 appearances
-          maxAppearances: 4,
+          minAppearances: 3, // 3 appearances
+          maxAppearances: 10, // within 5-20 constraint range
           temporalWindowHours: 24,
           patternSensitivity: 0.6,
           requireFollowingPattern: false,
@@ -53,8 +53,8 @@ export async function seedThreatTuning() {
       case "medium":
         tuningConfig = {
           threatTypeId: threatType.id,
-          minAppearances: 2, // exactly 2 appearances
-          maxAppearances: 2,
+          minAppearances: 2, // 2 appearances
+          maxAppearances: 5, // within 3-10 constraint range
           temporalWindowHours: 48,
           patternSensitivity: 0.5,
           requireFollowingPattern: false,
@@ -71,7 +71,7 @@ export async function seedThreatTuning() {
         tuningConfig = {
           threatTypeId: threatType.id,
           minAppearances: 1, // single appearance
-          maxAppearances: 1,
+          maxAppearances: 2, // within 1-5 constraint range
           temporalWindowHours: 72,
           patternSensitivity: 0.4,
           requireFollowingPattern: false,

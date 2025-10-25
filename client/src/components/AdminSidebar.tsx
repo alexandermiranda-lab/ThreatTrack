@@ -24,6 +24,7 @@ import {
   Bell,
   LogOut,
   DollarSign,
+  Sliders,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +81,12 @@ const navigationItems = [
         url: "/admin/threat-types",
         icon: AlertTriangle,
         description: "Configure threat classifications",
+      },
+      {
+        title: "Threat Tuning",
+        url: "/admin/threat-tuning",
+        icon: Sliders,
+        description: "Fine-tune threat detection parameters",
       },
       {
         title: "Intelligence Features",
