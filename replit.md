@@ -25,6 +25,8 @@ Commercial SaaS features encompass user authentication (Replit Auth and local au
 ### System Design Choices
 The database schema includes tables for users, subscription plans, user subscriptions, video usage, video analyses, detected vehicles, license plates, vehicle labels, secure file shares, and user preferences for analysis display. API endpoints are categorized for public access, authenticated users, security, file sharing, video metadata, user preferences, video streaming, vehicle labeling, admin functions, and threat management. Authentication uses Replit Auth (OpenID Connect) for session-based login, creating user records on first login. Subscription enforcement gates video uploads and premium features based on plan limits. The video processing flow involves user upload, subscription checks, backend AI analysis (with custom settings), thumbnail storage, usage increment, and frontend updates.
 
+**Video Processing Recovery:** Video analysis runs as background async jobs in memory. If the server restarts during processing, the job is lost. The automatic recovery system (`server/videoRecovery.ts`) runs on server startup to detect videos stuck in "processing" state and marks them as "failed", allowing users to retry. This prevents videos from being permanently stuck at partial completion.
+
 ### Production Domain Configuration
 The production domain is `whoisfollowingme.com`. File sharing URLs automatically use this domain in production. The system supports environment variables (`APP_DOMAIN`, `NODE_ENV=production`) for flexible domain configuration.
 

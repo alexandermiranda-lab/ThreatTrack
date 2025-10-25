@@ -43,6 +43,10 @@ app.use((req, res, next) => {
   await seedSubscriptionPlans();
   await seedThreatManagement();
   
+  // Import and run video recovery to handle stuck videos from server crashes
+  const { recoverStuckVideos } = await import("./videoRecovery");
+  await recoverStuckVideos();
+  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

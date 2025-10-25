@@ -104,6 +104,7 @@ export interface IStorage {
   getAllVideoAnalyses(): Promise<VideoAnalysis[]>;
   getVideoAnalysesByUserId(userId: string): Promise<VideoAnalysis[]>;
   getVideoAnalysisWithVehicles(id: string): Promise<AnalysisWithVehicles | undefined>;
+  getStuckVideoAnalyses(): Promise<VideoAnalysis[]>;
   updateVideoAnalysisStatus(id: string, status: string, progress: number): Promise<void>;
   completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void>;
   updateVideoAnalysisAIReport(id: string, aiReport: string): Promise<void>;
@@ -492,6 +493,13 @@ export class DatabaseStorage implements IStorage {
       .from(videoAnalyses)
       .where(eq(videoAnalyses.userId, userId))
       .orderBy(desc(videoAnalyses.uploadedAt));
+  }
+
+  async getStuckVideoAnalyses(): Promise<VideoAnalysis[]> {
+    return await db
+      .select()
+      .from(videoAnalyses)
+      .where(eq(videoAnalyses.status, "processing"));
   }
 
   async getVideoAnalysisWithVehicles(id: string): Promise<AnalysisWithVehicles | undefined> {
