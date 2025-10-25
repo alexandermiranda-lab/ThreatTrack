@@ -1066,6 +1066,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Validate video and detect codec before processing
+  app.post("/api/video-validate", upload.single('video'), isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Check subscription and video limits
+      const subscription = await storage.getUserSubscription(userId);
+      if (!subscription) {
+        return res.status(403).json({ error: "Active subscription required to upload videos" });
+      }
+
+      const usage = await storage.getCurrentVideoUsage(userId);
+      
+      // Check for user-specific overrides FIRST, then fall back to plan defaults
+      const planOverride = await storage.getUserPlanOverride(userId);
+      const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
+        ? planOverride.videoLimitOverride
+        : subscription.plan.videoLimit;
+      
+      if (videoLimit !== -1) { // -1 means unlimited
+        const currentCount = usage?.videoCount || 0;
+        if (currentCount >= videoLimit) {
+          return res.status(403).json({ 
+            error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
+            limit: videoLimit,
+            used: currentCount
+          });
+        }
+      }
+
+      // Save video temporarily for codec detection
+      const tmpVideoPath = path.join('/tmp', `validate-${Date.now()}.mp4`);
+      await writeFile(tmpVideoPath, req.file.buffer);
+
+      try {
+        // Detect codec and get metadata
+        const { detectVideoCodec } = await import('./codecDetector');
+        const codecInfo = await detectVideoCodec(tmpVideoPath);
+
+        // Return codec info for user confirmation
+        res.json({
+          filename: req.file.originalname,
+          size: req.file.size,
+          ...codecInfo,
+        });
+      } finally {
+        // Clean up temporary file
+        try {
+          await unlink(tmpVideoPath);
+        } catch (cleanupError) {
+          console.warn("Failed to cleanup temp validation file:", cleanupError);
+        }
+      }
+    } catch (error) {
+      console.error("Error validating video:", error);
+      res.status(500).json({ error: "Failed to validate video" });
+    }
+  });
+
   // Upload video file directly and create analysis
   app.post("/api/video-upload", upload.single('video'), isAuthenticatedCombined, async (req: any, res) => {
     try {
