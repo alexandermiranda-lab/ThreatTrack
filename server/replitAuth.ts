@@ -159,11 +159,14 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
 export const isAdmin: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
   
-  if (!req.isAuthenticated() || !user.claims?.sub) {
+  // Check if user is authenticated (works for both passport session and Replit Auth)
+  if (!user || !user.claims?.sub) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
+  // Fetch user from database to check role
   const dbUser = await storage.getUser(user.claims.sub);
+  
   if (!dbUser || (dbUser.role !== 'super_admin' && dbUser.role !== 'administrator')) {
     return res.status(403).json({ message: "Forbidden: Admin access required" });
   }
