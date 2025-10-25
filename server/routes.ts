@@ -1187,6 +1187,266 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // USER ANALYSIS SHARING ROUTES
+  // ============================================================================
+
+  // Search users (for sharing)
+  app.get("/api/users/search", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { q } = req.query;
+      
+      if (!q || typeof q !== 'string' || q.trim().length < 2) {
+        return res.status(400).json({ error: "Search query must be at least 2 characters" });
+      }
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const allUsers = await storage.getAllUsers();
+      const searchQuery = q.toLowerCase();
+      
+      // Filter users by email or name, exclude current user
+      const filteredUsers = allUsers
+        .filter(user => {
+          if (user.id === currentUserId) return false;
+          const email = user.email?.toLowerCase() || '';
+          const firstName = user.firstName?.toLowerCase() || '';
+          const lastName = user.lastName?.toLowerCase() || '';
+          const fullName = `${firstName} ${lastName}`.trim();
+          
+          return email.includes(searchQuery) || 
+                 firstName.includes(searchQuery) || 
+                 lastName.includes(searchQuery) ||
+                 fullName.includes(searchQuery);
+        })
+        .slice(0, 20) // Limit to 20 results
+        .map(user => ({
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          profileImageUrl: user.profileImageUrl,
+        }));
+      
+      res.json(filteredUsers);
+    } catch (error) {
+      console.error("Error searching users:", error);
+      res.status(500).json({ error: "Failed to search users" });
+    }
+  });
+
+  // Create analysis share
+  app.post("/api/analyses/:id/share", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { sharedWithId, accessLevel, expiresAt } = req.body;
+      const analysisId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "You can only share your own analyses" });
+      }
+
+      // Validate shared user exists
+      const sharedUser = await storage.getUser(sharedWithId);
+      if (!sharedUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Check if already shared
+      const existingShare = await storage.checkUserAnalysisAccess(analysisId, sharedWithId);
+      if (existingShare && !existingShare.revokedAt) {
+        return res.status(400).json({ error: "Analysis already shared with this user" });
+      }
+
+      const share = await storage.createUserAnalysisShare({
+        analysisId,
+        ownerId: currentUserId,
+        sharedWithId,
+        accessLevel: accessLevel || 'view_basic',
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      });
+
+      res.json(share);
+    } catch (error) {
+      console.error("Error creating share:", error);
+      res.status(500).json({ error: "Failed to create share" });
+    }
+  });
+
+  // Get shares for an analysis (owner only)
+  app.get("/api/analyses/:id/shares", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const analysisId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "You can only view shares for your own analyses" });
+      }
+
+      const shares = await storage.getUserAnalysisSharesByAnalysisId(analysisId);
+      
+      // Fetch user details for each share
+      const sharesWithUsers = await Promise.all(
+        shares.map(async (share) => {
+          const sharedWith = await storage.getUser(share.sharedWithId);
+          return {
+            ...share,
+            sharedWith: sharedWith ? {
+              id: sharedWith.id,
+              email: sharedWith.email,
+              firstName: sharedWith.firstName,
+              lastName: sharedWith.lastName,
+              profileImageUrl: sharedWith.profileImageUrl,
+            } : null,
+          };
+        })
+      );
+
+      res.json(sharesWithUsers);
+    } catch (error) {
+      console.error("Error fetching shares:", error);
+      res.status(500).json({ error: "Failed to fetch shares" });
+    }
+  });
+
+  // Get analyses shared with current user
+  app.get("/api/analyses/shared-with-me", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const sharedAnalyses = await storage.getAnalysesSharedWithUser(currentUserId);
+      
+      // Filter out expired and revoked shares
+      const activeShares = sharedAnalyses.filter(share => {
+        if (share.revokedAt) return false;
+        if (share.expiresAt && new Date(share.expiresAt) < new Date()) return false;
+        return true;
+      });
+
+      res.json(activeShares);
+    } catch (error) {
+      console.error("Error fetching shared analyses:", error);
+      res.status(500).json({ error: "Failed to fetch shared analyses" });
+    }
+  });
+
+  // Update analysis share
+  app.patch("/api/analyses/:id/share/:shareId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { shareId } = req.params;
+      const { accessLevel, expiresAt } = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify share exists and user owns it
+      const share = await storage.getUserAnalysisShare(shareId);
+      if (!share) {
+        return res.status(404).json({ error: "Share not found" });
+      }
+
+      if (share.ownerId !== currentUserId) {
+        return res.status(403).json({ error: "You can only update your own shares" });
+      }
+
+      await storage.updateUserAnalysisShare(shareId, {
+        accessLevel,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      });
+
+      res.json({ message: "Share updated successfully" });
+    } catch (error) {
+      console.error("Error updating share:", error);
+      res.status(500).json({ error: "Failed to update share" });
+    }
+  });
+
+  // Revoke/delete analysis share
+  app.delete("/api/analyses/:id/share/:shareId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { shareId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify share exists and user owns it
+      const share = await storage.getUserAnalysisShare(shareId);
+      if (!share) {
+        return res.status(404).json({ error: "Share not found" });
+      }
+
+      if (share.ownerId !== currentUserId) {
+        return res.status(403).json({ error: "You can only delete your own shares" });
+      }
+
+      await storage.revokeUserAnalysisShare(shareId);
+      res.json({ message: "Share revoked successfully" });
+    } catch (error) {
+      console.error("Error revoking share:", error);
+      res.status(500).json({ error: "Failed to revoke share" });
+    }
+  });
+
   // Get all video analyses (admin only)
   app.get("/api/admin/video-analyses", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
