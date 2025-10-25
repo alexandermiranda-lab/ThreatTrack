@@ -3,6 +3,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedSubscriptionPlans } from "./seedPlans";
 import { seedThreatManagement } from "./seedThreatManagement";
+import { seedThreatTuning } from "./seedThreatTuning";
 
 const app = express();
 app.use(express.json());
@@ -42,6 +43,7 @@ app.use((req, res, next) => {
   // Seed subscription plans and threat management data on startup
   await seedSubscriptionPlans();
   await seedThreatManagement();
+  await seedThreatTuning();
   
   // Import and run video recovery to handle stuck videos from server crashes
   const { recoverStuckVideos } = await import("./videoRecovery");

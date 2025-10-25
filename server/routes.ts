@@ -978,6 +978,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Threat Type Tuning Configurations
+  app.get("/api/admin/threat-types/:threatTypeId/tuning", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const config = await storage.getThreatTypeTuningConfig(req.params.threatTypeId);
+      if (!config) {
+        return res.status(404).json({ error: "Tuning configuration not found" });
+      }
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching tuning config:", error);
+      res.status(500).json({ error: "Failed to fetch tuning configuration" });
+    }
+  });
+
+  app.get("/api/admin/threat-tuning-configs", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const configs = await storage.getAllThreatTypeTuningConfigs();
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching tuning configs:", error);
+      res.status(500).json({ error: "Failed to fetch tuning configurations" });
+    }
+  });
+
+  app.post("/api/admin/threat-types/:threatTypeId/tuning", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const config = await storage.createThreatTypeTuningConfig({
+        ...req.body,
+        threatTypeId: req.params.threatTypeId,
+        lastModifiedBy: userId,
+      });
+      res.status(201).json(config);
+    } catch (error) {
+      console.error("Error creating tuning config:", error);
+      res.status(500).json({ error: "Failed to create tuning configuration" });
+    }
+  });
+
+  app.patch("/api/admin/threat-types/:threatTypeId/tuning", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      await storage.updateThreatTypeTuningConfig(req.params.threatTypeId, {
+        ...req.body,
+        lastModifiedBy: userId,
+      });
+      res.json({ message: "Tuning configuration updated successfully" });
+    } catch (error) {
+      console.error("Error updating tuning config:", error);
+      res.status(500).json({ error: "Failed to update tuning configuration" });
+    }
+  });
+
+  app.delete("/api/admin/threat-types/:threatTypeId/tuning", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      await storage.deleteThreatTypeTuningConfig(req.params.threatTypeId);
+      res.json({ message: "Tuning configuration deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting tuning config:", error);
+      res.status(500).json({ error: "Failed to delete tuning configuration" });
+    }
+  });
+
   // Intelligence Features
   app.get("/api/admin/intelligence-features", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
