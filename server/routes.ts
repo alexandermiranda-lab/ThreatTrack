@@ -779,6 +779,204 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create new user (admin only)
+  app.post("/api/admin/users", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      const { email, firstName, lastName, role, password } = req.body;
+
+      // Validate required fields
+      if (!email || !firstName || !lastName) {
+        return res.status(400).json({ error: "Email, first name, and last name are required" });
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return res.status(400).json({ error: "Invalid email format" });
+      }
+
+      // Check if user already exists
+      const existingUsers = await storage.getAllUsers();
+      if (existingUsers.some(u => u.email === email)) {
+        return res.status(400).json({ error: "User with this email already exists" });
+      }
+
+      // Get current user to check permissions
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Check if current user can assign the requested role
+      if (role && !canAssignRole(currentUser.role, role as any)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Admin cannot assign super_admin role" 
+        });
+      }
+
+      // Hash password if provided, otherwise set to null (user must set password later)
+      let passwordHash = null;
+      if (password) {
+        if (password.length < 8) {
+          return res.status(400).json({ error: "Password must be at least 8 characters" });
+        }
+        const bcrypt = await import("bcryptjs");
+        passwordHash = await bcrypt.hash(password, 10);
+      }
+
+      const user = await storage.createUser({
+        email,
+        firstName,
+        lastName,
+        role: role || 'user',
+        passwordHash,
+      });
+
+      // Auto-assign Starter subscription to new users
+      const starterPlan = (await storage.getAllSubscriptionPlans()).find(p => p.name === 'starter');
+      
+      if (starterPlan) {
+        const now = new Date();
+        const periodEnd = new Date(now);
+        periodEnd.setDate(periodEnd.getDate() + 30);
+
+        await storage.createUserSubscription({
+          userId: user.id,
+          planId: starterPlan.id,
+          status: 'active',
+          billingCycle: 'monthly',
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          cancelAtPeriodEnd: false,
+        });
+
+        await storage.createVideoUsage({
+          userId: user.id,
+          periodStart: now,
+          periodEnd: periodEnd,
+          videoCount: 0,
+        });
+      }
+
+      console.info(`[AUDIT] User created: ${user.id} by admin ${currentUserId}`);
+      res.status(201).json(user);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  // Update user details (admin only)
+  app.patch("/api/admin/users/:userId", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      const { email, firstName, lastName } = req.body;
+      const targetUserId = req.params.userId;
+
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Get target user
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      // Check if current user can modify this user
+      if (!canDeleteUserObject(currentUser, targetUser)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Admin cannot modify Super Admin users" 
+        });
+      }
+
+      const updates: Partial<User> = {};
+      if (email) {
+        // Validate email format
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+          return res.status(400).json({ error: "Invalid email format" });
+        }
+        updates.email = email;
+      }
+      if (firstName) updates.firstName = firstName;
+      if (lastName) updates.lastName = lastName;
+
+      await storage.updateUser(targetUserId, updates);
+      console.info(`[AUDIT] User updated: ${targetUserId} by admin ${currentUserId}`);
+      res.json({ message: "User updated successfully" });
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  // Delete user (admin only)
+  app.delete("/api/admin/users/:userId", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      const targetUserId = req.params.userId;
+
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Get target user
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      // Prevent users from deleting themselves
+      if (currentUserId === targetUserId) {
+        return res.status(400).json({ error: "Cannot delete your own account" });
+      }
+
+      // Check if current user can delete this user
+      if (!canDeleteUser(currentUser.role, targetUser.role)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Admin cannot delete Super Admin users" 
+        });
+      }
+
+      await storage.deleteUser(targetUserId);
+      console.info(`[AUDIT] User deleted: ${targetUserId} by admin ${currentUserId}`);
+      res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
   // Get all subscriptions (admin only)
   app.get("/api/admin/subscriptions", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {

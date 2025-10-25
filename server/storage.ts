@@ -85,6 +85,9 @@ export interface IStorage {
   // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  createUser(user: Partial<User> & { email: string; firstName: string; lastName: string; passwordHash?: string; role?: string }): Promise<User>;
+  updateUser(userId: string, updates: Partial<User>): Promise<void>;
+  deleteUser(userId: string): Promise<void>;
   getAllUsers(): Promise<User[]>;
   updateUserAdmin(userId: string, isAdmin: boolean): Promise<void>;
   updateUserRole(userId: string, role: string): Promise<void>;
@@ -321,6 +324,40 @@ export class DatabaseStorage implements IStorage {
       .update(users)
       .set({ role, updatedAt: new Date() })
       .where(eq(users.id, userId));
+  }
+
+  async createUser(userData: Partial<User> & { email: string; firstName: string; lastName: string; passwordHash?: string; role?: string }): Promise<User> {
+    const userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const [user] = await db
+      .insert(users)
+      .values({
+        id: userId,
+        email: userData.email,
+        passwordHash: userData.passwordHash || null,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        role: userData.role || 'user',
+        isAdmin: userData.role === 'super_admin' || userData.role === 'administrator',
+        profileImageUrl: userData.profileImageUrl || null,
+        provider: 'local',
+        emailVerified: true,
+        twofaEnabled: false,
+        twofaSecret: null,
+        backupCodes: null,
+      })
+      .returning();
+    return user;
+  }
+
+  async updateUser(userId: string, updates: Partial<User>): Promise<void> {
+    await db
+      .update(users)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    await db.delete(users).where(eq(users.id, userId));
   }
 
   async getUserWithSubscription(userId: string): Promise<UserWithSubscription | undefined> {
