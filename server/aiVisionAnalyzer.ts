@@ -93,13 +93,23 @@ IMPORTANT: Be consistent! The same vehicle appearing in multiple frames should h
 - IDENTICAL color
 - IDENTICAL license plate
 
+BOUNDING BOX REQUIREMENTS (CRITICAL):
+- Bounding boxes MUST tightly surround the ACTUAL VEHICLE BODY, not random objects
+- x, y = top-left corner of the vehicle as percentages (0-100)
+- width, height = dimensions as percentages (0-100)
+- BOX MUST BE: 2-80% of image width/height (vehicles can't be tiny specs or fill entire frame)
+- ASPECT RATIO must be 0.3-4.0 (vehicles aren't extremely tall/skinny or extremely wide/flat)
+- ONLY detect ACTUAL VEHICLES - never trees, poles, buildings, or background objects
+- If unsure about vehicle location, increase confidence score only for vehicles you can clearly see
+- Double-check: Does the box actually contain the car/truck/vehicle? If not, DON'T include it!
+
 For each vehicle detected, provide:
 1. vehicleType: Category from the list above (e.g., "suv")
 2. vehicleModel: Specific make and model if identifiable (e.g., "Toyota RAV4") or null
 3. color: Primary color from standard list
-4. confidence: Detection confidence (0.0-1.0)
+4. confidence: Detection confidence (0.0-1.0) - be HONEST, lower confidence if positioning is uncertain
 5. licensePlate: {plateNumber, state, confidence} or null if not visible
-6. boundingBox: {x, y, width, height} as percentages (0-100) marking the vehicle location
+6. boundingBox: {x, y, width, height} as percentages (0-100) marking EXACTLY where the vehicle is
 
 Return ONLY valid JSON array format with no additional text:
 [
