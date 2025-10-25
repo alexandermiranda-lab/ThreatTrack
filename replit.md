@@ -20,6 +20,15 @@ The backend uses Node.js with Express, connecting to a PostgreSQL database (Neon
 
 Core analysis features include video upload (MP4, AVI, MOV, MKV, WebM, up to 750MB), intelligent threat analysis, pattern detection, PDF report generation, data visualization dashboards, and real-time processing updates. Video metadata tagging (geolocation, recording details, camera source, weather, custom tags) is available across all plans.
 
+**Pre-Analysis Route Context Collection:** Before uploading a video, users can optionally provide contextual metadata about their surveillance route to correlate with AI analysis findings. All fields are optional and can be skipped:
+- Route start and end locations
+- Route start time and duration
+- Vehicle occupants
+- Final destination
+- User's pre-analysis threat confidence assessment
+
+This context information is stored with the video analysis and displayed prominently on the analysis detail page, helping users correlate AI findings with their ground-truth knowledge of the situation.
+
 Commercial SaaS features encompass user authentication (Replit Auth and local auth), role-based access control (Super Admin, Administrator, Threat Analyst, User), subscription management with three tiered pricing plans (Starter, Professional, Enterprise) and usage-based video limits, and premium feature flags. A Super Admin Dashboard facilitates full site management. Enterprise security includes TOTP-based 2FA with backup codes, secure password management for local users, and secure file sharing with OTP protection and AES-256-GCM encryption.
 
 ### System Design Choices
