@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { VehicleWithPlates } from "@shared/schema";
-import { Car, Clock, Film, Maximize2 } from "lucide-react";
+import { Car, Clock, Film, Maximize2, AlertTriangle } from "lucide-react";
 
 interface BoundingBox {
   x: number;
@@ -44,6 +44,16 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const getConfidenceLevel = (confidence: number): { level: string; color: string; showWarning: boolean } => {
+    if (confidence >= 0.75) {
+      return { level: "High", color: "text-green-600 dark:text-green-400", showWarning: false };
+    } else if (confidence >= 0.5) {
+      return { level: "Moderate", color: "text-yellow-600 dark:text-yellow-400", showWarning: true };
+    } else {
+      return { level: "Low", color: "text-red-600 dark:text-red-400", showWarning: true };
+    }
   };
 
   return (
@@ -169,6 +179,22 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
                   </div>
                 </div>
               )}
+
+              {/* Detection Quality Warning */}
+              {(() => {
+                const confLevel = getConfidenceLevel(vehicle.confidence);
+                if (confLevel.showWarning) {
+                  return (
+                    <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-md">
+                      <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 shrink-0" />
+                      <p className="text-xs text-yellow-700 dark:text-yellow-300">
+                        <span className="font-semibold">{confLevel.level} Confidence:</span> This detection may have less accurate positioning. Verify visually.
+                      </p>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
 
               {/* Metadata */}
               <div className="flex items-center justify-between pt-2 border-t border-border text-xs text-muted-foreground">
