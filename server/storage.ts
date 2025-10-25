@@ -114,6 +114,7 @@ export interface IStorage {
   createDetectedVehicle(vehicle: InsertDetectedVehicle): Promise<DetectedVehicle>;
   getVehicleById(id: string): Promise<DetectedVehicle | undefined>;
   getVehiclesByAnalysisId(analysisId: string): Promise<VehicleWithPlates[]>;
+  deleteVehiclesByAnalysisId(analysisId: string): Promise<void>;
 
   // License Plates
   createLicensePlate(plate: InsertLicensePlate): Promise<LicensePlate>;
@@ -571,6 +572,23 @@ export class DatabaseStorage implements IStorage {
     );
 
     return vehiclesWithPlates;
+  }
+
+  async deleteVehiclesByAnalysisId(analysisId: string): Promise<void> {
+    // Get all vehicles for this analysis
+    const vehicles = await db
+      .select()
+      .from(detectedVehicles)
+      .where(eq(detectedVehicles.analysisId, analysisId));
+    
+    // Delete license plates for each vehicle (cascade)
+    for (const vehicle of vehicles) {
+      await db.delete(licensePlates).where(eq(licensePlates.vehicleId, vehicle.id));
+      await db.delete(vehicleLabels).where(eq(vehicleLabels.vehicleId, vehicle.id));
+    }
+    
+    // Delete all vehicles for this analysis
+    await db.delete(detectedVehicles).where(eq(detectedVehicles.analysisId, analysisId));
   }
 
   async deleteVideoAnalysis(id: string): Promise<void> {

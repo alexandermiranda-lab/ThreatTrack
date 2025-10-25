@@ -219,7 +219,9 @@ export default function AnalysisDetailPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Vehicles Detected</p>
-                    <p className="text-2xl font-bold">{analysis.vehicles?.length || 0}</p>
+                    <p className="text-2xl font-bold">
+                      {analysis.status === "completed" ? (analysis.vehicles?.length || 0) : "-"}
+                    </p>
                   </div>
                   <Car className="w-8 h-8 text-muted-foreground" />
                 </div>
@@ -230,7 +232,9 @@ export default function AnalysisDetailPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Threat Vehicles</p>
-                    <p className="text-2xl font-bold">{threatStats.high + threatStats.medium}</p>
+                    <p className="text-2xl font-bold">
+                      {analysis.status === "completed" ? (threatStats.high + threatStats.medium) : "-"}
+                    </p>
                   </div>
                   <AlertTriangle className="w-8 h-8 text-destructive" />
                 </div>
@@ -241,7 +245,9 @@ export default function AnalysisDetailPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Duration</p>
-                    <p className="text-2xl font-bold">{Math.round(analysis.duration || 0)}s</p>
+                    <p className="text-2xl font-bold">
+                      {analysis.status === "completed" ? `${Math.round(analysis.duration || 0)}s` : "-"}
+                    </p>
                   </div>
                   <Clock className="w-8 h-8 text-muted-foreground" />
                 </div>
@@ -252,7 +258,9 @@ export default function AnalysisDetailPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Frames Analyzed</p>
-                    <p className="text-2xl font-bold">{analysis.frameCount || 0}</p>
+                    <p className="text-2xl font-bold">
+                      {analysis.status === "completed" ? (analysis.frameCount || 0) : "-"}
+                    </p>
                   </div>
                   <Video className="w-8 h-8 text-muted-foreground" />
                 </div>
@@ -314,13 +322,27 @@ export default function AnalysisDetailPage() {
             )}
 
             {/* Vehicle-based Threat Analysis */}
-            {analysis.vehicles && analysis.vehicles.length > 0 ? (
-              <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
+            {analysis.status === "completed" ? (
+              analysis.vehicles && analysis.vehicles.length > 0 ? (
+                <ThreatAnalysis vehicles={analysis.vehicles} duration={analysis.duration || 0} />
+              ) : (
+                <Card>
+                  <CardContent className="py-16 text-center">
+                    <Shield className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">No potential threats detected in this analysis</p>
+                  </CardContent>
+                </Card>
+              )
             ) : (
               <Card>
                 <CardContent className="py-16 text-center">
-                  <Shield className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No potential threats detected in this analysis</p>
+                  <Clock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-lg font-medium mb-2">Analysis {analysis.status === "processing" ? "In Progress" : "Not Complete"}</p>
+                  <p className="text-muted-foreground">
+                    {analysis.status === "processing" 
+                      ? `Processing video... ${analysis.progress}% complete`
+                      : "This analysis did not complete successfully. Please upload a new video."}
+                  </p>
                 </CardContent>
               </Card>
             )}
@@ -399,39 +421,53 @@ export default function AnalysisDetailPage() {
           {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
             {/* Statistics and Charts */}
-            {analysis.vehicles && analysis.vehicles.length > 0 ? (
-              <>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <TrendingUp className="w-5 h-5 text-primary" />
-                      Detection Statistics
-                    </CardTitle>
-                    <CardDescription>
-                      Comprehensive analysis of vehicle types, colors, and detection patterns
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <StatisticsPanel vehicles={analysis.vehicles} />
-                  </CardContent>
-                </Card>
+            {analysis.status === "completed" ? (
+              analysis.vehicles && analysis.vehicles.length > 0 ? (
+                <>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <TrendingUp className="w-5 h-5 text-primary" />
+                        Detection Statistics
+                      </CardTitle>
+                      <CardDescription>
+                        Comprehensive analysis of vehicle types, colors, and detection patterns
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <StatisticsPanel vehicles={analysis.vehicles} />
+                    </CardContent>
+                  </Card>
 
-                {/* Timeline */}
+                  {/* Timeline */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Detection Timeline</CardTitle>
+                      <CardDescription>Vehicle appearance frequency over time</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <VehicleFrequencyTimeline vehicles={analysis.vehicles} />
+                    </CardContent>
+                  </Card>
+                </>
+              ) : (
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Detection Timeline</CardTitle>
-                    <CardDescription>Vehicle appearance frequency over time</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <VehicleFrequencyTimeline vehicles={analysis.vehicles} />
+                  <CardContent className="py-16 text-center">
+                    <TrendingUp className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">No analytics data available - no vehicles detected</p>
                   </CardContent>
                 </Card>
-              </>
+              )
             ) : (
               <Card>
                 <CardContent className="py-16 text-center">
-                  <TrendingUp className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No analytics data available - no vehicles detected</p>
+                  <Clock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-lg font-medium mb-2">Analysis {analysis.status === "processing" ? "In Progress" : "Not Complete"}</p>
+                  <p className="text-muted-foreground">
+                    {analysis.status === "processing" 
+                      ? `Analytics will be available after processing completes (${analysis.progress}% complete)`
+                      : "This analysis did not complete successfully. Analytics data is not available."}
+                  </p>
                 </CardContent>
               </Card>
             )}
@@ -489,13 +525,27 @@ export default function AnalysisDetailPage() {
 
           {/* Vehicles Tab */}
           <TabsContent value="vehicles" className="space-y-4">
-            {analysis.vehicles && analysis.vehicles.length > 0 ? (
-              <VehicleGrid vehicles={analysis.vehicles} />
+            {analysis.status === "completed" ? (
+              analysis.vehicles && analysis.vehicles.length > 0 ? (
+                <VehicleGrid vehicles={analysis.vehicles} />
+              ) : (
+                <Card>
+                  <CardContent className="py-16 text-center">
+                    <Car className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">No vehicles detected in this analysis</p>
+                  </CardContent>
+                </Card>
+              )
             ) : (
               <Card>
                 <CardContent className="py-16 text-center">
-                  <Car className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No vehicles detected in this analysis</p>
+                  <Clock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-lg font-medium mb-2">Analysis {analysis.status === "processing" ? "In Progress" : "Not Complete"}</p>
+                  <p className="text-muted-foreground">
+                    {analysis.status === "processing" 
+                      ? `Vehicle data will be available after processing completes (${analysis.progress}% complete)`
+                      : "This analysis did not complete successfully. Vehicle data is not available."}
+                  </p>
                 </CardContent>
               </Card>
             )}
