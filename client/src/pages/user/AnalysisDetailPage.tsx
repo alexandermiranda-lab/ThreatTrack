@@ -269,6 +269,103 @@ export default function AnalysisDetailPage() {
           </div>
         </div>
 
+        {/* Route Context Information */}
+        {(analysis.routeStartLocation || analysis.routeEndLocation || analysis.routeStartTime || 
+          analysis.routeDuration || analysis.vehicleOccupants || analysis.finalDestination || 
+          analysis.userThreatConfidence) && (
+          <Card data-testid="card-route-context">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-primary" />
+                Route Context Information
+              </CardTitle>
+              <CardDescription>
+                User-provided context about the surveillance route
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {analysis.routeStartLocation && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <MapPin className="w-4 h-4" />
+                      Route Start Location
+                    </Label>
+                    <p className="font-medium" data-testid="text-route-start">{analysis.routeStartLocation}</p>
+                  </div>
+                )}
+                {analysis.routeEndLocation && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <MapPin className="w-4 h-4" />
+                      Route End Location
+                    </Label>
+                    <p className="font-medium" data-testid="text-route-end">{analysis.routeEndLocation}</p>
+                  </div>
+                )}
+                {analysis.routeStartTime && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <Clock className="w-4 h-4" />
+                      Route Start Time
+                    </Label>
+                    <p className="font-medium" data-testid="text-route-time">
+                      {format(new Date(analysis.routeStartTime), "MMM d, yyyy 'at' h:mm a")}
+                    </p>
+                  </div>
+                )}
+                {analysis.routeDuration && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <Clock className="w-4 h-4" />
+                      Route Duration
+                    </Label>
+                    <p className="font-medium" data-testid="text-route-duration">{analysis.routeDuration}</p>
+                  </div>
+                )}
+                {analysis.vehicleOccupants && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <Car className="w-4 h-4" />
+                      Vehicle Occupants
+                    </Label>
+                    <p className="font-medium" data-testid="text-occupants">{analysis.vehicleOccupants}</p>
+                  </div>
+                )}
+                {analysis.finalDestination && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <MapPin className="w-4 h-4" />
+                      Final Destination
+                    </Label>
+                    <p className="font-medium" data-testid="text-destination">{analysis.finalDestination}</p>
+                  </div>
+                )}
+                {analysis.userThreatConfidence && (
+                  <div className="space-y-1">
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4" />
+                      User Threat Assessment
+                    </Label>
+                    <Badge 
+                      variant={
+                        analysis.userThreatConfidence === "very_high" || analysis.userThreatConfidence === "high" 
+                          ? "destructive" 
+                          : analysis.userThreatConfidence === "moderate" 
+                            ? "default" 
+                            : "outline"
+                      }
+                      data-testid="badge-threat-confidence"
+                    >
+                      {analysis.userThreatConfidence.replace('_', ' ').toUpperCase()}
+                    </Badge>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Main Content Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-6">
