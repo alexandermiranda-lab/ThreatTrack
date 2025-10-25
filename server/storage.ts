@@ -10,6 +10,7 @@ import {
   statusTags,
   vehicleLabels,
   threatTypes,
+  threatTypeTuningConfigs,
   intelligenceFeatures,
   analysisConfigurations,
   secureFileShares,
@@ -38,6 +39,9 @@ import {
   type InsertVehicleLabel,
   type ThreatType,
   type InsertThreatType,
+  type ThreatTypeTuningConfig,
+  type InsertThreatTypeTuningConfig,
+  type UpdateThreatTypeTuningConfig,
   type IntelligenceFeature,
   type InsertIntelligenceFeature,
   type AnalysisConfiguration,
@@ -168,6 +172,13 @@ export interface IStorage {
   getStatusTag(id: string): Promise<StatusTag | undefined>;
   updateStatusTag(id: string, updates: Partial<InsertStatusTag>): Promise<void>;
   deleteStatusTag(id: string): Promise<void>;
+
+  // Threat Type Tuning Configurations
+  getThreatTypeTuningConfig(threatTypeId: string): Promise<ThreatTypeTuningConfig | undefined>;
+  getAllThreatTypeTuningConfigs(): Promise<ThreatTypeTuningConfig[]>;
+  createThreatTypeTuningConfig(data: InsertThreatTypeTuningConfig): Promise<ThreatTypeTuningConfig>;
+  updateThreatTypeTuningConfig(threatTypeId: string, data: UpdateThreatTypeTuningConfig): Promise<void>;
+  deleteThreatTypeTuningConfig(threatTypeId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -660,6 +671,40 @@ export class DatabaseStorage implements IStorage {
 
   async deleteThreatType(id: string) {
     await db.delete(threatTypes).where(eq(threatTypes.id, id));
+  }
+
+  // Threat Type Tuning Configurations
+  async getThreatTypeTuningConfig(threatTypeId: string): Promise<ThreatTypeTuningConfig | undefined> {
+    const [config] = await db
+      .select()
+      .from(threatTypeTuningConfigs)
+      .where(eq(threatTypeTuningConfigs.threatTypeId, threatTypeId));
+    return config;
+  }
+
+  async getAllThreatTypeTuningConfigs() {
+    return await db.select().from(threatTypeTuningConfigs);
+  }
+
+  async createThreatTypeTuningConfig(data: InsertThreatTypeTuningConfig) {
+    const [config] = await db
+      .insert(threatTypeTuningConfigs)
+      .values(data)
+      .returning();
+    return config;
+  }
+
+  async updateThreatTypeTuningConfig(threatTypeId: string, data: UpdateThreatTypeTuningConfig) {
+    await db
+      .update(threatTypeTuningConfigs)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(threatTypeTuningConfigs.threatTypeId, threatTypeId));
+  }
+
+  async deleteThreatTypeTuningConfig(threatTypeId: string) {
+    await db
+      .delete(threatTypeTuningConfigs)
+      .where(eq(threatTypeTuningConfigs.threatTypeId, threatTypeId));
   }
 
   // Intelligence Features

@@ -195,6 +195,31 @@ export const threatTypes = pgTable("threat_types", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// Threat type tuning configurations - allows customization while maintaining severity constraints
+export const threatTypeTuningConfigs = pgTable("threat_type_tuning_configs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threatTypeId: varchar("threat_type_id").notNull().unique().references(() => threatTypes.id, { onDelete: 'cascade' }),
+  // Tunable parameters (with constraints based on severity)
+  minAppearances: integer("min_appearances").notNull(), // minimum detections to trigger this threat level
+  maxAppearances: integer("max_appearances"), // maximum detections for this level (null = unlimited)
+  temporalWindowHours: integer("temporal_window_hours").notNull().default(24), // time window for counting appearances
+  patternSensitivity: real("pattern_sensitivity").notNull().default(0.5), // 0.0-1.0, how sensitive pattern detection is
+  customDescription: text("custom_description"), // optional custom description override
+  detectionKeywords: jsonb("detection_keywords").default(sql`'[]'::jsonb`), // array of keywords to look for in AI analysis
+  // Advanced tuning
+  requireFollowingPattern: boolean("require_following_pattern").notNull().default(false), // must show following behavior
+  requireSurveillancePattern: boolean("require_surveillance_pattern").notNull().default(false), // must show surveillance behavior
+  minConfidenceScore: real("min_confidence_score").notNull().default(0.5), // minimum AI confidence (0.0-1.0)
+  geofenceEnabled: boolean("geofence_enabled").notNull().default(false), // whether to use geofence
+  geofenceRadius: real("geofence_radius"), // radius in meters for geofence
+  // Metadata
+  isActive: boolean("is_active").notNull().default(true),
+  notes: text("notes"), // admin notes about tuning rationale
+  lastModifiedBy: varchar("last_modified_by").references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Intelligence features for analysis capabilities
 export const intelligenceFeatures = pgTable("intelligence_features", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -518,6 +543,23 @@ export const insertThreatTypeSchema = createInsertSchema(threatTypes).omit({
   updatedAt: true,
 });
 
+export const insertThreatTypeTuningConfigSchema = createInsertSchema(threatTypeTuningConfigs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  minAppearances: z.number().int().min(1).max(100),
+  maxAppearances: z.number().int().min(1).max(100).nullable().optional(),
+  temporalWindowHours: z.number().int().min(1).max(720).default(24), // 1 hour to 30 days
+  patternSensitivity: z.number().min(0).max(1).default(0.5),
+  minConfidenceScore: z.number().min(0).max(1).default(0.5),
+  geofenceRadius: z.number().min(0).max(100000).nullable().optional(), // up to 100km
+});
+
+export const updateThreatTypeTuningConfigSchema = insertThreatTypeTuningConfigSchema.partial().omit({
+  threatTypeId: true,
+});
+
 export const insertIntelligenceFeatureSchema = createInsertSchema(intelligenceFeatures).omit({
   id: true,
   createdAt: true,
@@ -619,6 +661,10 @@ export type InsertVehicleLabel = z.infer<typeof insertVehicleLabelSchema>;
 
 export type ThreatType = typeof threatTypes.$inferSelect;
 export type InsertThreatType = z.infer<typeof insertThreatTypeSchema>;
+
+export type ThreatTypeTuningConfig = typeof threatTypeTuningConfigs.$inferSelect;
+export type InsertThreatTypeTuningConfig = z.infer<typeof insertThreatTypeTuningConfigSchema>;
+export type UpdateThreatTypeTuningConfig = z.infer<typeof updateThreatTypeTuningConfigSchema>;
 
 export type IntelligenceFeature = typeof intelligenceFeatures.$inferSelect;
 export type InsertIntelligenceFeature = z.infer<typeof insertIntelligenceFeatureSchema>;
