@@ -5,7 +5,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
-import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, type VehicleWithPlates } from "@shared/schema";
+import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, insertAnalystReviewRequestSchema, updateAnalystReviewRequestSchema, type VehicleWithPlates } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
 import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
@@ -14,6 +14,7 @@ import path from "path";
 import { PDFReportGenerator } from "./pdfReportGenerator";
 import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdministrator, isThreatAnalyst } from "./localAuth";
+import { canPerformAction, canDeleteUserObject, canDeletePlan, canDeleteThreatType, canDeleteIntelligenceFeature, canAssignRole } from "./permissions";
 import { twoFactorAuthService } from "./twoFactorAuth";
 import { secureFileShareService } from "./secureFileShare";
 import bcrypt from "bcryptjs";
@@ -720,10 +721,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user role (admin only)
-  app.patch("/api/admin/users/:userId/role", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+  app.patch("/api/admin/users/:userId/role", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
     try {
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Get target user
+      const targetUser = await storage.getUser(req.params.userId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      // Check if current user can modify this user's role
+      if (!canDeleteUserObject(currentUser, targetUser)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Admin cannot modify Super Admin users" 
+        });
+      }
+
       const { role } = req.body;
+      
+      // Validate role is a valid enum value
+      const validRoles = ["super_admin", "admin", "threat_analyst", "user"];
+      if (!validRoles.includes(role)) {
+        console.warn(`[AUDIT] Invalid role assignment attempt by user ${currentUserId}: role="${role}"`);
+        return res.status(400).json({ 
+          error: "Invalid role. Must be one of: super_admin, admin, threat_analyst, user" 
+        });
+      }
+      
+      // Check if current user can assign the requested role
+      if (!canAssignRole(currentUser.role, role as any)) {
+        console.warn(`[AUDIT] Privilege escalation attempt blocked: user ${currentUserId} (${currentUser.role}) attempted to assign role "${role}" to user ${req.params.userId}`);
+        return res.status(403).json({ 
+          error: "Forbidden - Admin cannot assign super_admin role" 
+        });
+      }
+
       await storage.updateUserRole(req.params.userId, role);
+      console.info(`[AUDIT] Role assignment successful: user ${currentUserId} assigned role "${role}" to user ${req.params.userId}`);
       res.json({ message: "User role updated" });
     } catch (error) {
       console.error("Error updating user role:", error);
@@ -781,8 +829,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete subscription plan (admin only)
-  app.delete("/api/admin/plans/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+  app.delete("/api/admin/plans/:id", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
     try {
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Check if user has permission to delete subscription plans
+      if (!canDeletePlan(currentUser)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Only Super Admin can delete subscription plans" 
+        });
+      }
+
       await storage.deleteSubscriptionPlan(req.params.id);
       res.json({ message: "Plan deleted successfully" });
     } catch (error) {
@@ -922,6 +992,201 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // ANALYST REVIEW REQUEST ROUTES
+  // ============================================================================
+
+  // Create analyst review request (authenticated users can request help)
+  app.post("/api/analyst-review-requests", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = insertAnalystReviewRequestSchema.safeParse({
+        ...req.body,
+        requestedBy: currentUserId,
+      });
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: validation.error });
+      }
+
+      const request = await storage.createAnalystReviewRequest(validation.data);
+      res.status(201).json(request);
+    } catch (error) {
+      console.error("Error creating analyst review request:", error);
+      res.status(500).json({ error: "Failed to create analyst review request" });
+    }
+  });
+
+  // Get analyst review requests for current user
+  app.get("/api/analyst-review-requests/my-requests", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const requests = await storage.getAnalystReviewRequestsByUser(currentUserId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching user review requests:", error);
+      res.status(500).json({ error: "Failed to fetch review requests" });
+    }
+  });
+
+  // Get all analyst review requests (threat analyst or admin only)
+  app.get("/api/analyst-review-requests", isAuthenticatedCombined, isThreatAnalystOrAdminCombined, async (req, res) => {
+    try {
+      const requests = await storage.getAllAnalystReviewRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching analyst review requests:", error);
+      res.status(500).json({ error: "Failed to fetch analyst review requests" });
+    }
+  });
+
+  // Get analyst review requests assigned to current analyst
+  app.get("/api/analyst-review-requests/assigned-to-me", isAuthenticatedCombined, isThreatAnalystOrAdminCombined, async (req: any, res) => {
+    try {
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const requests = await storage.getAnalystReviewRequestsByAnalyst(currentUserId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching assigned review requests:", error);
+      res.status(500).json({ error: "Failed to fetch assigned review requests" });
+    }
+  });
+
+  // Get specific analyst review request
+  app.get("/api/analyst-review-requests/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const request = await storage.getAnalystReviewRequest(req.params.id);
+      
+      if (!request) {
+        return res.status(404).json({ error: "Review request not found" });
+      }
+
+      // Check permissions: user can view their own requests, analysts/admins can view all
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      const isOwner = request.requestedBy === currentUserId;
+      const isAnalystOrAdmin = currentUser && (
+        currentUser.role === "super_admin" || 
+        currentUser.role === "admin" || 
+        currentUser.role === "threat_analyst"
+      );
+
+      if (!isOwner && !isAnalystOrAdmin) {
+        return res.status(403).json({ error: "Forbidden - You can only view your own requests" });
+      }
+
+      res.json(request);
+    } catch (error) {
+      console.error("Error fetching analyst review request:", error);
+      res.status(500).json({ error: "Failed to fetch review request" });
+    }
+  });
+
+  // Update analyst review request (threat analyst or admin only)
+  app.patch("/api/analyst-review-requests/:id", isAuthenticatedCombined, isThreatAnalystOrAdminCombined, async (req, res) => {
+    try {
+      const validation = updateAnalystReviewRequestSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: validation.error });
+      }
+
+      await storage.updateAnalystReviewRequest(req.params.id, validation.data);
+      res.json({ message: "Review request updated successfully" });
+    } catch (error) {
+      console.error("Error updating analyst review request:", error);
+      res.status(500).json({ error: "Failed to update review request" });
+    }
+  });
+
+  // Assign analyst to review request (admin only)
+  app.post("/api/analyst-review-requests/:id/assign", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const { analystId } = req.body;
+      
+      if (!analystId) {
+        return res.status(400).json({ error: "analystId is required" });
+      }
+
+      // Verify the analyst exists and has the correct role
+      const analyst = await storage.getUser(analystId);
+      if (!analyst) {
+        return res.status(404).json({ error: "Analyst not found" });
+      }
+
+      if (analyst.role !== "threat_analyst" && analyst.role !== "admin" && analyst.role !== "super_admin") {
+        return res.status(400).json({ error: "User is not a threat analyst or admin" });
+      }
+
+      await storage.assignAnalystToRequest(req.params.id, analystId);
+      res.json({ message: "Analyst assigned successfully" });
+    } catch (error) {
+      console.error("Error assigning analyst:", error);
+      res.status(500).json({ error: "Failed to assign analyst" });
+    }
+  });
+
+  // Delete analyst review request (super admin only)
+  app.delete("/api/analyst-review-requests/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser || currentUser.role !== "super_admin") {
+        return res.status(403).json({ 
+          error: "Forbidden - Only Super Admin can delete analyst review requests" 
+        });
+      }
+
+      await storage.deleteAnalystReviewRequest(req.params.id);
+      res.json({ message: "Review request deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting analyst review request:", error);
+      res.status(500).json({ error: "Failed to delete review request" });
+    }
+  });
+
   // Get all video analyses (admin only)
   app.get("/api/admin/video-analyses", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
@@ -968,8 +1233,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/admin/threat-types/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+  app.delete("/api/admin/threat-types/:id", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
     try {
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Check if user has permission to delete threat types
+      if (!canDeleteThreatType(currentUser)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Only Super Admin can delete threat types" 
+        });
+      }
+
       await storage.deleteThreatType(req.params.id);
       res.json({ message: "Threat type deleted successfully" });
     } catch (error) {
@@ -1072,8 +1359,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/admin/intelligence-features/:id", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+  app.delete("/api/admin/intelligence-features/:id", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
     try {
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const currentUser = await storage.getUser(currentUserId);
+      if (!currentUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Check if user has permission to delete intelligence features
+      if (!canDeleteIntelligenceFeature(currentUser)) {
+        return res.status(403).json({ 
+          error: "Forbidden - Only Super Admin can delete intelligence features" 
+        });
+      }
+
       await storage.deleteIntelligenceFeature(req.params.id);
       res.json({ message: "Intelligence feature deleted successfully" });
     } catch (error) {

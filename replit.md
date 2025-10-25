@@ -85,6 +85,45 @@ The Super Admin Dashboard (`/admin`) provides comprehensive site management capa
 - Real-time statistics and dynamic data visualization
 - Export functionality for reports in multiple formats (CSV, PDF)
 
+### Role-Based Permission System
+The application implements a comprehensive role-based access control (RBAC) system (`server/permissions.ts`) with four distinct roles:
+
+**Roles and Capabilities:**
+- **Super Admin**: Full system access, can perform all operations including deleting critical resources (subscription plans, threat types, intelligence features)
+- **Admin**: Most Super Admin capabilities except:
+  - Cannot delete or modify Super Admin users
+  - Cannot delete subscription plans (critical business operation)
+  - Cannot delete threat types (critical security configuration)
+  - Cannot delete intelligence features (critical system functionality)
+  - Cannot update threat type tuning configurations
+- **Threat Analyst**: Can view all analyses, manage analyst review requests, access user videos when requested for review purposes
+- **User**: Standard user access with ability to upload videos, request analyst review, and manage their own content
+
+**Permission Enforcement:**
+- API endpoints enforce role-based permissions using middleware (`isAdminCombined`, `isThreatAnalystOrAdminCombined`)
+- Helper functions (`canDeletePlan`, `canDeleteThreatType`, `canDeleteIntelligenceFeature`, `canDeleteUserObject`) validate specific operations
+- Permission checks prevent privilege escalation and protect critical system resources
+
+### Analyst Review Request System
+Users can request professional threat analyst review of their video analyses:
+
+**Features:**
+- **Request Creation**: Any authenticated user can submit analyst review requests for their video analyses
+- **Assignment**: Admins can assign requests to specific threat analysts
+- **Status Tracking**: Requests track status (pending, assigned, in_progress, completed, cancelled)
+- **Access Control**: Users can only view their own requests; analysts/admins can view all requests
+- **Response Management**: Analysts can update requests with findings and recommendations
+
+**API Endpoints:**
+- `POST /api/analyst-review-requests` - Create new review request
+- `GET /api/analyst-review-requests/my-requests` - Get user's own requests
+- `GET /api/analyst-review-requests` - Get all requests (analysts/admins only)
+- `GET /api/analyst-review-requests/assigned-to-me` - Get analyst's assigned requests
+- `GET /api/analyst-review-requests/:id` - Get specific request
+- `PATCH /api/analyst-review-requests/:id` - Update request (analysts/admins only)
+- `POST /api/analyst-review-requests/:id/assign` - Assign analyst (admins only)
+- `DELETE /api/analyst-review-requests/:id` - Delete request (super admin only)
+
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.
 - **GPT-4 Vision**: Via Replit AI Integrations for AI-powered analysis.

@@ -14,6 +14,7 @@ import Login from "@/pages/login";
 import Register from "@/pages/register";
 import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin";
+import AnalystDashboard from "@/pages/AnalystDashboard";
 import UploadPage from "@/pages/user/UploadPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
 import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
@@ -41,6 +42,11 @@ function Router() {
       {/* Admin routes - protected by AdminDashboard component */}
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/:rest*" component={AdminDashboard} />
+      
+      {/* Analyst routes - protected by UserLayout */}
+      <Route path="/analyst-dashboard">
+        <UserLayout><AnalystDashboard /></UserLayout>
+      </Route>
       
       {/* Protected user routes with UserLayout */}
       <Route path="/pricing" component={Pricing} />

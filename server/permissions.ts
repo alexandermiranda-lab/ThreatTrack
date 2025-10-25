@@ -119,3 +119,29 @@ export function canAssignRole(currentUserRole: UserRole | undefined, targetRole:
   
   return false;
 }
+
+// Helper functions that work with User objects
+interface UserWithRole {
+  role: UserRole;
+  id: string;
+}
+
+// Check if current user can delete another user (prevents Admin from deleting Super Admin)
+export function canDeleteUserObject(currentUser: UserWithRole, targetUser: UserWithRole): boolean {
+  return canDeleteUser(currentUser.role, targetUser.role);
+}
+
+// Check if current user can delete subscription plans
+export function canDeletePlan(currentUser: UserWithRole): boolean {
+  return hasPermission(currentUser.role, "deleteSubscriptionPlan");
+}
+
+// Check if current user can delete threat types
+export function canDeleteThreatType(currentUser: UserWithRole): boolean {
+  return hasPermission(currentUser.role, "deleteThreatType");
+}
+
+// Check if current user can delete intelligence features
+export function canDeleteIntelligenceFeature(currentUser: UserWithRole): boolean {
+  return hasPermission(currentUser.role, "deleteIntelligenceFeature");
+}

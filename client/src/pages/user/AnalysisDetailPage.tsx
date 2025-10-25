@@ -45,6 +45,8 @@ import {
   Copy,
   ExternalLink,
   Sparkles,
+  UserCheck,
+  MessageSquare,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -61,6 +63,7 @@ export default function AnalysisDetailPage() {
   const [selectedTab, setSelectedTab] = useState("threats");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [sharePassword, setSharePassword] = useState("");
+  const [analystReviewDescription, setAnalystReviewDescription] = useState("");
 
   // Fetch analysis with vehicles
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
@@ -151,6 +154,41 @@ export default function AnalysisDetailPage() {
   });
 
   const analysisShares = allShares?.filter(share => share.analysisId === id) || [];
+
+  // Fetch analyst review requests for this analysis
+  const { data: myReviewRequests } = useQuery<any[]>({
+    queryKey: ["/api/analyst-review-requests/my-requests"],
+  });
+
+  const analysisReviewRequests = myReviewRequests?.filter(request => request.analysisId === id) || [];
+
+  // Create analyst review request mutation
+  const createAnalystReviewMutation = useMutation({
+    mutationFn: async () => {
+      if (!id || !analystReviewDescription.trim()) throw new Error("Missing required data");
+      
+      return await apiRequest("/api/analyst-review-requests", "POST", {
+        analysisId: id,
+        description: analystReviewDescription.trim(),
+        status: "pending",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/analyst-review-requests/my-requests"] });
+      toast({
+        title: "Review Request Created",
+        description: "A threat analyst will review your analysis and respond soon.",
+      });
+      setAnalystReviewDescription("");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create analyst review request",
+        variant: "destructive",
+      });
+    },
+  });
 
   if (isLoading) {
     return (
@@ -368,7 +406,7 @@ export default function AnalysisDetailPage() {
 
         {/* Main Content Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="threats" data-testid="tab-threats">
               <Shield className="w-4 h-4 mr-2" />
               Threats
@@ -392,6 +430,10 @@ export default function AnalysisDetailPage() {
             <TabsTrigger value="share" data-testid="tab-share">
               <Share2 className="w-4 h-4 mr-2" />
               Share
+            </TabsTrigger>
+            <TabsTrigger value="analyst-review" data-testid="tab-analyst-review">
+              <UserCheck className="w-4 h-4 mr-2" />
+              Analyst Review
             </TabsTrigger>
           </TabsList>
 
@@ -751,6 +793,102 @@ export default function AnalysisDetailPage() {
                           <p className="text-xs text-muted-foreground">
                             Accessed {share.accessCount || 0} time{share.accessCount !== 1 ? "s" : ""}
                           </p>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Analyst Review Tab */}
+          <TabsContent value="analyst-review" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-primary" />
+                  Request Analyst Review
+                </CardTitle>
+                <CardDescription>
+                  Get professional threat analyst review and expert assessment of your analysis
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Request Form */}
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="description">Describe your concerns or questions</Label>
+                    <Textarea
+                      id="description"
+                      placeholder="Please describe what you'd like the threat analyst to review or any specific concerns you have about this analysis..."
+                      value={analystReviewDescription}
+                      onChange={(e) => setAnalystReviewDescription(e.target.value)}
+                      rows={5}
+                      data-testid="textarea-analyst-review-description"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      A professional threat analyst will review your analysis and provide expert insights
+                    </p>
+                  </div>
+                  <Button 
+                    onClick={() => createAnalystReviewMutation.mutate()} 
+                    disabled={!analystReviewDescription.trim() || createAnalystReviewMutation.isPending}
+                    className="w-full gap-2"
+                    data-testid="button-submit-analyst-review"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    {createAnalystReviewMutation.isPending ? "Submitting..." : "Submit Review Request"}
+                  </Button>
+                </div>
+
+                {/* Existing Requests */}
+                {analysisReviewRequests.length > 0 && (
+                  <div className="space-y-3 pt-4 border-t">
+                    <h3 className="text-sm font-medium">Your Review Requests</h3>
+                    {analysisReviewRequests.map((request: any) => (
+                      <Card key={request.id}>
+                        <CardContent className="p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Badge 
+                              variant={
+                                request.status === "completed" ? "default" :
+                                request.status === "in_progress" ? "secondary" :
+                                request.status === "assigned" ? "outline" : 
+                                "secondary"
+                              }
+                            >
+                              {request.status.replace('_', ' ').toUpperCase()}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {format(new Date(request.createdAt), "MMM d, yyyy")}
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            <p className="text-sm"><strong>Your Request:</strong></p>
+                            <p className="text-sm text-muted-foreground">{request.description}</p>
+                            
+                            {request.analystResponse && (
+                              <>
+                                <p className="text-sm pt-2"><strong>Analyst Response:</strong></p>
+                                <p className="text-sm text-muted-foreground">{request.analystResponse}</p>
+                              </>
+                            )}
+                            
+                            {request.analystFindings && (
+                              <>
+                                <p className="text-sm pt-2"><strong>Findings:</strong></p>
+                                <p className="text-sm text-muted-foreground">{request.analystFindings}</p>
+                              </>
+                            )}
+                            
+                            {request.recommendations && (
+                              <>
+                                <p className="text-sm pt-2"><strong>Recommendations:</strong></p>
+                                <p className="text-sm text-muted-foreground">{request.recommendations}</p>
+                              </>
+                            )}
+                          </div>
                         </CardContent>
                       </Card>
                     ))}
