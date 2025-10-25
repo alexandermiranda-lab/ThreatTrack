@@ -57,7 +57,7 @@ export default function DatabasePage() {
 
       {/* Database Status Alert */}
       <Alert data-testid="alert-db-status">
-        <CheckCircle2 className="h-4 w-4 text-green-600" />
+        <CheckCircle2 className="h-4 w-4 text-primary" />
         <AlertDescription>
           Database is healthy and operational. Connected to PostgreSQL (Neon).
         </AlertDescription>
@@ -78,27 +78,27 @@ export default function DatabasePage() {
                 <Activity className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats?.totalUsers || 0}</div>
+                <div className="text-2xl font-bold" data-testid="db-stat-users">{stats?.totalUsers || 0}</div>
                 <p className="text-xs text-muted-foreground mt-1">Registered accounts</p>
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Video Analyses</CardTitle>
-                <Database className="h-4 w-4 text-blue-600" />
+                <Database className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats?.totalAnalyses || 0}</div>
+                <div className="text-2xl font-bold" data-testid="db-stat-analyses">{stats?.totalAnalyses || 0}</div>
                 <p className="text-xs text-muted-foreground mt-1">Processed videos</p>
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Detected Vehicles</CardTitle>
-                <Activity className="h-4 w-4 text-purple-600" />
+                <Activity className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats?.totalVehicles || 0}</div>
+                <div className="text-2xl font-bold" data-testid="db-stat-vehicles">{stats?.totalVehicles || 0}</div>
                 <p className="text-xs text-muted-foreground mt-1">Vehicle detections</p>
               </CardContent>
             </Card>
@@ -108,7 +108,7 @@ export default function DatabasePage() {
                 <AlertCircle className="h-4 w-4 text-destructive" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats?.totalThreats || 0}</div>
+                <div className="text-2xl font-bold" data-testid="db-stat-threats">{stats?.totalThreats || 0}</div>
                 <p className="text-xs text-muted-foreground mt-1">Tracked threats</p>
               </CardContent>
             </Card>
@@ -185,7 +185,7 @@ export default function DatabasePage() {
                   </AlertDescription>
                 </Alert>
                 <Alert>
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  <CheckCircle2 className="h-4 w-4 text-primary" />
                   <AlertDescription>
                     <strong>High Availability:</strong> Database runs on Neon's distributed infrastructure
                     with automatic failover and replication.
@@ -223,7 +223,7 @@ export default function DatabasePage() {
                 </div>
                 <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
                   <span className="text-sm font-medium">Connection Status</span>
-                  <Badge variant="default" className="bg-green-600">
+                  <Badge variant="default">
                     <CheckCircle2 className="w-3 h-3 mr-1" />
                     Connected
                   </Badge>

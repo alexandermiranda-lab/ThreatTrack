@@ -103,16 +103,16 @@ export default function ActivityLogsPage() {
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{logs.length}</div>
+            <div className="text-2xl font-bold" data-testid="logs-stat-total">{logs.length}</div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Today</CardTitle>
-            <Activity className="h-4 w-4 text-green-600" />
+            <Activity className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold" data-testid="logs-stat-today">
               {logs.filter((l) => {
                 const logDate = new Date(l.createdAt);
                 const today = new Date();
@@ -127,7 +127,7 @@ export default function ActivityLogsPage() {
             <User className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold" data-testid="logs-stat-users">
               {new Set(logs.map((l) => l.userId)).size}
             </div>
           </CardContent>
@@ -138,7 +138,7 @@ export default function ActivityLogsPage() {
             <Settings className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{uniqueActions.length}</div>
+            <div className="text-2xl font-bold" data-testid="logs-stat-actions">{uniqueActions.length}</div>
           </CardContent>
         </Card>
       </div>

@@ -164,6 +164,7 @@ export default function ReportsPage() {
                   size="sm"
                   onClick={() => handleExportCSV(type.id)}
                   className="flex-1"
+                  data-testid={`button-export-csv-${type.id}`}
                 >
                   <Download className="w-4 h-4 mr-2" />
                   CSV
@@ -173,6 +174,7 @@ export default function ReportsPage() {
                   size="sm"
                   onClick={() => handleExportPDF(type.id)}
                   className="flex-1"
+                  data-testid={`button-export-pdf-${type.id}`}
                 >
                   <Download className="w-4 h-4 mr-2" />
                   PDF
@@ -205,7 +207,7 @@ export default function ReportsPage() {
                     <span className="text-sm text-muted-foreground">Total Users</span>
                     <Users className="w-4 h-4 text-primary" />
                   </div>
-                  <p className="text-2xl font-bold">{stats?.totalUsers || 0}</p>
+                  <p className="text-2xl font-bold" data-testid="stat-total-users">{stats?.totalUsers || 0}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Registered accounts
                   </p>
@@ -213,9 +215,9 @@ export default function ReportsPage() {
                 <div className="p-4 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm text-muted-foreground">Active Subscriptions</span>
-                    <DollarSign className="w-4 h-4 text-green-600" />
+                    <DollarSign className="w-4 h-4 text-primary" />
                   </div>
-                  <p className="text-2xl font-bold">{stats?.activeSubscriptions || 0}</p>
+                  <p className="text-2xl font-bold" data-testid="stat-active-subs">{stats?.activeSubscriptions || 0}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Current subscribers
                   </p>
@@ -223,9 +225,9 @@ export default function ReportsPage() {
                 <div className="p-4 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm text-muted-foreground">Total Revenue</span>
-                    <TrendingUp className="w-4 h-4 text-blue-600" />
+                    <TrendingUp className="w-4 h-4 text-primary" />
                   </div>
-                  <p className="text-2xl font-bold">
+                  <p className="text-2xl font-bold" data-testid="stat-total-revenue">
                     ${((stats?.totalRevenue || 0) / 100).toFixed(2)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
@@ -235,9 +237,9 @@ export default function ReportsPage() {
                 <div className="p-4 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm text-muted-foreground">Video Analyses</span>
-                    <FileVideo className="w-4 h-4 text-purple-600" />
+                    <FileVideo className="w-4 h-4 text-primary" />
                   </div>
-                  <p className="text-2xl font-bold">{stats?.totalAnalyses || 0}</p>
+                  <p className="text-2xl font-bold" data-testid="stat-total-analyses">{stats?.totalAnalyses || 0}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Total processed
                   </p>
@@ -245,9 +247,9 @@ export default function ReportsPage() {
                 <div className="p-4 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm text-muted-foreground">Success Rate</span>
-                    <CheckCircle2 className="w-4 h-4 text-green-600" />
+                    <CheckCircle2 className="w-4 h-4 text-primary" />
                   </div>
-                  <p className="text-2xl font-bold">
+                  <p className="text-2xl font-bold" data-testid="stat-success-rate">
                     {stats?.totalAnalyses
                       ? ((stats.completedAnalyses / stats.totalAnalyses) * 100).toFixed(1)
                       : 0}%
@@ -287,11 +289,11 @@ export default function ReportsPage() {
                 </AlertDescription>
               </Alert>
               <div className="grid gap-3 md:grid-cols-2">
-                <Button variant="outline" onClick={() => handleExportCSV(reportType)}>
+                <Button variant="outline" onClick={() => handleExportCSV(reportType)} data-testid="button-export-csv-main">
                   <Download className="w-4 h-4 mr-2" />
                   Export as CSV
                 </Button>
-                <Button variant="outline" onClick={() => handleExportPDF(reportType)}>
+                <Button variant="outline" onClick={() => handleExportPDF(reportType)} data-testid="button-export-pdf-main">
                   <Download className="w-4 h-4 mr-2" />
                   Export as PDF
                 </Button>

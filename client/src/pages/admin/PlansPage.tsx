@@ -217,16 +217,16 @@ export default function PlansPage() {
             <Shield className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{plans.length}</div>
+            <div className="text-2xl font-bold" data-testid="stat-total-plans">{plans.length}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Plans</CardTitle>
-            <Check className="h-4 w-4 text-green-600" />
+            <Check className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{activePlans.length}</div>
+            <div className="text-2xl font-bold" data-testid="stat-active-plans">{activePlans.length}</div>
           </CardContent>
         </Card>
         <Card>
@@ -235,7 +235,7 @@ export default function PlansPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold" data-testid="stat-lowest-price">
               {plans.length > 0 ? formatPrice(Math.min(...plans.map(p => p.priceMonthly))) : "—"}
             </div>
           </CardContent>
@@ -246,7 +246,7 @@ export default function PlansPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold" data-testid="stat-highest-price">
               {plans.length > 0 ? formatPrice(Math.max(...plans.map(p => p.priceMonthly))) : "—"}
             </div>
           </CardContent>
@@ -274,7 +274,7 @@ export default function PlansPage() {
                           <CardTitle>{plan.displayName}</CardTitle>
                           <CardDescription>{plan.description}</CardDescription>
                         </div>
-                        <Badge variant="default" className="bg-green-600">
+                        <Badge variant="default">
                           Active
                         </Badge>
                       </div>
@@ -305,7 +305,7 @@ export default function PlansPage() {
                       <div className="space-y-2">
                         {Array.isArray(plan.features) && (plan.features as string[]).slice(0, 3).map((feature, idx) => (
                           <div key={idx} className="flex items-start gap-2 text-sm">
-                            <Check className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
+                            <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                             <span>{feature}</span>
                           </div>
                         ))}
@@ -388,6 +388,7 @@ export default function PlansPage() {
                         size="sm"
                         className="flex-1"
                         onClick={() => handleEdit(plan)}
+                        data-testid={`button-edit-inactive-${plan.id}`}
                       >
                         <Edit className="w-4 h-4 mr-2" />
                         Edit
@@ -396,6 +397,7 @@ export default function PlansPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handleDelete(plan.id)}
+                        data-testid={`button-delete-inactive-${plan.id}`}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
