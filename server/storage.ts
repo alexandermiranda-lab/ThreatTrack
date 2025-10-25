@@ -69,6 +69,14 @@ import {
   type UserAnalysisShare,
   type InsertUserAnalysisShare,
   type UpdateUserAnalysisShare,
+  type Investigation,
+  type InsertInvestigation,
+  type UpdateInvestigation,
+  type InvestigationAnalysis,
+  type InsertInvestigationAnalysis,
+  type InvestigationWithAnalyses,
+  investigations,
+  investigationAnalyses,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte } from "drizzle-orm";
@@ -209,6 +217,20 @@ export interface IStorage {
   revokeUserAnalysisShare(id: string): Promise<void>;
   deleteUserAnalysisShare(id: string): Promise<void>;
   checkUserAnalysisAccess(analysisId: string, userId: string): Promise<UserAnalysisShare | undefined>;
+
+  // Investigations
+  createInvestigation(investigation: InsertInvestigation): Promise<Investigation>;
+  getInvestigation(id: string): Promise<Investigation | undefined>;
+  getInvestigationWithAnalyses(id: string): Promise<InvestigationWithAnalyses | undefined>;
+  getUserInvestigations(userId: string): Promise<Investigation[]>;
+  updateInvestigation(id: string, updates: UpdateInvestigation): Promise<void>;
+  closeInvestigation(id: string): Promise<void>;
+  deleteInvestigation(id: string): Promise<void>;
+  
+  // Investigation Analyses
+  addAnalysisToInvestigation(data: InsertInvestigationAnalysis): Promise<InvestigationAnalysis>;
+  removeAnalysisFromInvestigation(id: string): Promise<void>;
+  getInvestigationAnalyses(investigationId: string): Promise<InvestigationAnalysis[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -891,6 +913,110 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return share;
+  }
+
+  // Investigations
+  async createInvestigation(investigation: InsertInvestigation): Promise<Investigation> {
+    const [result] = await db
+      .insert(investigations)
+      .values(investigation)
+      .returning();
+    return result;
+  }
+
+  async getInvestigation(id: string): Promise<Investigation | undefined> {
+    const [result] = await db
+      .select()
+      .from(investigations)
+      .where(eq(investigations.id, id));
+    return result;
+  }
+
+  async getInvestigationWithAnalyses(id: string): Promise<InvestigationWithAnalyses | undefined> {
+    const investigation = await this.getInvestigation(id);
+    if (!investigation) return undefined;
+
+    const invAnalyses = await db
+      .select()
+      .from(investigationAnalyses)
+      .where(eq(investigationAnalyses.investigationId, id))
+      .orderBy(desc(investigationAnalyses.addedAt));
+
+    const analysesWithDetails = await Promise.all(
+      invAnalyses.map(async (ia) => {
+        const analysis = await this.getVideoAnalysisWithVehicles(ia.analysisId);
+        return {
+          ...ia,
+          analysis: analysis!,
+        };
+      })
+    );
+
+    let threatRegistryData: ThreatRegistry | undefined;
+    if (investigation.threatRegistryId) {
+      threatRegistryData = await this.getThreatRegistryEntry(investigation.threatRegistryId);
+    }
+
+    return {
+      ...investigation,
+      analyses: analysesWithDetails,
+      threatRegistry: threatRegistryData,
+    };
+  }
+
+  async getUserInvestigations(userId: string): Promise<Investigation[]> {
+    return await db
+      .select()
+      .from(investigations)
+      .where(eq(investigations.userId, userId))
+      .orderBy(desc(investigations.createdAt));
+  }
+
+  async updateInvestigation(id: string, updates: UpdateInvestigation): Promise<void> {
+    await db
+      .update(investigations)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(investigations.id, id));
+  }
+
+  async closeInvestigation(id: string): Promise<void> {
+    await db
+      .update(investigations)
+      .set({ status: 'closed', closedAt: new Date(), updatedAt: new Date() })
+      .where(eq(investigations.id, id));
+  }
+
+  async deleteInvestigation(id: string): Promise<void> {
+    await db
+      .delete(investigationAnalyses)
+      .where(eq(investigationAnalyses.investigationId, id));
+    
+    await db
+      .delete(investigations)
+      .where(eq(investigations.id, id));
+  }
+
+  // Investigation Analyses
+  async addAnalysisToInvestigation(data: InsertInvestigationAnalysis): Promise<InvestigationAnalysis> {
+    const [result] = await db
+      .insert(investigationAnalyses)
+      .values(data)
+      .returning();
+    return result;
+  }
+
+  async removeAnalysisFromInvestigation(id: string): Promise<void> {
+    await db
+      .delete(investigationAnalyses)
+      .where(eq(investigationAnalyses.id, id));
+  }
+
+  async getInvestigationAnalyses(investigationId: string): Promise<InvestigationAnalysis[]> {
+    return await db
+      .select()
+      .from(investigationAnalyses)
+      .where(eq(investigationAnalyses.investigationId, investigationId))
+      .orderBy(desc(investigationAnalyses.addedAt));
   }
 
   // Intelligence Features
