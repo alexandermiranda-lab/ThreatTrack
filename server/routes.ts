@@ -14,7 +14,7 @@ import path from "path";
 import { PDFReportGenerator } from "./pdfReportGenerator";
 import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdministrator, isThreatAnalyst } from "./localAuth";
-import { canPerformAction, canDeleteUserObject, canDeletePlan, canDeleteThreatType, canDeleteIntelligenceFeature, canAssignRole } from "./permissions";
+import { canPerformAction, canDeleteUserObject, canDeleteUser, canDeletePlan, canDeleteThreatType, canDeleteIntelligenceFeature, canAssignRole } from "./permissions";
 import { twoFactorAuthService } from "./twoFactorAuth";
 import { secureFileShareService } from "./secureFileShare";
 import bcrypt from "bcryptjs";
