@@ -17,6 +17,7 @@ import {
   userPreferences,
   threatRegistry,
   threatRegistryAppearances,
+  analystReviewRequests,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -61,6 +62,9 @@ import {
   type ThreatRegistryAppearance,
   type InsertThreatRegistryAppearance,
   type ThreatRegistryWithAppearances,
+  type AnalystReviewRequest,
+  type InsertAnalystReviewRequest,
+  type UpdateAnalystReviewRequest,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte } from "drizzle-orm";
@@ -179,6 +183,17 @@ export interface IStorage {
   createThreatTypeTuningConfig(data: InsertThreatTypeTuningConfig): Promise<ThreatTypeTuningConfig>;
   updateThreatTypeTuningConfig(threatTypeId: string, data: UpdateThreatTypeTuningConfig): Promise<void>;
   deleteThreatTypeTuningConfig(threatTypeId: string): Promise<void>;
+  
+  // Analyst Review Requests
+  createAnalystReviewRequest(request: InsertAnalystReviewRequest): Promise<AnalystReviewRequest>;
+  getAnalystReviewRequest(id: string): Promise<AnalystReviewRequest | undefined>;
+  getAllAnalystReviewRequests(): Promise<AnalystReviewRequest[]>;
+  getAnalystReviewRequestsByUser(userId: string): Promise<AnalystReviewRequest[]>;
+  getAnalystReviewRequestsByAnalyst(analystId: string): Promise<AnalystReviewRequest[]>;
+  getAnalystReviewRequestsByStatus(status: string): Promise<AnalystReviewRequest[]>;
+  updateAnalystReviewRequest(id: string, updates: UpdateAnalystReviewRequest): Promise<void>;
+  assignAnalystToRequest(requestId: string, analystId: string): Promise<void>;
+  deleteAnalystReviewRequest(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -705,6 +720,78 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(threatTypeTuningConfigs)
       .where(eq(threatTypeTuningConfigs.threatTypeId, threatTypeId));
+  }
+  
+  // Analyst Review Requests
+  async createAnalystReviewRequest(request: InsertAnalystReviewRequest): Promise<AnalystReviewRequest> {
+    const [reviewRequest] = await db
+      .insert(analystReviewRequests)
+      .values(request)
+      .returning();
+    return reviewRequest;
+  }
+  
+  async getAnalystReviewRequest(id: string): Promise<AnalystReviewRequest | undefined> {
+    const [request] = await db
+      .select()
+      .from(analystReviewRequests)
+      .where(eq(analystReviewRequests.id, id));
+    return request;
+  }
+  
+  async getAllAnalystReviewRequests(): Promise<AnalystReviewRequest[]> {
+    return await db
+      .select()
+      .from(analystReviewRequests)
+      .orderBy(desc(analystReviewRequests.createdAt));
+  }
+  
+  async getAnalystReviewRequestsByUser(userId: string): Promise<AnalystReviewRequest[]> {
+    return await db
+      .select()
+      .from(analystReviewRequests)
+      .where(eq(analystReviewRequests.requestedBy, userId))
+      .orderBy(desc(analystReviewRequests.createdAt));
+  }
+  
+  async getAnalystReviewRequestsByAnalyst(analystId: string): Promise<AnalystReviewRequest[]> {
+    return await db
+      .select()
+      .from(analystReviewRequests)
+      .where(eq(analystReviewRequests.assignedTo, analystId))
+      .orderBy(desc(analystReviewRequests.createdAt));
+  }
+  
+  async getAnalystReviewRequestsByStatus(status: string): Promise<AnalystReviewRequest[]> {
+    return await db
+      .select()
+      .from(analystReviewRequests)
+      .where(eq(analystReviewRequests.status, status))
+      .orderBy(desc(analystReviewRequests.createdAt));
+  }
+  
+  async updateAnalystReviewRequest(id: string, updates: UpdateAnalystReviewRequest): Promise<void> {
+    await db
+      .update(analystReviewRequests)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(analystReviewRequests.id, id));
+  }
+  
+  async assignAnalystToRequest(requestId: string, analystId: string): Promise<void> {
+    await db
+      .update(analystReviewRequests)
+      .set({ 
+        assignedTo: analystId, 
+        status: 'assigned',
+        updatedAt: new Date() 
+      })
+      .where(eq(analystReviewRequests.id, requestId));
+  }
+  
+  async deleteAnalystReviewRequest(id: string): Promise<void> {
+    await db
+      .delete(analystReviewRequests)
+      .where(eq(analystReviewRequests.id, id));
   }
 
   // Intelligence Features
