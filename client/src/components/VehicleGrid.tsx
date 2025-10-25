@@ -5,6 +5,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import type { VehicleWithPlates } from "@shared/schema";
 import { Car, Clock, Film, Maximize2 } from "lucide-react";
 
+interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface VehicleGridProps {
   vehicles: VehicleWithPlates[];
 }
@@ -239,23 +246,23 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
                   <p className="text-sm font-semibold capitalize">{selectedVehicle.color || "Unknown"}</p>
                 </div>
               </div>
-              {selectedVehicle.boundingBox && typeof selectedVehicle.boundingBox === 'object' && (
+              {selectedVehicle.boundingBox && typeof selectedVehicle.boundingBox === 'object' && 'x' in selectedVehicle.boundingBox && (
                 <>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box X</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).x}px</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).x}px</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground font-medium uppercase">Bounding Box Y</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).y}px</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).y}px</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground font-medium uppercase">Width</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).width}px</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).width}px</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground font-medium uppercase">Height</p>
-                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as { x: number, y: number, width: number, height: number }).height}px</p>
+                    <p className="text-sm font-mono">{(selectedVehicle.boundingBox as BoundingBox).height}px</p>
                   </div>
                 </>
               )}
