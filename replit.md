@@ -29,7 +29,17 @@ The database schema includes tables for users, subscription plans, video analyse
 
 **Threat Type Tuning System:** A comprehensive threat tuning system allows Super Admins to configure detection parameters for each threat type with severity-based constraints. This includes tunable parameters like `minAppearances`, `maxAppearances`, `temporalWindowHours`, and `minConfidenceScore`, with predefined constraint ranges for each severity level (critical, high, medium, low, none). An Admin UI (`/admin/threat-tuning`) with validation is provided.
 
-**Admin Panel Features:** A Super Admin Dashboard (`/admin`) provides comprehensive site management capabilities including User, Subscription, Plan, Threat Type, Threat Tuning, Intelligence Feature, Analysis Configuration, Video Analyses, User Plan Overrides, Activity Logs, Reports, and Database Monitoring.
+**Admin Panel Features:** A Super Admin Dashboard (`/admin`) provides comprehensive site management capabilities including User Management, Subscription, Plan, Threat Type, Threat Tuning, Intelligence Feature, Analysis Configuration, Video Analyses, User Plan Overrides, Activity Logs, Reports, and Database Monitoring.
+
+**User Management System:** The Admin panel (`/admin/users`) provides full CRUD operations for user accounts. Features include:
+- Create users with email/password, automatic Starter subscription assignment, and role selection
+- Edit user details (email, first name, last name) with validation
+- Change user roles with proper authorization checks (Admin cannot create Super Admins or modify Super Admin users)
+- Delete users with safeguards (cannot delete self, Admin cannot delete Super Admin users)
+- Real-time user search and filtering
+- Comprehensive form validation using react-hook-form with zodResolver (email format, required fields, 8+ character passwords)
+- All forms use Shadcn Form components with proper error handling and toast notifications
+- Super Admin and Admin roles have unlimited video analysis access for testing purposes (bypasses subscription plan video limits)
 
 **Role-Based Permission System:** A comprehensive RBAC system (`server/permissions.ts`) with four distinct roles (Super Admin, Admin, Threat Analyst, User) enforces permissions at the API endpoint level using middleware and helper functions. The Admin UI also enforces visual restrictions based on user role.
 
