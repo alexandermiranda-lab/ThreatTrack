@@ -29,11 +29,19 @@ export interface VehicleDetection {
 export async function analyzeFrameForVehicles(
   imageBuffer: Buffer
 ): Promise<VehicleDetection[]> {
+  const startTime = Date.now();
+  
   try {
     const base64Image = imageBuffer.toString('base64');
     const imageDataUrl = `data:image/jpeg;base64,${base64Image}`;
 
-    const response = await openai.chat.completions.create({
+    // Create a timeout promise (30 seconds)
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('GPT-4 Vision API call timed out after 30 seconds')), 30000);
+    });
+
+    // Race between API call and timeout
+    const apiCallPromise = openai.chat.completions.create({
       model: 'gpt-4o',
       messages: [
         {
@@ -102,6 +110,10 @@ If a license plate is not visible or readable, set licensePlate to null.`,
       temperature: 0.3, // Lower temperature for more consistent structured output
     });
 
+    const response = await Promise.race([apiCallPromise, timeoutPromise]);
+    const elapsed = Date.now() - startTime;
+    console.log(`[AI] GPT-4 Vision API call completed in ${elapsed}ms`);
+
     const content = response.choices[0]?.message?.content;
     if (!content) {
       console.warn('No content in AI response');
@@ -147,7 +159,15 @@ If a license plate is not visible or readable, set licensePlate to null.`,
       return [];
     }
   } catch (error) {
-    console.error('Error analyzing frame with AI:', error);
+    const elapsed = Date.now() - startTime;
+    console.error(`[AI] Error analyzing frame with AI (after ${elapsed}ms):`, error);
+    
+    // If it's a timeout, return empty array instead of throwing
+    if (error instanceof Error && error.message.includes('timed out')) {
+      console.warn('[AI] Timeout - returning empty detections for this frame');
+      return [];
+    }
+    
     throw error;
   }
 }
