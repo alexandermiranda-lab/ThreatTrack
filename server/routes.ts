@@ -17,6 +17,9 @@ import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdminist
 import { twoFactorAuthService } from "./twoFactorAuth";
 import { secureFileShareService } from "./secureFileShare";
 import bcrypt from "bcryptjs";
+import { db } from "./db";
+import { sql, eq, desc } from "drizzle-orm";
+import { users, userSubscriptions, videoAnalyses, detectedVehicles, threatRegistry, auditLogs } from "@shared/schema";
 
 // Helper function to get the base URL for file sharing
 function getBaseUrl(): string {
@@ -1045,6 +1048,139 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting analysis configuration:", error);
       res.status(500).json({ error: "Failed to delete analysis configuration" });
+    }
+  });
+
+  // Get audit logs (admin only)
+  app.get("/api/admin/audit-logs", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const logs = await db.select({
+        id: auditLogs.id,
+        userId: auditLogs.userId,
+        userEmail: users.email,
+        action: auditLogs.action,
+        resourceType: auditLogs.entityType,
+        resourceId: auditLogs.entityId,
+        metadata: auditLogs.changes,
+        ipAddress: auditLogs.ipAddress,
+        userAgent: auditLogs.userAgent,
+        createdAt: auditLogs.timestamp,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.userId, users.id))
+      .orderBy(desc(auditLogs.timestamp))
+      .limit(500);
+      
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
+  });
+
+  // Get report statistics (admin only)
+  app.get("/api/admin/reports/stats", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      // Get total users
+      const userCount = await db.select({ count: sql<number>`count(*)` }).from(users);
+      const totalUsers = Number(userCount[0]?.count || 0);
+
+      // Get active subscriptions
+      const subCount = await db.select({ count: sql<number>`count(*)` })
+        .from(userSubscriptions)
+        .where(eq(userSubscriptions.status, 'active'));
+      const activeSubscriptions = Number(subCount[0]?.count || 0);
+
+      // Get total analyses
+      const analysisCount = await db.select({ count: sql<number>`count(*)` }).from(videoAnalyses);
+      const totalAnalyses = Number(analysisCount[0]?.count || 0);
+
+      // Get completed analyses
+      const completedCount = await db.select({ count: sql<number>`count(*)` })
+        .from(videoAnalyses)
+        .where(eq(videoAnalyses.status, 'completed'));
+      const completedAnalyses = Number(completedCount[0]?.count || 0);
+
+      // Get failed analyses
+      const failedCount = await db.select({ count: sql<number>`count(*)` })
+        .from(videoAnalyses)
+        .where(eq(videoAnalyses.status, 'failed'));
+      const failedAnalyses = Number(failedCount[0]?.count || 0);
+
+      // Calculate average processing time (in seconds)
+      const avgTime = await db.select({ avg: sql<number>`AVG(EXTRACT(EPOCH FROM (updated_at - created_at)))` })
+        .from(videoAnalyses)
+        .where(eq(videoAnalyses.status, 'completed'));
+      const avgProcessingTime = Math.round(Number(avgTime[0]?.avg || 0));
+
+      res.json({
+        totalUsers,
+        activeSubscriptions,
+        totalRevenue: 0, // Would require payment integration
+        totalAnalyses,
+        completedAnalyses,
+        failedAnalyses,
+        avgProcessingTime,
+      });
+    } catch (error) {
+      console.error("Error fetching report stats:", error);
+      res.status(500).json({ error: "Failed to fetch report statistics" });
+    }
+  });
+
+  // Get database statistics (admin only)
+  app.get("/api/admin/database/stats", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      // Get total counts
+      const userCount = await db.select({ count: sql<number>`count(*)` }).from(users);
+      const totalUsers = Number(userCount[0]?.count || 0);
+
+      const analysisCount = await db.select({ count: sql<number>`count(*)` }).from(videoAnalyses);
+      const totalAnalyses = Number(analysisCount[0]?.count || 0);
+
+      const vehicleCount = await db.select({ count: sql<number>`count(*)` }).from(detectedVehicles);
+      const totalVehicles = Number(vehicleCount[0]?.count || 0);
+
+      const threatCount = await db.select({ count: sql<number>`count(*)` }).from(threatRegistry);
+      const totalThreats = Number(threatCount[0]?.count || 0);
+
+      // Get database size
+      const dbSize = await db.execute(sql`
+        SELECT pg_size_pretty(pg_database_size(current_database())) as size
+      `);
+      const databaseSize = dbSize.rows[0]?.size || '0 bytes';
+
+      // Get table statistics
+      const tableStats = await db.execute(sql`
+        SELECT 
+          schemaname || '.' || tablename as table_name,
+          pg_total_relation_size(schemaname || '.' || tablename) as total_size,
+          pg_size_pretty(pg_total_relation_size(schemaname || '.' || tablename)) as size,
+          n_tup_ins + n_tup_upd + n_tup_del as row_count
+        FROM pg_tables t
+        LEFT JOIN pg_stat_user_tables s ON t.tablename = s.relname
+        WHERE schemaname = 'public'
+        ORDER BY total_size DESC
+        LIMIT 10
+      `);
+
+      const tableStatsFormatted = tableStats.rows.map((row: any) => ({
+        tableName: row.table_name,
+        rowCount: Number(row.row_count || 0),
+        tableSize: row.size || '0 bytes',
+      }));
+
+      res.json({
+        totalUsers,
+        totalAnalyses,
+        totalVehicles,
+        totalThreats,
+        databaseSize,
+        tableStats: tableStatsFormatted,
+      });
+    } catch (error) {
+      console.error("Error fetching database stats:", error);
+      res.status(500).json({ error: "Failed to fetch database statistics" });
     }
   });
 
