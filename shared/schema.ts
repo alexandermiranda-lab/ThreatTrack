@@ -263,6 +263,21 @@ export const userPreferences = pgTable("user_preferences", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// Analysis refinements - tracks user manual assessments for re-analysis
+export const analysisRefinements = pgTable("analysis_refinements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sourceAnalysisId: varchar("source_analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }), // original analysis being refined
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  refinementType: text("refinement_type").notNull(), // 'exclude_vehicle', 'adjust_threat', 'custom_parameters'
+  excludedVehicleIds: jsonb("excluded_vehicle_ids").default(sql`'[]'::jsonb`), // array of vehicle IDs to exclude from re-analysis
+  customParameters: jsonb("custom_parameters").default(sql`'{}'::jsonb`), // user-defined analysis parameters
+  refinementNotes: text("refinement_notes"), // user notes about why refinement was made
+  status: text("status").notNull().default('pending'), // 'pending', 'applied', 'cancelled'
+  appliedToAnalysisId: varchar("applied_to_analysis_id").references(() => videoAnalyses.id, { onDelete: 'set null' }), // resulting re-analysis
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Threat Registry - persistent tracking of identified threats
 export const threatRegistry = pgTable("threat_registry", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -526,6 +541,12 @@ export const insertUserPreferencesSchema = createInsertSchema(userPreferences).o
   updatedAt: true,
 });
 
+export const insertAnalysisRefinementSchema = createInsertSchema(analysisRefinements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const updateVideoMetadataSchema = createInsertSchema(videoAnalyses).pick({
   latitude: true,
   longitude: true,
@@ -605,6 +626,9 @@ export type InsertSecureFileShare = z.infer<typeof insertSecureFileShareSchema>;
 
 export type UserPreferences = typeof userPreferences.$inferSelect;
 export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
+
+export type AnalysisRefinement = typeof analysisRefinements.$inferSelect;
+export type InsertAnalysisRefinement = z.infer<typeof insertAnalysisRefinementSchema>;
 
 export type VideoMetadata = z.infer<typeof updateVideoMetadataSchema>;
 
