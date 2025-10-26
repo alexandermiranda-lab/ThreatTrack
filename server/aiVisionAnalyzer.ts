@@ -93,15 +93,33 @@ IMPORTANT: Be consistent! The same vehicle appearing in multiple frames should h
 - IDENTICAL color
 - IDENTICAL license plate
 
+WHAT IS A VEHICLE (MANDATORY CHECKLIST):
+Before marking something as a vehicle, it MUST have ALL of these:
+✓ WHEELS visible (cars have 4 wheels, motorcycles have 2)
+✓ BODY/CHASSIS made of metal/glass (not wood, leaves, or organic material)
+✓ WINDOWS or WINDSHIELD (for cars/trucks/SUVs/vans)
+✓ DOORS visible (for cars/trucks/SUVs/vans)
+✓ LICENSE PLATE area or visible plate (front or rear)
+✓ Recognizable automotive shape (not a tree trunk, pole, or building)
+
+COMMON FALSE POSITIVES TO AVOID (NEVER DETECT THESE):
+❌ TREES - even if shape is vaguely car-like, trees have leaves/branches/bark texture
+❌ BUSHES/SHRUBS - vegetation is not a vehicle
+❌ POLES/POSTS - vertical objects are not vehicles
+❌ BUILDINGS/STRUCTURES - walls, roofs, and architecture are not vehicles
+❌ SHADOWS - dark areas on pavement are not vehicles
+❌ TRASH BINS/MAILBOXES - stationary objects are not vehicles
+❌ REFLECTIONS - reflections in windows/water are not vehicles
+
 BOUNDING BOX REQUIREMENTS (CRITICAL):
-- Bounding boxes MUST tightly surround the ACTUAL VEHICLE BODY, not random objects
+- Bounding boxes MUST tightly surround the ACTUAL VEHICLE BODY with wheels visible inside
+- The box must contain the vehicle's wheels, body, and windows - NOT surrounding trees/objects
 - x, y = top-left corner of the vehicle as percentages (0-100)
 - width, height = dimensions as percentages (0-100)
 - BOX MUST BE: 2-80% of image width/height (vehicles can't be tiny specs or fill entire frame)
 - ASPECT RATIO must be 0.3-4.0 (vehicles aren't extremely tall/skinny or extremely wide/flat)
-- ONLY detect ACTUAL VEHICLES - never trees, poles, buildings, or background objects
-- If unsure about vehicle location, increase confidence score only for vehicles you can clearly see
-- Double-check: Does the box actually contain the car/truck/vehicle? If not, DON'T include it!
+- VERIFICATION: Look at what's INSIDE the box - do you see wheels, metal body, windows? If NO, don't include it!
+- If unsure whether something is a vehicle, SET CONFIDENCE BELOW 0.6 or SKIP IT ENTIRELY
 
 For each vehicle detected, provide:
 1. vehicleType: Category from the list above (e.g., "suv")
@@ -231,7 +249,8 @@ If a license plate is not visible or readable, set licensePlate to null.`,
             return false;
           }
           // Also require minimum confidence for the overall detection
-          if (d.confidence < 0.5) {
+          // Increased to 0.6 to reduce false positives (trees, poles, etc.)
+          if (d.confidence < 0.6) {
             console.warn(`[AI] Rejected detection with low confidence: ${d.confidence}`);
             return false;
           }
