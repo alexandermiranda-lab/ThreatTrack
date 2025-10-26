@@ -18,8 +18,7 @@ import AnalystDashboard from "@/pages/AnalystDashboard";
 import UploadPage from "@/pages/user/UploadPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
 import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
-import SimplifiedThreatsPage from "@/pages/user/SimplifiedThreatsPage";
-import ThreatRegistryPage from "@/pages/user/ThreatRegistryPage";
+import ThreatsPage from "@/pages/user/ThreatsPage";
 import InvestigationsPage from "@/pages/user/InvestigationsPage";
 import InvestigationDetailPage from "@/pages/user/InvestigationDetailPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
@@ -65,10 +64,7 @@ function Router() {
         <UserLayout><AnalysisDetailPage /></UserLayout>
       </Route>
       <Route path="/threats">
-        <UserLayout><SimplifiedThreatsPage /></UserLayout>
-      </Route>
-      <Route path="/threat-registry">
-        <UserLayout><ThreatRegistryPage /></UserLayout>
+        <UserLayout><ThreatsPage /></UserLayout>
       </Route>
       <Route path="/user/investigations">
         <UserLayout><InvestigationsPage /></UserLayout>

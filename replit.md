@@ -47,7 +47,9 @@ The database schema includes tables for users, subscription plans, video analyse
 
 **Custom Investigation System:** Users can create custom investigations to track specific threats across multiple video analyses with advanced filtering and correlation. This includes target tracking (license plate, vehicle description), multi-analysis correlation, advanced temporal and spatial filtering, priority management, status tracking, and findings documentation.
 
-**Dynamic Threat Aggregation System:** The Threat Registry page (`/threats`) displays a dynamic, read-only view of aggregated threat data from all user video analyses. The system automatically groups detected vehicles by license plate across all analyses, calculates threat levels based on appearance frequency (1 appearance = low, 2-3 = medium, 4-5 = high, 6+ = critical), and tracks which analyses each threat appears in. This replaces the previous manual threat registry with real-time data that automatically updates as new videos are analyzed. The aggregation is implemented via `getAggregatedThreatsFromAnalyses()` in storage and exposed through the `/api/threats/aggregated` endpoint.
+**Unified Threat Intelligence Page:** The Threats page (`/threats`) provides comprehensive threat management with two integrated views:
+1. **Threat Registry Tab**: Displays dynamic aggregated threat data from all user video analyses. The system automatically groups detected vehicles by license plate across all analyses, calculates threat levels based on appearance frequency (1 appearance = low, 2-3 = medium, 4-5 = high, 6+ = critical), and tracks which analyses each threat appears in. Implemented via `getAggregatedThreatsFromAnalyses()` in storage and exposed through `/api/threats/aggregated`.
+2. **Analysis Threats Tab**: Shows vehicles appearing multiple times within individual video analyses, allowing users to label threats with custom status tags and notes for investigation tracking. Features real-time search and filtering across both views.
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.

@@ -164,32 +164,17 @@ export function UserSidebar() {
           <SidebarGroupLabel>Management</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Threats */}
+              {/* Threat Intelligence */}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   isActive={location === "/threats"}
-                  tooltip="Monitor and manage threats"
+                  tooltip="Monitor threats across analyses and within individual videos"
                   data-testid="nav-threats"
                 >
                   <a href="/threats" className="flex items-center gap-3">
-                    <AlertTriangle className="w-4 h-4" />
-                    <span>Threats</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              {/* Threat Registry */}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location === "/threat-registry"}
-                  tooltip="Track identified threats across analyses"
-                  data-testid="nav-threat-registry"
-                >
-                  <a href="/threat-registry" className="flex items-center gap-3">
-                    <Database className="w-4 h-4" />
-                    <span>Registry</span>
+                    <Shield className="w-4 h-4" />
+                    <span>Threat Intelligence</span>
                   </a>
                 </SidebarMenuButton>
               </SidebarMenuItem>
