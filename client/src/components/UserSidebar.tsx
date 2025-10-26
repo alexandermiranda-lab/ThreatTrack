@@ -188,65 +188,6 @@ export function UserSidebar() {
           <SidebarGroupLabel>Management</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Threat Intelligence */}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location === "/threats"}
-                  tooltip="Monitor threats across analyses and within individual videos"
-                  data-testid="nav-threats"
-                >
-                  <a href="/threats" className="flex items-center gap-3">
-                    <Shield className="w-4 h-4" />
-                    <span>Threat Intelligence</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              {/* Community Intelligence */}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location === "/community" || location === "/community/settings" || location === "/community/dashboard"}
-                  tooltip="Community intelligence program"
-                  data-testid="nav-community"
-                >
-                  <a href="/community" className="flex items-center gap-3">
-                    <Users className="w-4 h-4" />
-                    <span>Community</span>
-                  </a>
-                </SidebarMenuButton>
-                <SidebarMenuSub>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton
-                      asChild
-                      isActive={location === "/community"}
-                      data-testid="nav-community-browse"
-                    >
-                      <a href="/community">Browse Analyses</a>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton
-                      asChild
-                      isActive={location === "/community/dashboard"}
-                      data-testid="nav-community-dashboard"
-                    >
-                      <a href="/community/dashboard">Dashboard</a>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton
-                      asChild
-                      isActive={location === "/community/settings"}
-                      data-testid="nav-community-settings"
-                    >
-                      <a href="/community/settings">Settings</a>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                </SidebarMenuSub>
-              </SidebarMenuItem>
-
               {/* Secure Sharing */}
               <SidebarMenuItem>
                 <SidebarMenuButton

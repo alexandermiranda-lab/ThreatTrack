@@ -128,7 +128,7 @@ import {
   userCommunityReputation,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte, inArray, sql as drizzleSql, or, asc, like } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray, sql as drizzleSql, sql, or, asc, like } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -3153,7 +3153,7 @@ export class DatabaseStorage implements IStorage {
     try {
       const result = await db
         .select({ count: sql<number>`count(*)` })
-        .from(communityShares);
+        .from(communityAnalysisShares);
       return Number(result[0]?.count) || 0;
     } catch (error) {
       console.error('Error getting shared analyses count:', error);
@@ -3165,8 +3165,8 @@ export class DatabaseStorage implements IStorage {
     try {
       // Get all shared analysis IDs
       const sharedAnalyses = await db
-        .select({ analysisId: communityShares.analysisId })
-        .from(communityShares);
+        .select({ analysisId: communityAnalysisShares.analysisId })
+        .from(communityAnalysisShares);
       
       if (sharedAnalyses.length === 0) {
         return { totalVehicles: 0, totalThreats: 0 };
