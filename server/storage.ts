@@ -75,8 +75,22 @@ import {
   type InvestigationAnalysis,
   type InsertInvestigationAnalysis,
   type InvestigationWithAnalyses,
+  type InvestigationEvidence,
+  type InsertInvestigationEvidence,
+  type UpdateInvestigationEvidence,
+  type InvestigationTemplate,
+  type InsertInvestigationTemplate,
+  type InvestigationPhase,
+  type InsertInvestigationPhase,
+  type UpdateInvestigationPhase,
+  type InvestigationTactic,
+  type InsertInvestigationTactic,
   investigations,
   investigationAnalyses,
+  investigationEvidence,
+  investigationTemplates,
+  investigationPhases,
+  investigationTactics,
   communityAnalysisShares,
   analysisReferences,
   threatValidations,
@@ -260,6 +274,32 @@ export interface IStorage {
   addAnalysisToInvestigation(data: InsertInvestigationAnalysis): Promise<InvestigationAnalysis>;
   removeAnalysisFromInvestigation(id: string): Promise<void>;
   getInvestigationAnalyses(investigationId: string): Promise<InvestigationAnalysis[]>;
+
+  // Investigation Evidence
+  createInvestigationEvidence(evidence: InsertInvestigationEvidence): Promise<InvestigationEvidence>;
+  getInvestigationEvidence(investigationId: string): Promise<InvestigationEvidence[]>;
+  getEvidenceById(id: string): Promise<InvestigationEvidence | undefined>;
+  updateInvestigationEvidence(id: string, updates: UpdateInvestigationEvidence): Promise<void>;
+  deleteInvestigationEvidence(id: string): Promise<void>;
+
+  // Investigation Templates
+  createInvestigationTemplate(template: InsertInvestigationTemplate): Promise<InvestigationTemplate>;
+  getAllInvestigationTemplates(): Promise<InvestigationTemplate[]>;
+  getInvestigationTemplate(id: string): Promise<InvestigationTemplate | undefined>;
+  getPublicInvestigationTemplates(): Promise<InvestigationTemplate[]>;
+
+  // Investigation Phases
+  createInvestigationPhase(phase: InsertInvestigationPhase): Promise<InvestigationPhase>;
+  getInvestigationPhases(investigationId: string): Promise<InvestigationPhase[]>;
+  getPhaseById(id: string): Promise<InvestigationPhase | undefined>;
+  updateInvestigationPhase(id: string, updates: UpdateInvestigationPhase): Promise<void>;
+  deleteInvestigationPhase(id: string): Promise<void>;
+
+  // Investigation Tactics
+  createInvestigationTactic(tactic: InsertInvestigationTactic): Promise<InvestigationTactic>;
+  getInvestigationTactics(investigationId: string): Promise<InvestigationTactic[]>;
+  getTacticById(id: string): Promise<InvestigationTactic | undefined>;
+  deleteInvestigationTactic(id: string): Promise<void>;
 
   // Community Participation
   createCommunityMembership(userId: string, role?: string): Promise<CommunityMembership>;
@@ -1258,6 +1298,145 @@ export class DatabaseStorage implements IStorage {
           analysesViewedThisMonth: metrics.analysesViewedThisMonth ?? 0,
         });
     }
+  }
+
+  // Investigation Evidence
+  async createInvestigationEvidence(evidence: InsertInvestigationEvidence): Promise<InvestigationEvidence> {
+    const [result] = await db
+      .insert(investigationEvidence)
+      .values(evidence)
+      .returning();
+    return result;
+  }
+
+  async getInvestigationEvidence(investigationId: string): Promise<InvestigationEvidence[]> {
+    return await db
+      .select()
+      .from(investigationEvidence)
+      .where(eq(investigationEvidence.investigationId, investigationId))
+      .orderBy(desc(investigationEvidence.createdAt));
+  }
+
+  async getEvidenceById(id: string): Promise<InvestigationEvidence | undefined> {
+    const [result] = await db
+      .select()
+      .from(investigationEvidence)
+      .where(eq(investigationEvidence.id, id));
+    return result;
+  }
+
+  async updateInvestigationEvidence(id: string, updates: UpdateInvestigationEvidence): Promise<void> {
+    await db
+      .update(investigationEvidence)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(investigationEvidence.id, id));
+  }
+
+  async deleteInvestigationEvidence(id: string): Promise<void> {
+    await db
+      .delete(investigationEvidence)
+      .where(eq(investigationEvidence.id, id));
+  }
+
+  // Investigation Templates
+  async createInvestigationTemplate(template: InsertInvestigationTemplate): Promise<InvestigationTemplate> {
+    const [result] = await db
+      .insert(investigationTemplates)
+      .values(template)
+      .returning();
+    return result;
+  }
+
+  async getAllInvestigationTemplates(): Promise<InvestigationTemplate[]> {
+    return await db
+      .select()
+      .from(investigationTemplates)
+      .orderBy(investigationTemplates.createdAt);
+  }
+
+  async getInvestigationTemplate(id: string): Promise<InvestigationTemplate | undefined> {
+    const [result] = await db
+      .select()
+      .from(investigationTemplates)
+      .where(eq(investigationTemplates.id, id));
+    return result;
+  }
+
+  async getPublicInvestigationTemplates(): Promise<InvestigationTemplate[]> {
+    return await db
+      .select()
+      .from(investigationTemplates)
+      .where(eq(investigationTemplates.isPublic, true))
+      .orderBy(investigationTemplates.createdAt);
+  }
+
+  // Investigation Phases
+  async createInvestigationPhase(phase: InsertInvestigationPhase): Promise<InvestigationPhase> {
+    const [result] = await db
+      .insert(investigationPhases)
+      .values(phase)
+      .returning();
+    return result;
+  }
+
+  async getInvestigationPhases(investigationId: string): Promise<InvestigationPhase[]> {
+    return await db
+      .select()
+      .from(investigationPhases)
+      .where(eq(investigationPhases.investigationId, investigationId))
+      .orderBy(investigationPhases.order);
+  }
+
+  async getPhaseById(id: string): Promise<InvestigationPhase | undefined> {
+    const [result] = await db
+      .select()
+      .from(investigationPhases)
+      .where(eq(investigationPhases.id, id));
+    return result;
+  }
+
+  async updateInvestigationPhase(id: string, updates: UpdateInvestigationPhase): Promise<void> {
+    await db
+      .update(investigationPhases)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(investigationPhases.id, id));
+  }
+
+  async deleteInvestigationPhase(id: string): Promise<void> {
+    await db
+      .delete(investigationPhases)
+      .where(eq(investigationPhases.id, id));
+  }
+
+  // Investigation Tactics
+  async createInvestigationTactic(tactic: InsertInvestigationTactic): Promise<InvestigationTactic> {
+    const [result] = await db
+      .insert(investigationTactics)
+      .values(tactic)
+      .returning();
+    return result;
+  }
+
+  async getInvestigationTactics(investigationId: string): Promise<InvestigationTactic[]> {
+    return await db
+      .select()
+      .from(investigationTactics)
+      .where(eq(investigationTactics.investigationId, investigationId))
+      .orderBy(desc(investigationTactics.createdAt));
+  }
+
+  async getTacticById(id: string): Promise<InvestigationTactic | undefined> {
+    const [result] = await db
+      .select()
+      .from(investigationTactics)
+      .where(eq(investigationTactics.id, id));
+    return result;
+  }
+
+  async deleteInvestigationTactic(id: string): Promise<void> {
+    await db
+      .delete(investigationTactics)
+      .where(eq(investigationTactics.id, id));
   }
 
   // Intelligence Features

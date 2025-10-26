@@ -1936,6 +1936,435 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Investigation Evidence
+  app.post("/api/investigations/:id/evidence", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+      const evidenceData = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const evidence = await storage.createInvestigationEvidence({
+        ...evidenceData,
+        investigationId,
+        addedBy: currentUserId,
+      });
+
+      res.status(201).json(evidence);
+    } catch (error) {
+      console.error("Error creating evidence:", error);
+      res.status(500).json({ error: "Failed to create evidence" });
+    }
+  });
+
+  app.get("/api/investigations/:id/evidence", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const evidence = await storage.getInvestigationEvidence(investigationId);
+      res.json(evidence);
+    } catch (error) {
+      console.error("Error fetching evidence:", error);
+      res.status(500).json({ error: "Failed to fetch evidence" });
+    }
+  });
+
+  app.patch("/api/investigations/evidence/:evidenceId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { evidenceId } = req.params;
+      const updates = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify evidence exists
+      const evidence = await storage.getEvidenceById(evidenceId);
+      if (!evidence) {
+        return res.status(404).json({ error: "Evidence not found" });
+      }
+
+      // Verify user owns the investigation
+      const investigation = await storage.getInvestigation(evidence.investigationId);
+      if (!investigation || investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.updateInvestigationEvidence(evidenceId, updates);
+      res.json({ message: "Evidence updated successfully" });
+    } catch (error) {
+      console.error("Error updating evidence:", error);
+      res.status(500).json({ error: "Failed to update evidence" });
+    }
+  });
+
+  app.delete("/api/investigations/evidence/:evidenceId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { evidenceId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify evidence exists
+      const evidence = await storage.getEvidenceById(evidenceId);
+      if (!evidence) {
+        return res.status(404).json({ error: "Evidence not found" });
+      }
+
+      // Verify user owns the investigation
+      const investigation = await storage.getInvestigation(evidence.investigationId);
+      if (!investigation || investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.deleteInvestigationEvidence(evidenceId);
+      res.json({ message: "Evidence deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting evidence:", error);
+      res.status(500).json({ error: "Failed to delete evidence" });
+    }
+  });
+
+  // Investigation Templates
+  app.get("/api/investigation-templates", isAuthenticatedCombined, async (req, res) => {
+    try {
+      const templates = await storage.getPublicInvestigationTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching templates:", error);
+      res.status(500).json({ error: "Failed to fetch templates" });
+    }
+  });
+
+  app.get("/api/investigation-templates/:id", isAuthenticatedCombined, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const template = await storage.getInvestigationTemplate(id);
+      
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching template:", error);
+      res.status(500).json({ error: "Failed to fetch template" });
+    }
+  });
+
+  app.post("/api/investigation-templates", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const templateData = req.body;
+      const template = await storage.createInvestigationTemplate({
+        ...templateData,
+        createdBy: currentUserId,
+      });
+
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Error creating template:", error);
+      res.status(500).json({ error: "Failed to create template" });
+    }
+  });
+
+  // Investigation Phases
+  app.post("/api/investigations/:id/phases", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+      const phaseData = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const phase = await storage.createInvestigationPhase({
+        ...phaseData,
+        investigationId,
+      });
+
+      res.status(201).json(phase);
+    } catch (error) {
+      console.error("Error creating phase:", error);
+      res.status(500).json({ error: "Failed to create phase" });
+    }
+  });
+
+  app.get("/api/investigations/:id/phases", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const phases = await storage.getInvestigationPhases(investigationId);
+      res.json(phases);
+    } catch (error) {
+      console.error("Error fetching phases:", error);
+      res.status(500).json({ error: "Failed to fetch phases" });
+    }
+  });
+
+  app.patch("/api/investigations/phases/:phaseId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { phaseId } = req.params;
+      const updates = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify phase exists
+      const phase = await storage.getPhaseById(phaseId);
+      if (!phase) {
+        return res.status(404).json({ error: "Phase not found" });
+      }
+
+      // Verify user owns the investigation
+      const investigation = await storage.getInvestigation(phase.investigationId);
+      if (!investigation || investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.updateInvestigationPhase(phaseId, updates);
+      res.json({ message: "Phase updated successfully" });
+    } catch (error) {
+      console.error("Error updating phase:", error);
+      res.status(500).json({ error: "Failed to update phase" });
+    }
+  });
+
+  app.delete("/api/investigations/phases/:phaseId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { phaseId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify phase exists
+      const phase = await storage.getPhaseById(phaseId);
+      if (!phase) {
+        return res.status(404).json({ error: "Phase not found" });
+      }
+
+      // Verify user owns the investigation
+      const investigation = await storage.getInvestigation(phase.investigationId);
+      if (!investigation || investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.deleteInvestigationPhase(phaseId);
+      res.json({ message: "Phase deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting phase:", error);
+      res.status(500).json({ error: "Failed to delete phase" });
+    }
+  });
+
+  // Investigation Tactics
+  app.post("/api/investigations/:id/tactics", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+      const tacticData = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const tactic = await storage.createInvestigationTactic({
+        ...tacticData,
+        investigationId,
+      });
+
+      res.status(201).json(tactic);
+    } catch (error) {
+      console.error("Error creating tactic:", error);
+      res.status(500).json({ error: "Failed to create tactic" });
+    }
+  });
+
+  app.get("/api/investigations/:id/tactics", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const tactics = await storage.getInvestigationTactics(investigationId);
+      res.json(tactics);
+    } catch (error) {
+      console.error("Error fetching tactics:", error);
+      res.status(500).json({ error: "Failed to fetch tactics" });
+    }
+  });
+
+  app.delete("/api/investigations/tactics/:tacticId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { tacticId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify tactic exists
+      const tactic = await storage.getTacticById(tacticId);
+      if (!tactic) {
+        return res.status(404).json({ error: "Tactic not found" });
+      }
+
+      // Verify user owns the investigation
+      const investigation = await storage.getInvestigation(tactic.investigationId);
+      if (!investigation || investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.deleteInvestigationTactic(tacticId);
+      res.json({ message: "Tactic deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting tactic:", error);
+      res.status(500).json({ error: "Failed to delete tactic" });
+    }
+  });
+
   // ============================================================================
   // COMMUNITY SHARING ROUTES
   // ============================================================================
