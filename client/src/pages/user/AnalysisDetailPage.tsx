@@ -80,6 +80,10 @@ export default function AnalysisDetailPage() {
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
     queryKey: ["/api/video-analyses", id],
     enabled: !!id,
+    refetchInterval: (query) => {
+      // Poll every 2 seconds if processing, otherwise don't poll
+      return query.state.data?.status === "processing" ? 2000 : false;
+    },
   });
 
   // Calculate threat statistics
