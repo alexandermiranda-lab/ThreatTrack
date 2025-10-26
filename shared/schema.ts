@@ -506,6 +506,192 @@ export const investigationAnalyses = pgTable("investigation_analyses", {
   addedAt: timestamp("added_at").notNull().defaultNow(),
 });
 
+// Investigation Evidence - documents, notes, images, links supporting an investigation
+export const evidenceTypeEnum = ["video_analysis", "document", "note", "image", "link", "community_analysis"] as const;
+export type EvidenceType = typeof evidenceTypeEnum[number];
+
+export const investigationEvidence = pgTable("investigation_evidence", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  investigationId: varchar("investigation_id").notNull().references(() => investigations.id, { onDelete: 'cascade' }),
+  type: text("type").notNull(), // 'video_analysis', 'document', 'note', 'image', 'link', 'community_analysis'
+  
+  // References to different evidence types
+  analysisId: varchar("analysis_id").references(() => videoAnalyses.id, { onDelete: 'set null' }), // for video_analysis type
+  communityAnalysisId: varchar("community_analysis_id").references(() => communityAnalysisShares.id, { onDelete: 'set null' }), // for community_analysis type
+  
+  // For documents/images
+  fileUrl: text("file_url"), // object storage URL
+  fileName: text("file_name"),
+  fileSize: integer("file_size"), // in bytes
+  mimeType: text("mime_type"),
+  
+  // For notes
+  content: text("content"), // note content or link URL or description
+  
+  // Metadata
+  title: text("title").notNull(),
+  description: text("description"),
+  tags: jsonb("tags").default(sql`'[]'::jsonb`),
+  
+  addedBy: varchar("added_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Investigation Templates - pre-defined investigation methodologies
+export const investigationTemplates = pgTable("investigation_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(), // 'surveillance_detection', 'pattern_analysis', 'network_mapping', 'threat_assessment', 'custom'
+  
+  // Template configuration
+  defaultPhases: jsonb("default_phases").notNull(), // array of phase definitions with tasks
+  defaultTactics: jsonb("default_tactics").notNull(), // array of counter-intelligence tactics to apply
+  requiredEvidence: jsonb("required_evidence").default(sql`'[]'::jsonb`), // types of evidence typically needed
+  
+  // Metadata
+  icon: text("icon"), // icon identifier for UI
+  isPublic: boolean("is_public").notNull().default(true), // available to all users
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Investigation Phases - workflow tracking for investigations
+export const phaseStatusEnum = ["pending", "in_progress", "completed", "skipped"] as const;
+export type PhaseStatus = typeof phaseStatusEnum[number];
+
+export const investigationPhases = pgTable("investigation_phases", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  investigationId: varchar("investigation_id").notNull().references(() => investigations.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  description: text("description"),
+  order: integer("order").notNull(), // phase sequence number
+  status: text("status").notNull().default('pending'), // 'pending', 'in_progress', 'completed', 'skipped'
+  
+  // Phase tasks/checklist
+  tasks: jsonb("tasks").default(sql`'[]'::jsonb`), // array of {id, description, completed, notes}
+  
+  // Phase results
+  findings: text("findings"),
+  notes: text("notes"),
+  
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Investigation Tactics - specific counter-intelligence tactics applied
+export const investigationTactics = pgTable("investigation_tactics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  investigationId: varchar("investigation_id").notNull().references(() => investigations.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(),
+  category: text("category").notNull(), // 'surveillance_detection', 'pattern_analysis', 'network_mapping', 'behavioral_analysis', 'custom'
+  description: text("description"),
+  
+  // Tactic application details
+  methodology: text("methodology"), // how the tactic was/will be applied
+  findings: text("findings"), // results from applying the tactic
+  effectiveness: text("effectiveness"), // 'very_effective', 'effective', 'somewhat_effective', 'not_effective'
+  
+  appliedAt: timestamp("applied_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Community Memberships - user opt-in for community participation
+export const communityRoleEnum = ["observer", "contributor", "validator"] as const;
+export type CommunityRole = typeof communityRoleEnum[number];
+
+export const communityMemberships = pgTable("community_memberships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  role: text("role").notNull().default('observer'), // 'observer', 'contributor', 'validator'
+  
+  // Opt-in status
+  isActive: boolean("is_active").notNull().default(true),
+  joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  leftAt: timestamp("left_at"), // null if active, set when user opts out
+  
+  // Contribution stats (denormalized for performance)
+  analysesShared: integer("analyses_shared").notNull().default(0),
+  threatsValidated: integer("threats_validated").notNull().default(0),
+  investigationsShared: integer("investigations_shared").notNull().default(0),
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Community Preferences - granular privacy controls for data sharing
+export const communityPreferences = pgTable("community_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  
+  // Sharing preferences
+  shareAnalysesAutomatically: boolean("share_analyses_automatically").notNull().default(false), // auto-share finalized analyses
+  shareThreats: boolean("share_threats").notNull().default(true), // contribute to threat registry
+  shareValidations: boolean("share_validations").notNull().default(true), // share threat validations
+  shareInvestigations: boolean("share_investigations").notNull().default(false), // share investigations
+  
+  // Privacy controls
+  anonymizeContributions: boolean("anonymize_contributions").notNull().default(false), // hide user identity on public contributions
+  allowReferences: boolean("allow_references").notNull().default(true), // allow others to reference your analyses
+  requireAttribution: boolean("require_attribution").notNull().default(true), // require attribution when referenced
+  
+  // Notification preferences
+  notifyOnReference: boolean("notify_on_reference").notNull().default(true), // notify when someone references your analysis
+  notifyOnValidation: boolean("notify_on_validation").notNull().default(false), // notify on threat validation activities
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Consent Audits - GDPR-style tracking of consent changes
+export const consentAudits = pgTable("consent_audits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  action: text("action").notNull(), // 'joined_community', 'left_community', 'updated_preferences', 'revoked_consent', 'granted_consent'
+  
+  // What changed
+  previousState: jsonb("previous_state"), // previous preference values
+  newState: jsonb("new_state"), // new preference values
+  
+  // Metadata
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Community Metrics - aggregate statistics for community dashboard
+export const communityMetrics = pgTable("community_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Member stats
+  totalMembers: integer("total_members").notNull().default(0),
+  activeMembers: integer("active_members").notNull().default(0), // members active in last 30 days
+  observers: integer("observers").notNull().default(0),
+  contributors: integer("contributors").notNull().default(0),
+  validators: integer("validators").notNull().default(0),
+  
+  // Contribution stats
+  totalAnalysesShared: integer("total_analyses_shared").notNull().default(0),
+  totalThreatsValidated: integer("total_threats_validated").notNull().default(0),
+  totalInvestigationsShared: integer("total_investigations_shared").notNull().default(0),
+  
+  // Engagement stats
+  analysesViewedToday: integer("analyses_viewed_today").notNull().default(0),
+  analysesViewedThisWeek: integer("analyses_viewed_this_week").notNull().default(0),
+  analysesViewedThisMonth: integer("analyses_viewed_this_month").notNull().default(0),
+  
+  // Metadata
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  calculatedAt: timestamp("calculated_at").notNull().defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   subscriptions: many(userSubscriptions),
@@ -906,6 +1092,91 @@ export const insertInvestigationAnalysisSchema = createInsertSchema(investigatio
   addedAt: true,
 });
 
+export const insertInvestigationEvidenceSchema = createInsertSchema(investigationEvidence).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateInvestigationEvidenceSchema = createInsertSchema(investigationEvidence).pick({
+  title: true,
+  description: true,
+  content: true,
+  tags: true,
+}).partial();
+
+export const insertInvestigationTemplateSchema = createInsertSchema(investigationTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertInvestigationPhaseSchema = createInsertSchema(investigationPhases).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  startedAt: true,
+  completedAt: true,
+});
+
+export const updateInvestigationPhaseSchema = createInsertSchema(investigationPhases).pick({
+  status: true,
+  tasks: true,
+  findings: true,
+  notes: true,
+}).partial();
+
+export const insertInvestigationTacticSchema = createInsertSchema(investigationTactics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  appliedAt: true,
+});
+
+export const insertCommunityMembershipSchema = createInsertSchema(communityMemberships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  joinedAt: true,
+  leftAt: true,
+  analysesShared: true,
+  threatsValidated: true,
+  investigationsShared: true,
+});
+
+export const updateCommunityMembershipSchema = createInsertSchema(communityMemberships).pick({
+  role: true,
+  isActive: true,
+}).partial();
+
+export const insertCommunityPreferencesSchema = createInsertSchema(communityPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateCommunityPreferencesSchema = createInsertSchema(communityPreferences).pick({
+  shareAnalysesAutomatically: true,
+  shareThreats: true,
+  shareValidations: true,
+  shareInvestigations: true,
+  anonymizeContributions: true,
+  allowReferences: true,
+  requireAttribution: true,
+  notifyOnReference: true,
+  notifyOnValidation: true,
+}).partial();
+
+export const insertConsentAuditSchema = createInsertSchema(consentAudits).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertCommunityMetricsSchema = createInsertSchema(communityMetrics).omit({
+  id: true,
+  calculatedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
@@ -997,6 +1268,34 @@ export type UpdateInvestigation = z.infer<typeof updateInvestigationSchema>;
 
 export type InvestigationAnalysis = typeof investigationAnalyses.$inferSelect;
 export type InsertInvestigationAnalysis = z.infer<typeof insertInvestigationAnalysisSchema>;
+
+export type InvestigationEvidence = typeof investigationEvidence.$inferSelect;
+export type InsertInvestigationEvidence = z.infer<typeof insertInvestigationEvidenceSchema>;
+export type UpdateInvestigationEvidence = z.infer<typeof updateInvestigationEvidenceSchema>;
+
+export type InvestigationTemplate = typeof investigationTemplates.$inferSelect;
+export type InsertInvestigationTemplate = z.infer<typeof insertInvestigationTemplateSchema>;
+
+export type InvestigationPhase = typeof investigationPhases.$inferSelect;
+export type InsertInvestigationPhase = z.infer<typeof insertInvestigationPhaseSchema>;
+export type UpdateInvestigationPhase = z.infer<typeof updateInvestigationPhaseSchema>;
+
+export type InvestigationTactic = typeof investigationTactics.$inferSelect;
+export type InsertInvestigationTactic = z.infer<typeof insertInvestigationTacticSchema>;
+
+export type CommunityMembership = typeof communityMemberships.$inferSelect;
+export type InsertCommunityMembership = z.infer<typeof insertCommunityMembershipSchema>;
+export type UpdateCommunityMembership = z.infer<typeof updateCommunityMembershipSchema>;
+
+export type CommunityPreferences = typeof communityPreferences.$inferSelect;
+export type InsertCommunityPreferences = z.infer<typeof insertCommunityPreferencesSchema>;
+export type UpdateCommunityPreferences = z.infer<typeof updateCommunityPreferencesSchema>;
+
+export type ConsentAudit = typeof consentAudits.$inferSelect;
+export type InsertConsentAudit = z.infer<typeof insertConsentAuditSchema>;
+
+export type CommunityMetrics = typeof communityMetrics.$inferSelect;
+export type InsertCommunityMetrics = z.infer<typeof insertCommunityMetricsSchema>;
 
 // Complex types for API responses
 export type InvestigationWithAnalyses = Investigation & {
