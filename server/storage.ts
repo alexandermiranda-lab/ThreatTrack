@@ -79,7 +79,7 @@ import {
   investigationAnalyses,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -1377,6 +1377,116 @@ export class DatabaseStorage implements IStorage {
       .from(threatRegistryAppearances)
       .where(eq(threatRegistryAppearances.registryId, registryId))
       .orderBy(desc(threatRegistryAppearances.detectionTimestamp));
+  }
+
+  // Aggregate Threats from User Analyses (Dynamic Threat View)
+  async getAggregatedThreatsFromAnalyses(userId: string): Promise<any[]> {
+    // Get all completed analyses for the user
+    const analyses = await db
+      .select()
+      .from(videoAnalyses)
+      .where(and(
+        eq(videoAnalyses.userId, userId),
+        eq(videoAnalyses.status, 'completed')
+      ));
+
+    if (analyses.length === 0) {
+      return [];
+    }
+
+    const analysisIds = analyses.map(a => a.id);
+
+    // Get all detected vehicles with plates for these analyses
+    const vehicles = await db
+      .select({
+        vehicle: detectedVehicles,
+        plate: licensePlates,
+        analysis: videoAnalyses,
+      })
+      .from(detectedVehicles)
+      .leftJoin(licensePlates, eq(licensePlates.vehicleId, detectedVehicles.id))
+      .leftJoin(videoAnalyses, eq(videoAnalyses.id, detectedVehicles.analysisId))
+      .where(inArray(detectedVehicles.analysisId, analysisIds));
+
+    // Group by license plate
+    const plateGroups = new Map<string, any[]>();
+    vehicles.forEach((v) => {
+      if (v.plate?.plateNumber) {
+        const key = v.plate.plateNumber;
+        if (!plateGroups.has(key)) {
+          plateGroups.set(key, []);
+        }
+        plateGroups.get(key)!.push(v);
+      }
+    });
+
+    // Build aggregated threat data
+    const threats: any[] = [];
+    plateGroups.forEach((groupVehicles, plateNumber) => {
+      // Only show vehicles that appear more than once (potential threats)
+      if (groupVehicles.length < 2) return;
+
+      const sortedVehicles = groupVehicles.sort((a, b) => a.vehicle.timestamp - b.vehicle.timestamp);
+      const firstVehicle = sortedVehicles[0];
+      const lastVehicle = sortedVehicles[sortedVehicles.length - 1];
+
+      // Get unique analyses this vehicle appears in
+      const analysisAppearances = new Map<string, any>();
+      groupVehicles.forEach(v => {
+        if (v.analysis) {
+          if (!analysisAppearances.has(v.analysis.id)) {
+            analysisAppearances.set(v.analysis.id, {
+              analysisId: v.analysis.id,
+              filename: v.analysis.filename,
+              recordedAt: v.analysis.recordedAt,
+              locationName: v.analysis.locationName,
+              appearances: [],
+            });
+          }
+          analysisAppearances.get(v.analysis.id)!.appearances.push({
+            timestamp: v.vehicle.timestamp,
+            vehicleId: v.vehicle.id,
+            thumbnailUrl: v.vehicle.thumbnailUrl,
+            confidence: v.vehicle.confidence,
+          });
+        }
+      });
+
+      // Calculate threat level
+      let threatLevel: 'critical' | 'high' | 'medium' = 'medium';
+      const appearanceCount = groupVehicles.length;
+      const uniqueAnalysisCount = analysisAppearances.size;
+
+      if (uniqueAnalysisCount >= 3 || appearanceCount >= 5) {
+        threatLevel = 'critical';
+      } else if (uniqueAnalysisCount >= 2 || appearanceCount >= 3) {
+        threatLevel = 'high';
+      }
+
+      threats.push({
+        plateNumber,
+        vehicleType: firstVehicle.vehicle.vehicleType,
+        vehicleModel: firstVehicle.vehicle.vehicleModel,
+        color: firstVehicle.vehicle.color,
+        totalAppearances: appearanceCount,
+        uniqueAnalyses: uniqueAnalysisCount,
+        threatLevel,
+        firstSeen: firstVehicle.analysis?.uploadedAt || firstVehicle.analysis?.recordedAt,
+        lastSeen: lastVehicle.analysis?.uploadedAt || lastVehicle.analysis?.recordedAt,
+        analyses: Array.from(analysisAppearances.values()),
+      });
+    });
+
+    // Sort by threat level (critical first) then by appearances
+    threats.sort((a, b) => {
+      const levelOrder: Record<string, number> = { critical: 0, high: 1, medium: 2 };
+      if (levelOrder[a.threatLevel] !== levelOrder[b.threatLevel]) {
+        return levelOrder[a.threatLevel] - levelOrder[b.threatLevel];
+      }
+      return b.totalAppearances - a.totalAppearances;
+    });
+
+    return threats;
   }
 
   // Status Tags (User-Defined Workflow Status)

@@ -47,6 +47,8 @@ The database schema includes tables for users, subscription plans, video analyse
 
 **Custom Investigation System:** Users can create custom investigations to track specific threats across multiple video analyses with advanced filtering and correlation. This includes target tracking (license plate, vehicle description), multi-analysis correlation, advanced temporal and spatial filtering, priority management, status tracking, and findings documentation.
 
+**Dynamic Threat Aggregation System:** The Threat Registry page (`/threats`) displays a dynamic, read-only view of aggregated threat data from all user video analyses. The system automatically groups detected vehicles by license plate across all analyses, calculates threat levels based on appearance frequency (1 appearance = low, 2-3 = medium, 4-5 = high, 6+ = critical), and tracks which analyses each threat appears in. This replaces the previous manual threat registry with real-time data that automatically updates as new videos are analyzed. The aggregation is implemented via `getAggregatedThreatsFromAnalyses()` in storage and exposed through the `/api/threats/aggregated` endpoint.
+
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.
 - **GPT-4 Vision**: Via Replit AI Integrations for AI-powered analysis.

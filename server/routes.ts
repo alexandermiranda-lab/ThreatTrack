@@ -2936,6 +2936,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // THREAT REGISTRY ROUTES
   // ============================================================================
 
+  // Get aggregated threats from user's analyses (dynamic view)
+  app.get("/api/threats/aggregated", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let userId: string;
+      if (req.user?.claims?.sub) {
+        userId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        userId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const threats = await storage.getAggregatedThreatsFromAnalyses(userId);
+      res.json(threats);
+    } catch (error) {
+      console.error("Error fetching aggregated threats:", error);
+      res.status(500).json({ error: "Failed to fetch aggregated threats" });
+    }
+  });
+
   // Get all threat registry entries (all users can view)
   app.get("/api/threat-registry", isAuthenticatedCombined, async (req: any, res) => {
     try {

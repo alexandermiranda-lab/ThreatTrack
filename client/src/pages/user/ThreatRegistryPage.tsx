@@ -48,11 +48,30 @@ import type { ThreatRegistryWithAppearances } from "@shared/schema";
 import { Link } from "wouter";
 import { format } from "date-fns";
 
+// Aggregated threat data from multiple analyses
+interface AggregatedThreat {
+  plateNumber: string;
+  vehicleType?: string;
+  vehicleModel?: string;
+  color?: string;
+  threatLevel: string;
+  totalAppearances: number;
+  uniqueAnalyses: number;
+  firstSeen: string;
+  lastSeen: string;
+  analyses: Array<{
+    analysisId: string;
+    filename: string;
+    locationName?: string;
+    appearances: number;
+  }>;
+}
+
 const STATUS_OPTIONS = [
-  { value: "active", label: "Active", variant: "destructive" as const },
-  { value: "monitoring", label: "Monitoring", variant: "default" as const },
-  { value: "resolved", label: "Resolved", variant: "secondary" as const },
-  { value: "archived", label: "Archived", variant: "outline" as const },
+  { value: "critical", label: "Critical", variant: "destructive" as const },
+  { value: "high", label: "High", variant: "default" as const },
+  { value: "medium", label: "Medium", variant: "secondary" as const },
+  { value: "low", label: "Low", variant: "outline" as const },
 ];
 
 const PRIORITY_OPTIONS = [
@@ -66,117 +85,31 @@ export default function ThreatRegistryPage() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [selectedEntry, setSelectedEntry] = useState<ThreatRegistryWithAppearances | null>(null);
+  const [selectedEntry, setSelectedEntry] = useState<AggregatedThreat | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editForm, setEditForm] = useState({
-    registryStatus: "",
-    priority: "",
-    notes: "",
-    assignedTo: "",
-  });
 
-  // Fetch all threat registry entries
-  const { data: registryEntries, isLoading } = useQuery<ThreatRegistryWithAppearances[]>({
-    queryKey: ["/api/threat-registry"],
-  });
-
-  // Update threat registry entry mutation
-  const updateEntryMutation = useMutation({
-    mutationFn: async (data: { id: string; updates: any }) => {
-      return apiRequest(`/api/threat-registry/${data.id}`, "PATCH", data.updates);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/threat-registry"] });
-      toast({
-        title: "Success",
-        description: "Threat registry entry updated successfully",
-      });
-      setEditDialogOpen(false);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to update threat registry entry",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Delete threat registry entry mutation
-  const deleteEntryMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return apiRequest(`/api/threat-registry/${id}`, "DELETE");
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/threat-registry"] });
-      toast({
-        title: "Success",
-        description: "Threat registry entry deleted successfully",
-      });
-      setDetailDialogOpen(false);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to delete threat registry entry",
-        variant: "destructive",
-      });
-    },
+  // Fetch aggregated threats from user's analyses
+  const { data: registryEntries, isLoading } = useQuery<AggregatedThreat[]>({
+    queryKey: ["/api/threats/aggregated"],
   });
 
   // Filter entries
   const filteredEntries = registryEntries?.filter(entry => {
+    const searchLower = searchQuery.toLowerCase();
     const matchesSearch = 
-      entry.plateNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      entry.vehicleMake?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      entry.vehicleModel?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      entry.notes?.toLowerCase().includes(searchQuery.toLowerCase());
+      (entry.plateNumber || "").toLowerCase().includes(searchLower) ||
+      (entry.vehicleType || "").toLowerCase().includes(searchLower) ||
+      (entry.vehicleModel || "").toLowerCase().includes(searchLower) ||
+      (entry.color || "").toLowerCase().includes(searchLower);
     
-    const matchesStatus = statusFilter === "all" || entry.registryStatus === statusFilter;
+    const matchesStatus = statusFilter === "all" || entry.threatLevel === statusFilter;
     
     return matchesSearch && matchesStatus;
   }) || [];
 
-  const handleViewDetails = (entry: ThreatRegistryWithAppearances) => {
+  const handleViewDetails = (entry: AggregatedThreat) => {
     setSelectedEntry(entry);
     setDetailDialogOpen(true);
-  };
-
-  const handleEditEntry = (entry: ThreatRegistryWithAppearances) => {
-    setSelectedEntry(entry);
-    setEditForm({
-      registryStatus: entry.registryStatus || "active",
-      priority: entry.priority || "medium",
-      notes: entry.notes || "",
-      assignedTo: entry.assignedTo || "",
-    });
-    setEditDialogOpen(true);
-  };
-
-  const handleUpdateEntry = () => {
-    if (!selectedEntry) return;
-    
-    // Filter out empty strings to avoid FK constraint violations
-    const updates: any = {
-      registryStatus: editForm.registryStatus,
-      priority: editForm.priority,
-      notes: editForm.notes || undefined,
-      assignedTo: editForm.assignedTo || undefined,
-    };
-    
-    updateEntryMutation.mutate({
-      id: selectedEntry.id,
-      updates,
-    });
-  };
-
-  const handleDeleteEntry = () => {
-    if (!selectedEntry) return;
-    
-    if (confirm("Are you sure you want to delete this threat registry entry? This action cannot be undone.")) {
-      deleteEntryMutation.mutate(selectedEntry.id);
-    }
   };
 
   const getStatusBadge = (registryStatus: string) => {
@@ -246,13 +179,13 @@ export default function ThreatRegistryPage() {
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="status-filter" data-testid="label-status-filter">Status</Label>
+              <Label htmlFor="status-filter" data-testid="label-status-filter">Threat Level</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger id="status-filter" data-testid="select-status-filter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="all">All Threat Levels</SelectItem>
                   {STATUS_OPTIONS.map(opt => (
                     <SelectItem key={opt.value} value={opt.value}>
                       {opt.label}
@@ -270,20 +203,23 @@ export default function ThreatRegistryPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
-            Registered Threats ({filteredEntries.length})
+            Active Threats ({filteredEntries.length})
           </CardTitle>
           <CardDescription>
-            Comprehensive list of all identified threats and their appearances
+            Vehicles detected across multiple analyses that may pose a threat
           </CardDescription>
         </CardHeader>
         <CardContent>
           {filteredEntries.length === 0 ? (
             <div className="text-center py-12">
-              <AlertTriangle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground" data-testid="text-no-threats">
+              <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2" data-testid="text-no-threats">
+                No Active Threats Detected
+              </h3>
+              <p className="text-muted-foreground">
                 {searchQuery || statusFilter !== "all" 
-                  ? "No threats match your filters"
-                  : "No threats registered yet"}
+                  ? "No threats match your current filters."
+                  : "No vehicles have appeared across multiple analyses yet. Upload and analyze more videos to identify potential threats."}
               </p>
             </div>
           ) : (
@@ -293,65 +229,64 @@ export default function ThreatRegistryPage() {
                   <TableRow>
                     <TableHead>Plate Number</TableHead>
                     <TableHead>Vehicle</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Appearances</TableHead>
+                    <TableHead>Threat Level</TableHead>
+                    <TableHead>Total Appearances</TableHead>
+                    <TableHead>Analyses</TableHead>
                     <TableHead>First Seen</TableHead>
                     <TableHead>Last Seen</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredEntries.map((entry) => (
-                    <TableRow key={entry.id} data-testid={`row-threat-${entry.id}`}>
-                      <TableCell className="font-mono font-semibold" data-testid={`text-plate-${entry.id}`}>
+                  {filteredEntries.map((entry, idx) => (
+                    <TableRow key={entry.plateNumber || idx} data-testid={`row-threat-${idx}`}>
+                      <TableCell className="font-mono font-semibold" data-testid={`text-plate-${idx}`}>
                         {entry.plateNumber || "Unknown"}
                       </TableCell>
-                      <TableCell data-testid={`text-vehicle-${entry.id}`}>
-                        {entry.vehicleMake && entry.vehicleModel
-                          ? `${entry.vehicleMake} ${entry.vehicleModel}`
-                          : entry.vehicleMake || entry.vehicleModel || "Unknown"}
+                      <TableCell data-testid={`text-vehicle-${idx}`}>
+                        <div className="space-y-1">
+                          <div>
+                            {entry.vehicleModel || entry.vehicleType || "Unknown"}
+                          </div>
+                          {entry.color && (
+                            <div className="text-xs text-muted-foreground capitalize">
+                              {entry.color}
+                            </div>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
-                        {getStatusBadge(entry.registryStatus || "active")}
+                        {getStatusBadge(entry.threatLevel)}
                       </TableCell>
-                      <TableCell>
-                        {getPriorityBadge(entry.priority || "medium")}
-                      </TableCell>
-                      <TableCell data-testid={`text-appearances-${entry.id}`}>
+                      <TableCell data-testid={`text-appearances-${idx}`}>
                         <Badge variant="secondary">
-                          {entry.appearances?.length || 0}
+                          {entry.totalAppearances}
                         </Badge>
                       </TableCell>
-                      <TableCell data-testid={`text-first-seen-${entry.id}`}>
-                        {entry.firstSeenAt 
-                          ? format(new Date(entry.firstSeenAt), "MMM d, yyyy")
+                      <TableCell data-testid={`text-analyses-${idx}`}>
+                        <Badge variant="outline">
+                          {entry.uniqueAnalyses} {entry.uniqueAnalyses === 1 ? 'analysis' : 'analyses'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell data-testid={`text-first-seen-${idx}`}>
+                        {entry.firstSeen 
+                          ? format(new Date(entry.firstSeen), "MMM d, yyyy")
                           : "N/A"}
                       </TableCell>
-                      <TableCell data-testid={`text-last-seen-${entry.id}`}>
-                        {entry.lastSeenAt 
-                          ? format(new Date(entry.lastSeenAt), "MMM d, yyyy")
+                      <TableCell data-testid={`text-last-seen-${idx}`}>
+                        {entry.lastSeen 
+                          ? format(new Date(entry.lastSeen), "MMM d, yyyy")
                           : "N/A"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleViewDetails(entry)}
-                            data-testid={`button-view-${entry.id}`}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditEntry(entry)}
-                            data-testid={`button-edit-${entry.id}`}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleViewDetails(entry)}
+                          data-testid={`button-view-${idx}`}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -373,7 +308,7 @@ export default function ThreatRegistryPage() {
                   Threat Details: {selectedEntry.plateNumber}
                 </DialogTitle>
                 <DialogDescription>
-                  Complete information and appearance history
+                  Complete information across all analyses
                 </DialogDescription>
               </DialogHeader>
 
@@ -393,103 +328,95 @@ export default function ThreatRegistryPage() {
                     <div>
                       <Label className="text-muted-foreground">Vehicle</Label>
                       <p data-testid="text-detail-vehicle">
-                        {selectedEntry.vehicleMake && selectedEntry.vehicleModel
-                          ? `${selectedEntry.vehicleMake} ${selectedEntry.vehicleModel}`
-                          : "Unknown"}
+                        {selectedEntry.vehicleModel || selectedEntry.vehicleType || "Unknown"}
+                        {selectedEntry.color && <span className="text-muted-foreground text-sm"> ({selectedEntry.color})</span>}
                       </p>
                     </div>
                     <div>
-                      <Label className="text-muted-foreground">Status</Label>
+                      <Label className="text-muted-foreground">Threat Level</Label>
                       <div className="mt-1">
-                        {getStatusBadge(selectedEntry.registryStatus || "active")}
+                        {getStatusBadge(selectedEntry.threatLevel)}
                       </div>
                     </div>
                     <div>
-                      <Label className="text-muted-foreground">Priority</Label>
-                      <div className="mt-1">
-                        {getPriorityBadge(selectedEntry.priority || "medium")}
-                      </div>
+                      <Label className="text-muted-foreground">Total Appearances</Label>
+                      <p>
+                        <Badge variant="secondary">{selectedEntry.totalAppearances}</Badge>
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">Unique Analyses</Label>
+                      <p>
+                        <Badge variant="outline">{selectedEntry.uniqueAnalyses}</Badge>
+                      </p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">First Seen</Label>
                       <p data-testid="text-detail-first-seen">
-                        {selectedEntry.firstSeenAt 
-                          ? format(new Date(selectedEntry.firstSeenAt), "PPP p")
+                        {selectedEntry.firstSeen 
+                          ? format(new Date(selectedEntry.firstSeen), "PPP p")
                           : "N/A"}
                       </p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">Last Seen</Label>
                       <p data-testid="text-detail-last-seen">
-                        {selectedEntry.lastSeenAt 
-                          ? format(new Date(selectedEntry.lastSeenAt), "PPP p")
+                        {selectedEntry.lastSeen 
+                          ? format(new Date(selectedEntry.lastSeen), "PPP p")
                           : "N/A"}
                       </p>
                     </div>
                   </CardContent>
                 </Card>
 
-                {/* Notes */}
-                {selectedEntry.notes && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg">Investigation Notes</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="whitespace-pre-wrap" data-testid="text-detail-notes">
-                        {selectedEntry.notes}
-                      </p>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Appearances */}
+                {/* Analysis Appearances */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-lg">
-                      Appearance History ({selectedEntry.appearances?.length || 0})
+                      Analysis Appearances ({selectedEntry.analyses?.length || 0})
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {(!selectedEntry.appearances || selectedEntry.appearances.length === 0) ? (
+                    {(!selectedEntry.analyses || selectedEntry.analyses.length === 0) ? (
                       <p className="text-muted-foreground" data-testid="text-no-appearances">
-                        No appearances recorded
+                        No analyses recorded
                       </p>
                     ) : (
                       <div className="space-y-3">
-                        {selectedEntry.appearances.map((appearance, idx) => (
-                          <Card key={appearance.id}>
+                        {selectedEntry.analyses.map((analysis, idx) => (
+                          <Card key={analysis.analysisId}>
                             <CardContent className="pt-4">
-                              <div className="grid grid-cols-2 gap-4">
+                              <div className="grid grid-cols-1 gap-4">
                                 <div>
-                                  <Label className="text-muted-foreground">Detection Time</Label>
-                                  <p className="text-sm" data-testid={`text-appearance-time-${idx}`}>
-                                    {appearance.detectionTimestamp 
-                                      ? format(new Date(appearance.detectionTimestamp), "PPP p")
-                                      : "N/A"}
-                                  </p>
-                                </div>
-                                <div>
-                                  <Label className="text-muted-foreground">Analysis</Label>
-                                  <div className="flex items-center gap-2 mt-1">
-                                    <Link href={`/analysis/${appearance.analysisId}`}>
-                                      <Button variant="ghost" size="sm" data-testid={`button-view-analysis-${idx}`}>
+                                  <div className="flex items-center justify-between mb-2">
+                                    <div>
+                                      <Label className="text-muted-foreground">Analysis</Label>
+                                      <p className="text-sm font-medium" data-testid={`text-appearance-filename-${idx}`}>
+                                        {analysis.filename}
+                                      </p>
+                                    </div>
+                                    <Link href={`/analysis/${analysis.analysisId}`}>
+                                      <Button variant="outline" size="sm" data-testid={`button-view-analysis-${idx}`}>
                                         <ExternalLink className="h-3 w-3 mr-1" />
-                                        View Analysis
+                                        View
                                       </Button>
                                     </Link>
                                   </div>
+                                  {analysis.locationName && (
+                                    <div className="mt-2">
+                                      <p className="text-sm flex items-center gap-1 text-muted-foreground" data-testid={`text-appearance-location-${idx}`}>
+                                        <MapPin className="h-3 w-3" />
+                                        {analysis.locationName}
+                                      </p>
+                                    </div>
+                                  )}
+                                  <div className="mt-2">
+                                    <p className="text-xs text-muted-foreground">
+                                      {analysis.appearances} {analysis.appearances === 1 ? 'appearance' : 'appearances'} in this video
+                                    </p>
+                                  </div>
                                 </div>
                               </div>
-                              {appearance.locationName && (
-                                <div className="mt-3">
-                                  <Label className="text-muted-foreground">Location</Label>
-                                  <p className="text-sm flex items-center gap-1" data-testid={`text-appearance-location-${idx}`}>
-                                    <MapPin className="h-3 w-3" />
-                                    {appearance.locationName}
-                                  </p>
-                                </div>
-                              )}
                             </CardContent>
                           </Card>
                         ))}
@@ -499,119 +426,13 @@ export default function ThreatRegistryPage() {
                 </Card>
               </div>
 
-              <DialogFooter className="flex items-center justify-between">
-                <Button
-                  variant="destructive"
-                  onClick={handleDeleteEntry}
-                  disabled={deleteEntryMutation.isPending}
-                  data-testid="button-delete-entry"
-                >
-                  <Archive className="h-4 w-4 mr-2" />
-                  Delete Entry
-                </Button>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setDetailDialogOpen(false)}
-                    data-testid="button-close-detail"
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setDetailDialogOpen(false);
-                      handleEditEntry(selectedEntry);
-                    }}
-                    data-testid="button-edit-from-detail"
-                  >
-                    <Edit className="h-4 w-4 mr-2" />
-                    Edit
-                  </Button>
-                </div>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent data-testid="dialog-edit">
-          {selectedEntry && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Edit Threat Entry</DialogTitle>
-                <DialogDescription>
-                  Update the status, priority, and investigation notes
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="edit-status" data-testid="label-edit-status">Status</Label>
-                  <Select
-                    value={editForm.registryStatus}
-                    onValueChange={(value) => setEditForm({ ...editForm, registryStatus: value })}
-                  >
-                    <SelectTrigger id="edit-status" data-testid="select-edit-status">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {STATUS_OPTIONS.map(opt => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="edit-priority" data-testid="label-edit-priority">Priority</Label>
-                  <Select
-                    value={editForm.priority}
-                    onValueChange={(value) => setEditForm({ ...editForm, priority: value })}
-                  >
-                    <SelectTrigger id="edit-priority" data-testid="select-edit-priority">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PRIORITY_OPTIONS.map(opt => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="edit-notes" data-testid="label-edit-notes">Investigation Notes</Label>
-                  <Textarea
-                    id="edit-notes"
-                    placeholder="Enter investigation notes, observations, or updates..."
-                    value={editForm.notes}
-                    onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
-                    rows={4}
-                    data-testid="textarea-edit-notes"
-                  />
-                </div>
-              </div>
-
-              <DialogFooter>
+              <DialogFooter className="flex items-center justify-end gap-2">
                 <Button
                   variant="outline"
-                  onClick={() => setEditDialogOpen(false)}
-                  data-testid="button-cancel-edit"
+                  onClick={() => setDetailDialogOpen(false)}
+                  data-testid="button-close-detail"
                 >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleUpdateEntry}
-                  disabled={updateEntryMutation.isPending}
-                  data-testid="button-save-edit"
-                >
-                  {updateEntryMutation.isPending ? "Saving..." : "Save Changes"}
+                  Close
                 </Button>
               </DialogFooter>
             </>
