@@ -21,6 +21,7 @@ import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
 import ThreatsPage from "@/pages/user/ThreatsPage";
 import CommunityPage from "@/pages/user/CommunityPage";
 import CommunitySettingsPage from "@/pages/user/CommunitySettingsPage";
+import CommunityDashboardPage from "@/pages/user/CommunityDashboardPage";
 import InvestigationsPage from "@/pages/user/InvestigationsPage";
 import InvestigationDetailPage from "@/pages/user/InvestigationDetailPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
@@ -73,6 +74,9 @@ function Router() {
       </Route>
       <Route path="/community/settings">
         <UserLayout><CommunitySettingsPage /></UserLayout>
+      </Route>
+      <Route path="/community/dashboard">
+        <UserLayout><CommunityDashboardPage /></UserLayout>
       </Route>
       <Route path="/user/investigations">
         <UserLayout><InvestigationsPage /></UserLayout>

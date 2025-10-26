@@ -184,7 +184,7 @@ export function UserSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={location === "/community" || location === "/community/settings"}
+                  isActive={location === "/community" || location === "/community/settings" || location === "/community/dashboard"}
                   tooltip="Community intelligence program"
                   data-testid="nav-community"
                 >
@@ -201,6 +201,15 @@ export function UserSidebar() {
                       data-testid="nav-community-browse"
                     >
                       <a href="/community">Browse Analyses</a>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                  <SidebarMenuSubItem>
+                    <SidebarMenuSubButton
+                      asChild
+                      isActive={location === "/community/dashboard"}
+                      data-testid="nav-community-dashboard"
+                    >
+                      <a href="/community/dashboard">Dashboard</a>
                     </SidebarMenuSubButton>
                   </SidebarMenuSubItem>
                   <SidebarMenuSubItem>
