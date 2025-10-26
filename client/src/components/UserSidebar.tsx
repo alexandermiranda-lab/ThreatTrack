@@ -67,6 +67,29 @@ const staticNavigationItems = [
     ],
   },
   {
+    title: "Intelligence",
+    items: [
+      {
+        title: "Threat Intelligence",
+        url: "/threats",
+        icon: AlertTriangle,
+        description: "Unified threat intelligence",
+      },
+      {
+        title: "Investigations",
+        url: "/user/investigations",
+        icon: Database,
+        description: "Custom investigation workspace",
+      },
+      {
+        title: "Community",
+        url: "/community",
+        icon: Users,
+        description: "Community intelligence sharing",
+      },
+    ],
+  },
+  {
     title: "Account",
     items: [
       {
