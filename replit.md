@@ -53,15 +53,26 @@ The database schema includes tables for users, subscription plans, video analyse
 
 **Community Intelligence Features:** The platform includes a comprehensive community sharing and collaboration system:
 - **Community Page** (`/community`): Browse publicly shared analyses from other users with search, sorting (recent, popular, referenced), and featured content filtering
-- **Analysis Sharing**: Users can share finalized analyses to the community with custom titles and descriptions
+- **Analysis Sharing**: Users can share finalized analyses to the community with custom titles (200 chars) and descriptions (2000 chars). The sharing dialog pre-populates existing share data for editing, with pending state management to prevent duplicate requests.
 - **Community Engagement**: Upvoting/downvoting system, view tracking, and reference counting for shared analyses
 - **Analysis References**: Users can reference community analyses in their own investigations to leverage collective intelligence
-- **Threat Validation System**: 5-point confidence rubric (1-5 scale) for validating AI-detected threats to improve detection accuracy over time
+- **Threat Validation System**: 5-star rating UI integrated into each vehicle card on analysis detail pages. Users can rate threat confidence from 1-5 (False Positive to Verified Threat) with optional validation notes. Shows "Validated" badge when already validated. Implemented in VehicleGrid component with proper mutation and cache invalidation.
 - **Analysis Versioning**: Re-run analyses to create new versions with improved AI models, track version history, compare versions to measure improvements
-- **Finalization Workflow**: Draft vs finalized status system ensures only quality analyses are shared publicly
+- **Finalization Workflow**: Analysis detail page shows "Draft" or "Finalized" status badges. "Finalize Analysis" button appears when analysis is completed but not finalized. Finalization is required before sharing to community. Implemented with proper state management and toast notifications.
 - **Version Comparison**: Visual diff system showing vehicles added/removed and threat level changes between analysis versions
 
 Database schema additions: `communityAnalysisShares`, `analysisReferences`, `threatValidations`, `analysisVersionComparisons` tables. New fields in `videoAnalyses`: `isDraft`, `isFinalized`, `parentAnalysisId`, `analysisVersion`, `sharedToCommunity`, `communityShareTitle`, `communityShareDescription`. New fields in `detectedVehicles`: `userValidationStatus`, `validatedAt`, `validationNotes`.
+
+**Implementation Status (Oct 26, 2025):**
+- ✅ Database schema complete with all community tables and fields
+- ✅ Backend API endpoints with Zod validation for community sharing, threat validation, and versioning
+- ✅ Storage layer methods for all community operations
+- ✅ Community page UI with search, filters, and public analysis browsing
+- ✅ Threat validation UI with 5-star rating system
+- ✅ Analysis finalization controls with status badges
+- ✅ Community sharing dialog with edit capability and character limits
+- ⏳ Analysis re-run workflow (pending)
+- ⏳ Version comparison UI (pending)
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.

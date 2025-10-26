@@ -49,6 +49,7 @@ import {
   MessageSquare,
   CheckCircle2,
   Lock,
+  RefreshCw,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -167,6 +168,18 @@ export default function AnalysisDetailPage() {
 
   const analysisReviewRequests = myReviewRequests?.filter(request => request.analysisId === id) || [];
 
+  // Fetch version history for this analysis
+  const { data: versionHistory } = useQuery<any[]>({
+    queryKey: ["/api/video-analyses", id, "versions"],
+    enabled: !!id,
+  });
+
+  // Sort versions by version number
+  const sortedVersions = useMemo(() => {
+    if (!versionHistory) return [];
+    return [...versionHistory].sort((a, b) => (a.analysisVersion || 1) - (b.analysisVersion || 1));
+  }, [versionHistory]);
+
   // Pre-populate community share dialog with existing data
   const handleOpenCommunityShareDialog = () => {
     if (analysis?.sharedToCommunity && analysis.communityShareTitle) {
@@ -284,6 +297,46 @@ export default function AnalysisDetailPage() {
     },
   });
 
+  // Version comparison state
+  const [compareDialogOpen, setCompareDialogOpen] = useState(false);
+  const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
+
+  // Fetch comparison data when a version is selected
+  const { data: comparisonData } = useQuery<any>({
+    queryKey: ["/api/video-analyses", id, "compare", compareVersionId],
+    enabled: !!id && !!compareVersionId && compareDialogOpen,
+  });
+
+  // Re-run analysis mutation
+  const [rerunDialogOpen, setRerunDialogOpen] = useState(false);
+  const rerunAnalysisMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Analysis ID is required");
+      
+      return await apiRequest(`/api/video-analyses/${id}/rerun`, "POST", {});
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id, "versions"] });
+      toast({
+        title: "Re-Analysis Started",
+        description: "Creating a new version of this analysis with improved AI models. This may take several minutes.",
+      });
+      setRerunDialogOpen(false);
+      // Navigate to the new analysis
+      if (data?.newAnalysisId) {
+        setLocation(`/analyses/${data.newAnalysisId}`);
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to start re-analysis",
+        variant: "destructive",
+      });
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="w-full min-h-screen flex items-center justify-center">
@@ -352,6 +405,18 @@ export default function AnalysisDetailPage() {
               </div>
             </div>
             <div className="flex gap-2 flex-wrap">
+              {analysis.status === "completed" && (
+                <Button
+                  onClick={() => setRerunDialogOpen(true)}
+                  disabled={rerunAnalysisMutation.isPending}
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-rerun"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  {rerunAnalysisMutation.isPending ? "Re-Running..." : "Re-Run Analysis"}
+                </Button>
+              )}
               {analysis.status === "completed" && !analysis.isFinalized && (
                 <Button
                   onClick={() => finalizeAnalysisMutation.mutate()}
@@ -552,6 +617,83 @@ export default function AnalysisDetailPage() {
                     </Badge>
                   </div>
                 )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Version History */}
+        {sortedVersions && sortedVersions.length > 1 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <RefreshCw className="w-5 h-5 text-primary" />
+                Version History
+              </CardTitle>
+              <CardDescription>
+                This analysis has {sortedVersions.length} versions. Compare versions to see improvements.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {sortedVersions.map((version) => (
+                  <div
+                    key={version.id}
+                    className={`flex items-center justify-between p-4 rounded-lg border ${
+                      version.id === id
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover-elevate cursor-pointer"
+                    }`}
+                    onClick={() => {
+                      if (version.id !== id) {
+                        setLocation(`/analyses/${version.id}`);
+                      }
+                    }}
+                    data-testid={`version-${version.analysisVersion}`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <Badge variant={version.id === id ? "default" : "outline"}>
+                        Version {version.analysisVersion || 1}
+                      </Badge>
+                      <div>
+                        <p className="font-medium">{version.filename}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {format(new Date(version.uploadedAt), "MMM d, yyyy 'at' h:mm a")}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <Badge variant={version.status === "completed" ? "default" : "secondary"}>
+                          {version.status}
+                        </Badge>
+                        {version.status === "completed" && (
+                          <p className="text-sm text-muted-foreground mt-1">
+                            {version.vehicleCount || 0} vehicles detected
+                          </p>
+                        )}
+                      </div>
+                      {version.id === id ? (
+                        <Badge variant="default" className="ml-2">
+                          Current
+                        </Badge>
+                      ) : version.status === "completed" && analysis?.status === "completed" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCompareVersionId(version.id);
+                            setCompareDialogOpen(true);
+                          }}
+                          data-testid={`button-compare-${version.analysisVersion}`}
+                        >
+                          Compare
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -1151,6 +1293,229 @@ export default function AnalysisDetailPage() {
               >
                 {shareToCommunityMutation.isPending ? "Saving..." : (analysis?.sharedToCommunity ? "Update Share" : "Share to Community")}
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Re-Run Analysis Confirmation Dialog */}
+        <Dialog open={rerunDialogOpen} onOpenChange={setRerunDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <RefreshCw className="w-5 h-5 text-primary" />
+                Re-Run Analysis
+              </DialogTitle>
+              <DialogDescription>
+                Create a new version of this analysis with improved AI models
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="rounded-lg border border-border bg-muted/50 p-4">
+                <h4 className="font-medium mb-2">What happens when you re-run?</h4>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-start gap-2">
+                    <RefreshCw className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span>A new analysis version will be created with the latest AI models</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <FileVideo className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span>The original video will be re-analyzed from scratch</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Clock className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span>Processing may take several minutes depending on video length</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Grid3x3 className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span>You can compare the new version with this one to see improvements</span>
+                  </li>
+                </ul>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                The current analysis will remain unchanged. You'll be redirected to the new analysis when it starts processing.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setRerunDialogOpen(false)}
+                disabled={rerunAnalysisMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => rerunAnalysisMutation.mutate()}
+                disabled={rerunAnalysisMutation.isPending}
+                data-testid="button-confirm-rerun"
+              >
+                {rerunAnalysisMutation.isPending ? "Starting..." : "Re-Run Analysis"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Version Comparison Dialog */}
+        <Dialog open={compareDialogOpen} onOpenChange={setCompareDialogOpen}>
+          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Grid3x3 className="w-5 h-5 text-primary" />
+                Version Comparison
+              </DialogTitle>
+              <DialogDescription>
+                Compare detection results between different analysis versions
+              </DialogDescription>
+            </DialogHeader>
+            {comparisonData ? (
+              <div className="space-y-6 py-4">
+                {/* Version Info */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="rounded-lg border border-border bg-muted/50 p-4">
+                    <h4 className="font-medium mb-2">Current Version (v{analysis?.analysisVersion || 1})</h4>
+                    <div className="space-y-1 text-sm">
+                      <p className="text-muted-foreground">
+                        {format(new Date(analysis?.uploadedAt || Date.now()), "MMM d, yyyy 'at' h:mm a")}
+                      </p>
+                      <p className="font-medium">
+                        {comparisonData.currentVersion?.vehicleCount || 0} vehicles detected
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-border bg-muted/50 p-4">
+                    <h4 className="font-medium mb-2">Comparing to Version (v{comparisonData.compareVersion?.analysisVersion || 1})</h4>
+                    <div className="space-y-1 text-sm">
+                      <p className="text-muted-foreground">
+                        {format(new Date(comparisonData.compareVersion?.uploadedAt || Date.now()), "MMM d, yyyy 'at' h:mm a")}
+                      </p>
+                      <p className="font-medium">
+                        {comparisonData.compareVersion?.vehicleCount || 0} vehicles detected
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Key Changes */}
+                <div className="rounded-lg border border-border p-4">
+                  <h4 className="font-medium mb-4">Detection Changes</h4>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-green-600">
+                        +{comparisonData.addedVehicles?.length || 0}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Vehicles Added</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-red-600">
+                        -{comparisonData.removedVehicles?.length || 0}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Vehicles Removed</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-blue-600">
+                        {comparisonData.modifiedVehicles?.length || 0}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Detections Changed</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Added Vehicles */}
+                {comparisonData.addedVehicles && comparisonData.addedVehicles.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <Badge variant="default" className="bg-green-600">
+                        +{comparisonData.addedVehicles.length}
+                      </Badge>
+                      New Detections
+                    </h4>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {comparisonData.addedVehicles.map((vehicle: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border border-green-600/20 bg-green-600/5">
+                          <Car className="w-4 h-4 text-green-600" />
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">{vehicle.type || "Unknown"}</p>
+                            {vehicle.color && <p className="text-xs text-muted-foreground">{vehicle.color}</p>}
+                          </div>
+                          {vehicle.licensePlate && (
+                            <Badge variant="outline">{vehicle.licensePlate}</Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Removed Vehicles */}
+                {comparisonData.removedVehicles && comparisonData.removedVehicles.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <Badge variant="destructive">
+                        -{comparisonData.removedVehicles.length}
+                      </Badge>
+                      Removed Detections
+                    </h4>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {comparisonData.removedVehicles.map((vehicle: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border border-red-600/20 bg-red-600/5">
+                          <Car className="w-4 h-4 text-red-600" />
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">{vehicle.type || "Unknown"}</p>
+                            {vehicle.color && <p className="text-xs text-muted-foreground">{vehicle.color}</p>}
+                          </div>
+                          {vehicle.licensePlate && (
+                            <Badge variant="outline">{vehicle.licensePlate}</Badge>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Modified Vehicles */}
+                {comparisonData.modifiedVehicles && comparisonData.modifiedVehicles.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-medium flex items-center gap-2">
+                      <Badge variant="default" className="bg-blue-600">
+                        {comparisonData.modifiedVehicles.length}
+                      </Badge>
+                      Changed Detections
+                    </h4>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {comparisonData.modifiedVehicles.map((change: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border border-blue-600/20 bg-blue-600/5">
+                          <Car className="w-4 h-4 text-blue-600" />
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">{change.vehicle?.type || "Unknown"}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {change.changes?.join(", ") || "Detection details updated"}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center py-12">
+                <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCompareDialogOpen(false)}>
+                Close
+              </Button>
+              {compareVersionId && (
+                <Button
+                  onClick={() => {
+                    setCompareDialogOpen(false);
+                    setLocation(`/analyses/${compareVersionId}`);
+                  }}
+                  data-testid="button-view-compared-version"
+                >
+                  View Version {comparisonData?.compareVersion?.analysisVersion || ""}
+                </Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
