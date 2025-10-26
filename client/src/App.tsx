@@ -19,6 +19,7 @@ import UploadPage from "@/pages/user/UploadPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
 import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
 import ThreatsPage from "@/pages/user/ThreatsPage";
+import CommunityPage from "@/pages/user/CommunityPage";
 import InvestigationsPage from "@/pages/user/InvestigationsPage";
 import InvestigationDetailPage from "@/pages/user/InvestigationDetailPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
@@ -65,6 +66,9 @@ function Router() {
       </Route>
       <Route path="/threats">
         <UserLayout><ThreatsPage /></UserLayout>
+      </Route>
+      <Route path="/community">
+        <UserLayout><CommunityPage /></UserLayout>
       </Route>
       <Route path="/user/investigations">
         <UserLayout><InvestigationsPage /></UserLayout>

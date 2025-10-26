@@ -51,6 +51,18 @@ The database schema includes tables for users, subscription plans, video analyse
 1. **Threat Registry Tab**: Displays dynamic aggregated threat data from all user video analyses. The system automatically groups detected vehicles by license plate across all analyses, calculates threat levels based on appearance frequency (1 appearance = low, 2-3 = medium, 4-5 = high, 6+ = critical), and tracks which analyses each threat appears in. Implemented via `getAggregatedThreatsFromAnalyses()` in storage and exposed through `/api/threats/aggregated`.
 2. **Analysis Threats Tab**: Shows vehicles appearing multiple times within individual video analyses, allowing users to label threats with custom status tags and notes for investigation tracking. Features real-time search and filtering across both views.
 
+**Community Intelligence Features:** The platform includes a comprehensive community sharing and collaboration system:
+- **Community Page** (`/community`): Browse publicly shared analyses from other users with search, sorting (recent, popular, referenced), and featured content filtering
+- **Analysis Sharing**: Users can share finalized analyses to the community with custom titles and descriptions
+- **Community Engagement**: Upvoting/downvoting system, view tracking, and reference counting for shared analyses
+- **Analysis References**: Users can reference community analyses in their own investigations to leverage collective intelligence
+- **Threat Validation System**: 5-point confidence rubric (1-5 scale) for validating AI-detected threats to improve detection accuracy over time
+- **Analysis Versioning**: Re-run analyses to create new versions with improved AI models, track version history, compare versions to measure improvements
+- **Finalization Workflow**: Draft vs finalized status system ensures only quality analyses are shared publicly
+- **Version Comparison**: Visual diff system showing vehicles added/removed and threat level changes between analysis versions
+
+Database schema additions: `communityAnalysisShares`, `analysisReferences`, `threatValidations`, `analysisVersionComparisons` tables. New fields in `videoAnalyses`: `isDraft`, `isFinalized`, `parentAnalysisId`, `analysisVersion`, `sharedToCommunity`, `communityShareTitle`, `communityShareDescription`. New fields in `detectedVehicles`: `userValidationStatus`, `validatedAt`, `validationNotes`.
+
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.
 - **GPT-4 Vision**: Via Replit AI Integrations for AI-powered analysis.

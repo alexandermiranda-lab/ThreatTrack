@@ -21,6 +21,7 @@ import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { sql, eq, desc } from "drizzle-orm";
 import { users, userSubscriptions, videoAnalyses, detectedVehicles, threatRegistry, auditLogs } from "@shared/schema";
+import { z } from "zod";
 
 // Helper function to get the base URL for file sharing
 function getBaseUrl(): string {
@@ -1936,6 +1937,475 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // COMMUNITY SHARING ROUTES
+  // ============================================================================
+
+  // Get community analyses (public shared analyses)
+  app.get("/api/community/analyses", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string | undefined;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      }
+
+      const { search, sort, featured } = req.query;
+      const analyses = await storage.getCommunityAnalyses({
+        search: search as string,
+        sort: sort as string,
+        featured: featured === 'true',
+        excludeUserId: currentUserId, // Don't show user's own analyses
+      });
+
+      res.json(analyses);
+    } catch (error) {
+      console.error("Error fetching community analyses:", error);
+      res.status(500).json({ error: "Failed to fetch community analyses" });
+    }
+  });
+
+  // Get community analysis details
+  app.get("/api/community/analyses/:id", isAuthenticatedCombined, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const analysis = await storage.getCommunityAnalysisDetails(id);
+
+      if (!analysis) {
+        return res.status(404).json({ error: "Community analysis not found" });
+      }
+
+      // Track view
+      await storage.trackCommunityAnalysisView(id);
+
+      res.json(analysis);
+    } catch (error) {
+      console.error("Error fetching community analysis:", error);
+      res.status(500).json({ error: "Failed to fetch community analysis" });
+    }
+  });
+
+  // Share analysis to community
+  app.post("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+      
+      // Validate request body
+      const shareSchema = z.object({
+        title: z.string().min(1).max(200).optional(),
+        description: z.string().max(2000).optional(),
+      });
+      
+      const validation = shareSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request data", details: validation.error });
+      }
+      
+      const { title, description } = validation.data;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Check if analysis is finalized
+      if (!analysis.isFinalized) {
+        return res.status(400).json({ error: "Only finalized analyses can be shared to community" });
+      }
+
+      const share = await storage.shareAnalysisToCommunity(analysisId, currentUserId, title, description);
+      res.status(201).json(share);
+    } catch (error) {
+      console.error("Error sharing analysis:", error);
+      res.status(500).json({ error: "Failed to share analysis" });
+    }
+  });
+
+  // Unshare analysis from community
+  app.delete("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.unshareAnalysisFromCommunity(analysisId);
+      res.json({ message: "Analysis unshared from community" });
+    } catch (error) {
+      console.error("Error unsharing analysis:", error);
+      res.status(500).json({ error: "Failed to unshare analysis" });
+    }
+  });
+
+  // Vote on community analysis
+  app.post("/api/community/vote/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+      const { vote } = req.body; // 'up' or 'down'
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      if (!['up', 'down'].includes(vote)) {
+        return res.status(400).json({ error: "Invalid vote type" });
+      }
+
+      await storage.voteOnCommunityAnalysis(analysisId, currentUserId, vote);
+      res.json({ message: "Vote recorded" });
+    } catch (error) {
+      console.error("Error voting on analysis:", error);
+      res.status(500).json({ error: "Failed to record vote" });
+    }
+  });
+
+  // Create analysis reference
+  app.post("/api/community/reference", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { sourceAnalysisId, referencedAnalysisId, referenceNotes } = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify source analysis exists and user owns it
+      const sourceAnalysis = await storage.getVideoAnalysis(sourceAnalysisId);
+      if (!sourceAnalysis) {
+        return res.status(404).json({ error: "Source analysis not found" });
+      }
+      if (sourceAnalysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const reference = await storage.createAnalysisReference({
+        sourceAnalysisId,
+        referencedAnalysisId,
+        referencedBy: currentUserId,
+        referenceType: "manual",
+        referenceNotes,
+      });
+
+      res.status(201).json(reference);
+    } catch (error) {
+      console.error("Error creating reference:", error);
+      res.status(500).json({ error: "Failed to create reference" });
+    }
+  });
+
+  // Get analysis references
+  app.get("/api/analyses/:id/references", isAuthenticatedCombined, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const references = await storage.getAnalysisReferences(id);
+      res.json(references);
+    } catch (error) {
+      console.error("Error fetching references:", error);
+      res.status(500).json({ error: "Failed to fetch references" });
+    }
+  });
+
+  // ============================================================================
+  // THREAT VALIDATION ROUTES
+  // ============================================================================
+
+  // Create threat validation
+  app.post("/api/threat-validation", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { vehicleId, validationStatus, confidenceScore, validationNotes } = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = await storage.createThreatValidation({
+        vehicleId,
+        userId: currentUserId,
+        validationStatus,
+        confidenceLevel: confidenceScore,
+        validationNotes,
+      });
+
+      res.status(201).json(validation);
+    } catch (error) {
+      console.error("Error creating validation:", error);
+      res.status(500).json({ error: "Failed to create validation" });
+    }
+  });
+
+  // Get vehicle validations
+  app.get("/api/vehicles/:id/validations", isAuthenticatedCombined, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validations = await storage.getVehicleValidations(id);
+      res.json(validations);
+    } catch (error) {
+      console.error("Error fetching validations:", error);
+      res.status(500).json({ error: "Failed to fetch validations" });
+    }
+  });
+
+  // ============================================================================
+  // ANALYSIS VERSIONING ROUTES
+  // ============================================================================
+
+  // Create new analysis version (re-analyze)
+  app.post("/api/analyses/:id/reanalyze", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id: parentAnalysisId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify parent analysis exists and user owns it
+      const parentAnalysis = await storage.getVideoAnalysis(parentAnalysisId);
+      if (!parentAnalysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (parentAnalysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Create new version with same file
+      const newVersion = await storage.createAnalysisVersion(parentAnalysisId, {
+        userId: currentUserId,
+        filename: parentAnalysis.filename,
+        videoUrl: parentAnalysis.videoUrl,
+        status: "queued",
+        duration: parentAnalysis.duration,
+      });
+
+      res.status(201).json(newVersion);
+    } catch (error) {
+      console.error("Error creating analysis version:", error);
+      res.status(500).json({ error: "Failed to create analysis version" });
+    }
+  });
+
+  // Get analysis versions
+  app.get("/api/analyses/:id/versions", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(id);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const versions = await storage.getAnalysisVersions(id);
+      res.json(versions);
+    } catch (error) {
+      console.error("Error fetching versions:", error);
+      res.status(500).json({ error: "Failed to fetch versions" });
+    }
+  });
+
+  // Finalize analysis
+  app.post("/api/analyses/:id/finalize", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(id);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Check if analysis is completed
+      if (analysis.status !== "completed") {
+        return res.status(400).json({ error: "Only completed analyses can be finalized" });
+      }
+
+      await storage.finalizeAnalysis(id);
+      res.json({ message: "Analysis finalized successfully" });
+    } catch (error) {
+      console.error("Error finalizing analysis:", error);
+      res.status(500).json({ error: "Failed to finalize analysis" });
+    }
+  });
+
+  // Create version comparison
+  app.post("/api/analyses/compare", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { olderVersionId, newerVersionId } = req.body;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify both analyses exist and user owns them
+      const [olderAnalysis, newerAnalysis] = await Promise.all([
+        storage.getVideoAnalysis(olderVersionId),
+        storage.getVideoAnalysis(newerVersionId),
+      ]);
+
+      if (!olderAnalysis || !newerAnalysis) {
+        return res.status(404).json({ error: "One or both analyses not found" });
+      }
+
+      if (olderAnalysis.userId !== currentUserId || newerAnalysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Get vehicles for comparison
+      const [olderVehicles, newerVehicles] = await Promise.all([
+        storage.getVehiclesByAnalysisId(olderVersionId),
+        storage.getVehiclesByAnalysisId(newerVersionId),
+      ]);
+
+      // Calculate differences
+      const vehiclesAdded = newerVehicles.length - olderVehicles.length;
+      const vehiclesRemoved = vehiclesAdded < 0 ? Math.abs(vehiclesAdded) : 0;
+      const vehiclesUnchanged = Math.min(olderVehicles.length, newerVehicles.length);
+
+      // Calculate threats differences
+      const olderThreats = olderVehicles.filter(v => v.threatScore && v.threatScore > 50).length;
+      const newerThreats = newerVehicles.filter(v => v.threatScore && v.threatScore > 50).length;
+      const threatsAdded = Math.max(0, newerThreats - olderThreats);
+      const threatsRemoved = Math.max(0, olderThreats - newerThreats);
+
+      const comparison = await storage.createVersionComparison({
+        olderVersionId,
+        newerVersionId,
+        comparedBy: currentUserId,
+        addedVehicles: vehiclesAdded,
+        removedVehicles: vehiclesRemoved,
+        changedThreatLevels: threatsAdded + threatsRemoved,
+      });
+
+      res.status(201).json(comparison);
+    } catch (error) {
+      console.error("Error creating comparison:", error);
+      res.status(500).json({ error: "Failed to create comparison" });
+    }
+  });
+
+  // Get version comparison
+  app.get("/api/analyses/compare/:olderVersionId/:newerVersionId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { olderVersionId, newerVersionId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify both analyses exist and user owns them
+      const [olderAnalysis, newerAnalysis] = await Promise.all([
+        storage.getVideoAnalysis(olderVersionId),
+        storage.getVideoAnalysis(newerVersionId),
+      ]);
+
+      if (!olderAnalysis || !newerAnalysis) {
+        return res.status(404).json({ error: "One or both analyses not found" });
+      }
+
+      if (olderAnalysis.userId !== currentUserId || newerAnalysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const comparison = await storage.getVersionComparison(olderVersionId, newerVersionId);
+      res.json(comparison);
+    } catch (error) {
+      console.error("Error fetching comparison:", error);
+      res.status(500).json({ error: "Failed to fetch comparison" });
+    }
+  });
+
+  // ============================================================================
   // THREAT MANAGEMENT ROUTES (Admin Only)
   // ============================================================================
 
@@ -3138,161 +3608,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error in video stream endpoint:", error);
       res.status(500).json({ error: "Failed to stream video" });
-    }
-  });
-
-  // ============================================================================
-  // COMMUNITY SHARING ROUTES
-  // ============================================================================
-
-  // Share analysis to community
-  app.post("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
-    try {
-      const { analysisId } = req.params;
-      const { title, description } = req.body;
-      const userId = req.user.id || req.user.claims?.sub;
-
-      // Get the analysis to verify ownership
-      const analysis = await storage.getVideoAnalysis(analysisId);
-      if (!analysis) {
-        return res.status(404).json({ error: "Analysis not found" });
-      }
-
-      // Verify ownership
-      if (analysis.userId !== userId) {
-        return res.status(403).json({ error: "You can only share your own analyses" });
-      }
-
-      // Can only share finalized analyses
-      if (!analysis.isFinalized) {
-        return res.status(400).json({ error: "Only finalized analyses can be shared to the community" });
-      }
-
-      // Share to community
-      const share = await storage.shareAnalysisToCommunity(analysisId, userId, title, description);
-      
-      res.json({ message: "Analysis shared to community successfully", share });
-    } catch (error: any) {
-      console.error("Error sharing analysis to community:", error);
-      res.status(500).json({ error: error.message || "Failed to share analysis" });
-    }
-  });
-
-  // Unshare analysis from community
-  app.delete("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
-    try {
-      const { analysisId } = req.params;
-      const userId = req.user.id || req.user.claims?.sub;
-
-      // Get the analysis to verify ownership
-      const analysis = await storage.getVideoAnalysis(analysisId);
-      if (!analysis) {
-        return res.status(404).json({ error: "Analysis not found" });
-      }
-
-      // Verify ownership
-      if (analysis.userId !== userId) {
-        return res.status(403).json({ error: "You can only unshare your own analyses" });
-      }
-
-      // Unshare from community
-      await storage.unshareAnalysisFromCommunity(analysisId);
-      
-      res.json({ message: "Analysis removed from community successfully" });
-    } catch (error: any) {
-      console.error("Error unsharing analysis from community:", error);
-      res.status(500).json({ error: error.message || "Failed to unshare analysis" });
-    }
-  });
-
-  // Browse all public community analyses
-  app.get("/api/community/analyses", isAuthenticatedCombined, async (req: any, res) => {
-    try {
-      const { search, sort = 'recent', featured } = req.query;
-      const userId = req.user.id || req.user.claims?.sub;
-
-      const analyses = await storage.getCommunityAnalyses({
-        search: search as string,
-        sort: sort as string,
-        featured: featured === 'true',
-        excludeUserId: userId, // don't show user's own analyses
-      });
-      
-      res.json(analyses);
-    } catch (error: any) {
-      console.error("Error fetching community analyses:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch community analyses" });
-    }
-  });
-
-  // Get specific community analysis details
-  app.get("/api/community/analyses/:id", isAuthenticatedCombined, async (req: any, res) => {
-    try {
-      const { id } = req.params;
-      const userId = req.user.id || req.user.claims?.sub;
-
-      const analysis = await storage.getCommunityAnalysisDetails(id);
-      if (!analysis) {
-        return res.status(404).json({ error: "Community analysis not found" });
-      }
-
-      // Track view
-      await storage.trackCommunityAnalysisView(id);
-      
-      res.json(analysis);
-    } catch (error: any) {
-      console.error("Error fetching community analysis details:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch analysis details" });
-    }
-  });
-
-  // Vote on community analysis (upvote/downvote)
-  app.post("/api/community/analyses/:id/vote", isAuthenticatedCombined, async (req: any, res) => {
-    try {
-      const { id } = req.params;
-      const { vote } = req.body; // 'up' or 'down'
-      const userId = req.user.id || req.user.claims?.sub;
-
-      if (!['up', 'down'].includes(vote)) {
-        return res.status(400).json({ error: "Invalid vote type. Must be 'up' or 'down'" });
-      }
-
-      await storage.voteOnCommunityAnalysis(id, userId, vote);
-      
-      res.json({ message: "Vote recorded successfully" });
-    } catch (error: any) {
-      console.error("Error voting on community analysis:", error);
-      res.status(500).json({ error: error.message || "Failed to record vote" });
-    }
-  });
-
-  // Reference/pull data from community analysis
-  app.post("/api/community/analyses/:id/reference", isAuthenticatedCombined, async (req: any, res) => {
-    try {
-      const { id } = req.params;
-      const { sourceAnalysisId, referenceType, extractedData, notes } = req.body;
-      const userId = req.user.id || req.user.claims?.sub;
-
-      // Verify user owns the source analysis
-      const sourceAnalysis = await storage.getVideoAnalysis(sourceAnalysisId);
-      if (!sourceAnalysis || sourceAnalysis.userId !== userId) {
-        return res.status(403).json({ error: "Invalid source analysis" });
-      }
-
-      // Create reference
-      const reference = await storage.createAnalysisReference({
-        sourceAnalysisId,
-        referencedAnalysisId: id,
-        referencedBy: userId,
-        referenceType,
-        extractedData,
-        referenceNotes: notes,
-      });
-      
-      res.json({ message: "Reference created successfully", reference });
-    } catch (error: any) {
-      console.error("Error creating analysis reference:", error);
-      res.status(500).json({ error: error.message || "Failed to create reference" });
     }
   });
 

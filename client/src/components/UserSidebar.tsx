@@ -27,6 +27,7 @@ import {
   Share2,
   AlertTriangle,
   Database,
+  Users,
 } from "lucide-react";
 import type { AnalysisWithVehicles } from "@shared/schema";
 import { useLocation } from "wouter";
@@ -175,6 +176,21 @@ export function UserSidebar() {
                   <a href="/threats" className="flex items-center gap-3">
                     <Shield className="w-4 h-4" />
                     <span>Threat Intelligence</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Community Intelligence */}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location === "/community"}
+                  tooltip="Browse community shared analyses"
+                  data-testid="nav-community"
+                >
+                  <a href="/community" className="flex items-center gap-3">
+                    <Users className="w-4 h-4" />
+                    <span>Community</span>
                   </a>
                 </SidebarMenuButton>
               </SidebarMenuItem>

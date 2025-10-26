@@ -77,6 +77,18 @@ import {
   type InvestigationWithAnalyses,
   investigations,
   investigationAnalyses,
+  communityAnalysisShares,
+  analysisReferences,
+  threatValidations,
+  analysisVersionComparisons,
+  type CommunityAnalysisShare,
+  type InsertCommunityAnalysisShare,
+  type AnalysisReference,
+  type InsertAnalysisReference,
+  type ThreatValidation,
+  type InsertThreatValidation,
+  type AnalysisVersionComparison,
+  type InsertAnalysisVersionComparison,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte, inArray } from "drizzle-orm";
@@ -234,6 +246,30 @@ export interface IStorage {
   addAnalysisToInvestigation(data: InsertInvestigationAnalysis): Promise<InvestigationAnalysis>;
   removeAnalysisFromInvestigation(id: string): Promise<void>;
   getInvestigationAnalyses(investigationId: string): Promise<InvestigationAnalysis[]>;
+
+  // Community Sharing
+  shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string): Promise<CommunityAnalysisShare>;
+  unshareAnalysisFromCommunity(analysisId: string): Promise<void>;
+  getCommunityAnalyses(options: { search?: string; sort?: string; featured?: boolean; excludeUserId?: string }): Promise<(CommunityAnalysisShare & { analysis: AnalysisWithVehicles; sharedByUser: User })[]>;
+  getCommunityAnalysisDetails(analysisId: string): Promise<(CommunityAnalysisShare & { analysis: AnalysisWithVehicles; sharedByUser: User }) | undefined>;
+  trackCommunityAnalysisView(analysisId: string): Promise<void>;
+  voteOnCommunityAnalysis(analysisId: string, userId: string, vote: 'up' | 'down'): Promise<void>;
+  
+  // Analysis References
+  createAnalysisReference(data: InsertAnalysisReference): Promise<AnalysisReference>;
+  getAnalysisReferences(sourceAnalysisId: string): Promise<(AnalysisReference & { referencedAnalysis: AnalysisWithVehicles })[]>;
+  
+  // Threat Validation
+  createThreatValidation(validation: InsertThreatValidation): Promise<ThreatValidation>;
+  getVehicleValidations(vehicleId: string): Promise<ThreatValidation[]>;
+  updateVehicleValidationStatus(vehicleId: string, status: string, notes?: string): Promise<void>;
+  
+  // Analysis Versioning
+  createAnalysisVersion(parentAnalysisId: string, newAnalysis: InsertVideoAnalysis): Promise<VideoAnalysis>;
+  getAnalysisVersions(parentAnalysisId: string): Promise<VideoAnalysis[]>;
+  finalizeAnalysis(analysisId: string): Promise<void>;
+  createVersionComparison(data: InsertAnalysisVersionComparison): Promise<AnalysisVersionComparison>;
+  getVersionComparison(olderVersionId: string, newerVersionId: string): Promise<AnalysisVersionComparison | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1530,6 +1566,307 @@ export class DatabaseStorage implements IStorage {
       .update(statusTags)
       .set({ isActive: false, updatedAt: new Date() })
       .where(eq(statusTags.id, id));
+  }
+
+  // Community Sharing
+  async shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string): Promise<CommunityAnalysisShare> {
+    // Update analysis to mark as shared
+    await db
+      .update(videoAnalyses)
+      .set({
+        sharedToCommunity: true,
+        communityShareTitle: title,
+        communityShareDescription: description,
+      })
+      .where(eq(videoAnalyses.id, analysisId));
+
+    // Create community share record
+    const [share] = await db
+      .insert(communityAnalysisShares)
+      .values({
+        analysisId,
+        sharedBy: userId,
+      })
+      .returning();
+    return share;
+  }
+
+  async unshareAnalysisFromCommunity(analysisId: string): Promise<void> {
+    // Update analysis to mark as not shared
+    await db
+      .update(videoAnalyses)
+      .set({
+        sharedToCommunity: false,
+        communityShareTitle: null,
+        communityShareDescription: null,
+      })
+      .where(eq(videoAnalyses.id, analysisId));
+
+    // Delete community share record
+    await db
+      .delete(communityAnalysisShares)
+      .where(eq(communityAnalysisShares.analysisId, analysisId));
+  }
+
+  async getCommunityAnalyses(options: {
+    search?: string;
+    sort?: string;
+    featured?: boolean;
+    excludeUserId?: string;
+  }): Promise<(CommunityAnalysisShare & { analysis: AnalysisWithVehicles; sharedByUser: User })[]> {
+    // Build query
+    let query = db
+      .select()
+      .from(communityAnalysisShares)
+      .leftJoin(videoAnalyses, eq(communityAnalysisShares.analysisId, videoAnalyses.id))
+      .leftJoin(users, eq(communityAnalysisShares.sharedBy, users.id));
+
+    // Apply filters
+    const conditions: any[] = [eq(videoAnalyses.sharedToCommunity, true)];
+    
+    if (options.featured) {
+      conditions.push(eq(communityAnalysisShares.isFeatured, true));
+    }
+    
+    if (options.excludeUserId) {
+      conditions.push(sql`${videoAnalyses.userId} != ${options.excludeUserId}`);
+    }
+
+    const results = await query.where(and(...conditions));
+
+    // Get vehicles for each analysis
+    const analysisIds = results.map(r => r.video_analyses?.id).filter(Boolean) as string[];
+    const vehiclesWithPlates = await this.getBulkVehiclesWithPlates(analysisIds);
+
+    return results.map(r => ({
+      ...r.community_analysis_shares!,
+      analysis: {
+        ...r.video_analyses!,
+        vehicles: vehiclesWithPlates[r.video_analyses!.id] || [],
+      } as AnalysisWithVehicles,
+      sharedByUser: r.users!,
+    }));
+  }
+
+  async getCommunityAnalysisDetails(analysisId: string): Promise<(CommunityAnalysisShare & { analysis: AnalysisWithVehicles; sharedByUser: User }) | undefined> {
+    const [result] = await db
+      .select()
+      .from(communityAnalysisShares)
+      .leftJoin(videoAnalyses, eq(communityAnalysisShares.analysisId, videoAnalyses.id))
+      .leftJoin(users, eq(communityAnalysisShares.sharedBy, users.id))
+      .where(eq(communityAnalysisShares.analysisId, analysisId));
+
+    if (!result) return undefined;
+
+    const vehicles = await this.getVehiclesByAnalysisId(analysisId);
+
+    return {
+      ...result.community_analysis_shares!,
+      analysis: {
+        ...result.video_analyses!,
+        vehicles,
+      } as AnalysisWithVehicles,
+      sharedByUser: result.users!,
+    };
+  }
+
+  async trackCommunityAnalysisView(analysisId: string): Promise<void> {
+    await db
+      .update(communityAnalysisShares)
+      .set({
+        viewCount: sql`${communityAnalysisShares.viewCount} + 1`,
+        lastViewedAt: new Date(),
+      })
+      .where(eq(communityAnalysisShares.analysisId, analysisId));
+  }
+
+  async voteOnCommunityAnalysis(analysisId: string, userId: string, vote: 'up' | 'down'): Promise<void> {
+    const field = vote === 'up' ? communityAnalysisShares.upvotes : communityAnalysisShares.downvotes;
+    await db
+      .update(communityAnalysisShares)
+      .set({
+        [vote === 'up' ? 'upvotes' : 'downvotes']: sql`${field} + 1`,
+      })
+      .where(eq(communityAnalysisShares.analysisId, analysisId));
+  }
+
+  // Analysis References
+  async createAnalysisReference(data: InsertAnalysisReference): Promise<AnalysisReference> {
+    const [reference] = await db
+      .insert(analysisReferences)
+      .values(data)
+      .returning();
+
+    // Increment reference count on community share
+    await db
+      .update(communityAnalysisShares)
+      .set({
+        referenceCount: sql`${communityAnalysisShares.referenceCount} + 1`,
+      })
+      .where(eq(communityAnalysisShares.analysisId, data.referencedAnalysisId));
+
+    return reference;
+  }
+
+  async getAnalysisReferences(sourceAnalysisId: string): Promise<(AnalysisReference & { referencedAnalysis: AnalysisWithVehicles })[]> {
+    const references = await db
+      .select()
+      .from(analysisReferences)
+      .where(eq(analysisReferences.sourceAnalysisId, sourceAnalysisId));
+
+    const results = [];
+    for (const ref of references) {
+      const analysis = await this.getVideoAnalysisWithVehicles(ref.referencedAnalysisId);
+      if (analysis) {
+        results.push({
+          ...ref,
+          referencedAnalysis: analysis,
+        });
+      }
+    }
+    return results;
+  }
+
+  // Threat Validation
+  async createThreatValidation(validation: InsertThreatValidation): Promise<ThreatValidation> {
+    const [created] = await db
+      .insert(threatValidations)
+      .values(validation)
+      .returning();
+
+    // Update vehicle validation status
+    await db
+      .update(detectedVehicles)
+      .set({
+        userValidationStatus: validation.validationStatus,
+        validatedAt: new Date(),
+        validationNotes: validation.validationNotes,
+      })
+      .where(eq(detectedVehicles.id, validation.vehicleId));
+
+    return created;
+  }
+
+  async getVehicleValidations(vehicleId: string): Promise<ThreatValidation[]> {
+    return await db
+      .select()
+      .from(threatValidations)
+      .where(eq(threatValidations.vehicleId, vehicleId))
+      .orderBy(desc(threatValidations.validatedAt));
+  }
+
+  async updateVehicleValidationStatus(vehicleId: string, status: string, notes?: string): Promise<void> {
+    await db
+      .update(detectedVehicles)
+      .set({
+        userValidationStatus: status,
+        validatedAt: new Date(),
+        validationNotes: notes,
+      })
+      .where(eq(detectedVehicles.id, vehicleId));
+  }
+
+  // Analysis Versioning
+  async createAnalysisVersion(parentAnalysisId: string, newAnalysis: InsertVideoAnalysis): Promise<VideoAnalysis> {
+    // Get parent analysis to determine next version number
+    const parent = await this.getVideoAnalysis(parentAnalysisId);
+    if (!parent) {
+      throw new Error("Parent analysis not found");
+    }
+
+    // Get all versions to determine next version number
+    const versions = await db
+      .select()
+      .from(videoAnalyses)
+      .where(eq(videoAnalyses.parentAnalysisId, parentAnalysisId));
+    
+    const nextVersion = versions.length > 0 
+      ? Math.max(...versions.map(v => v.analysisVersion || 1)) + 1 
+      : 2;
+
+    // Create new version
+    const [created] = await db
+      .insert(videoAnalyses)
+      .values({
+        ...newAnalysis,
+        parentAnalysisId,
+        analysisVersion: nextVersion,
+        isDraft: true,
+        isFinalized: false,
+      })
+      .returning();
+
+    return created;
+  }
+
+  async getAnalysisVersions(parentAnalysisId: string): Promise<VideoAnalysis[]> {
+    return await db
+      .select()
+      .from(videoAnalyses)
+      .where(eq(videoAnalyses.parentAnalysisId, parentAnalysisId))
+      .orderBy(desc(videoAnalyses.analysisVersion));
+  }
+
+  async finalizeAnalysis(analysisId: string): Promise<void> {
+    await db
+      .update(videoAnalyses)
+      .set({
+        isDraft: false,
+        isFinalized: true,
+        finalizedAt: new Date(),
+      })
+      .where(eq(videoAnalyses.id, analysisId));
+  }
+
+  async createVersionComparison(data: InsertAnalysisVersionComparison): Promise<AnalysisVersionComparison> {
+    const [comparison] = await db
+      .insert(analysisVersionComparisons)
+      .values(data)
+      .returning();
+    return comparison;
+  }
+
+  async getVersionComparison(olderVersionId: string, newerVersionId: string): Promise<AnalysisVersionComparison | undefined> {
+    const [comparison] = await db
+      .select()
+      .from(analysisVersionComparisons)
+      .where(
+        and(
+          eq(analysisVersionComparisons.olderVersionId, olderVersionId),
+          eq(analysisVersionComparisons.newerVersionId, newerVersionId)
+        )
+      );
+    return comparison;
+  }
+
+  // Helper method to get vehicles with plates in bulk
+  private async getBulkVehiclesWithPlates(analysisIds: string[]): Promise<Record<string, VehicleWithPlates[]>> {
+    if (analysisIds.length === 0) return {};
+
+    const vehicles = await db
+      .select()
+      .from(detectedVehicles)
+      .where(inArray(detectedVehicles.analysisId, analysisIds));
+
+    const vehicleIds = vehicles.map(v => v.id);
+    const plates = vehicleIds.length > 0
+      ? await db.select().from(licensePlates).where(inArray(licensePlates.vehicleId, vehicleIds))
+      : [];
+
+    const result: Record<string, VehicleWithPlates[]> = {};
+    for (const analysisId of analysisIds) {
+      result[analysisId] = [];
+    }
+
+    for (const vehicle of vehicles) {
+      const vehiclePlates = plates.filter(p => p.vehicleId === vehicle.id);
+      result[vehicle.analysisId].push({
+        ...vehicle,
+        plates: vehiclePlates,
+      });
+    }
+
+    return result;
   }
 }
 
