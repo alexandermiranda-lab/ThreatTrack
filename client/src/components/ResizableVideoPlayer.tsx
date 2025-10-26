@@ -41,7 +41,9 @@ export function ResizableVideoPlayer({ analysisId, filename, onClose }: Resizabl
           setIsPlaying(true);
         } catch (error) {
           console.error('Video playback failed:', error);
-          console.error('Video error:', videoRef.current.error);
+          if (videoRef.current?.error) {
+            console.error('Video error:', videoRef.current.error);
+          }
           setIsPlaying(false);
         }
       }
