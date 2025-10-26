@@ -117,9 +117,18 @@ import {
   type InsertConsentAudit,
   type CommunityMetrics,
   type InsertCommunityMetrics,
+  communityCategories,
+  communityPosts,
+  communityComments,
+  communityReactions,
+  communityTags,
+  postTags,
+  communityFlags,
+  moderationLogs,
+  userCommunityReputation,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte, inArray, sql as drizzleSql } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray, sql as drizzleSql, or, asc, like } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -341,6 +350,68 @@ export interface IStorage {
   finalizeAnalysis(analysisId: string): Promise<void>;
   createVersionComparison(data: InsertAnalysisVersionComparison): Promise<AnalysisVersionComparison>;
   getVersionComparison(olderVersionId: string, newerVersionId: string): Promise<AnalysisVersionComparison | undefined>;
+
+  // Community Portal - Categories
+  getCommunityCategories(): Promise<any[]>;
+  getCommunityCategoryById(id: string): Promise<any | null>;
+  createCommunityCategory(data: any): Promise<any>;
+  updateCommunityCategory(id: string, data: any): Promise<void>;
+  deleteCommunityCategory(id: string): Promise<void>;
+
+  // Community Portal - Posts
+  getCommunityPosts(filters: {
+    categoryId?: string;
+    postType?: string;
+    visibility?: string;
+    status?: string;
+    userId?: string;
+    search?: string;
+    sortBy?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<any[]>;
+  getCommunityPostByIdOrSlug(idOrSlug: string, userId?: string): Promise<any | null>;
+  createCommunityPost(data: any): Promise<any>;
+  updateCommunityPost(id: string, data: any): Promise<void>;
+  deleteCommunityPost(id: string): Promise<void>;
+  incrementPostViewCount(id: string): Promise<void>;
+  togglePostPin(id: string, isPinned: boolean): Promise<void>;
+  togglePostLock(id: string, isLocked: boolean): Promise<void>;
+  togglePostFeature(id: string, isFeatured: boolean): Promise<void>;
+  updatePostStatus(id: string, status: string, moderatorId?: string, notes?: string): Promise<void>;
+
+  // Community Portal - Comments
+  getPostComments(postId: string, userId?: string): Promise<any[]>;
+  getCommunityCommentById(id: string): Promise<any | null>;
+  createCommunityComment(data: any): Promise<any>;
+  updateCommunityComment(id: string, data: any): Promise<void>;
+  deleteCommunityComment(id: string): Promise<void>;
+
+  // Community Portal - Reactions
+  toggleCommunityReaction(userId: string, postId: string | null, commentId: string | null, reactionType: string): Promise<void>;
+  getUserPostReaction(userId: string, postId: string): Promise<any | null>;
+  getUserCommentReaction(userId: string, commentId: string): Promise<any | null>;
+
+  // Community Portal - Tags
+  getCommunityTags(): Promise<any[]>;
+  createCommunityTag(data: any): Promise<any>;
+  getPostTags(postId: string): Promise<any[]>;
+  addTagToPost(postId: string, tagId: string): Promise<void>;
+  removeTagFromPost(postId: string, tagId: string): Promise<void>;
+
+  // Community Portal - Moderation
+  getCommunityFlags(filters: { status?: string; postId?: string; commentId?: string; limit?: number; offset?: number }): Promise<any[]>;
+  getCommunityFlagById(id: string): Promise<any | null>;
+  createCommunityFlag(data: any): Promise<any>;
+  reviewCommunityFlag(id: string, reviewerId: string, status: string, notes: string, action?: string): Promise<void>;
+  getModerationLogs(filters: { limit?: number; offset?: number }): Promise<any[]>;
+  createModerationLog(data: any): Promise<any>;
+
+  // Community Portal - Reputation
+  getUserCommunityReputation(userId: string): Promise<any | null>;
+  updateUserCommunityReputation(userId: string, updates: any): Promise<void>;
+  muteCommunityUser(userId: string, mutedUntil: Date, moderatorId: string, reason: string): Promise<void>;
+  banCommunityUser(userId: string, moderatorId: string, reason: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1976,7 +2047,7 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (options.excludeUserId) {
-      conditions.push(sql`${videoAnalyses.userId} != ${options.excludeUserId}`);
+      conditions.push(drizzleSql`${videoAnalyses.userId} != ${options.excludeUserId}`);
     }
 
     const results = await query.where(and(...conditions));
@@ -2021,7 +2092,7 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(communityAnalysisShares)
       .set({
-        viewCount: sql`${communityAnalysisShares.viewCount} + 1`,
+        viewCount: drizzleSql`${communityAnalysisShares.viewCount} + 1`,
         lastViewedAt: new Date(),
       })
       .where(eq(communityAnalysisShares.analysisId, analysisId));
@@ -2032,7 +2103,7 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(communityAnalysisShares)
       .set({
-        [vote === 'up' ? 'upvotes' : 'downvotes']: sql`${field} + 1`,
+        [vote === 'up' ? 'upvotes' : 'downvotes']: drizzleSql`${field} + 1`,
       })
       .where(eq(communityAnalysisShares.analysisId, analysisId));
   }
@@ -2048,7 +2119,7 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(communityAnalysisShares)
       .set({
-        referenceCount: sql`${communityAnalysisShares.referenceCount} + 1`,
+        referenceCount: drizzleSql`${communityAnalysisShares.referenceCount} + 1`,
       })
       .where(eq(communityAnalysisShares.analysisId, data.referencedAnalysisId));
 
@@ -2214,6 +2285,854 @@ export class DatabaseStorage implements IStorage {
     }
 
     return result;
+  }
+
+  // ============================================================================
+  // COMMUNITY PORTAL STORAGE METHODS
+  // ============================================================================
+
+  // Category Methods
+  async getCommunityCategories(): Promise<any[]> {
+    try {
+      return await db
+        .select()
+        .from(communityCategories)
+        .where(eq(communityCategories.isActive, true))
+        .orderBy(asc(communityCategories.sortOrder));
+    } catch (error) {
+      console.error('Error getting community categories:', error);
+      throw error;
+    }
+  }
+
+  async getCommunityCategoryById(id: string): Promise<any | null> {
+    try {
+      const [category] = await db
+        .select()
+        .from(communityCategories)
+        .where(eq(communityCategories.id, id));
+      return category || null;
+    } catch (error) {
+      console.error('Error getting community category by id:', error);
+      throw error;
+    }
+  }
+
+  async createCommunityCategory(data: any): Promise<any> {
+    try {
+      const slug = data.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      const [category] = await db
+        .insert(communityCategories)
+        .values({ ...data, slug })
+        .returning();
+      return category;
+    } catch (error) {
+      console.error('Error creating community category:', error);
+      throw error;
+    }
+  }
+
+  async updateCommunityCategory(id: string, data: any): Promise<void> {
+    try {
+      await db
+        .update(communityCategories)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(communityCategories.id, id));
+    } catch (error) {
+      console.error('Error updating community category:', error);
+      throw error;
+    }
+  }
+
+  async deleteCommunityCategory(id: string): Promise<void> {
+    try {
+      await db.delete(communityCategories).where(eq(communityCategories.id, id));
+    } catch (error) {
+      console.error('Error deleting community category:', error);
+      throw error;
+    }
+  }
+
+  // Post Methods
+  async getCommunityPosts(filters: {
+    categoryId?: string;
+    postType?: string;
+    visibility?: string;
+    status?: string;
+    userId?: string;
+    search?: string;
+    sortBy?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<any[]> {
+    try {
+      let query = db
+        .select({
+          post: communityPosts,
+          author: users,
+          category: communityCategories,
+        })
+        .from(communityPosts)
+        .leftJoin(users, eq(communityPosts.authorId, users.id))
+        .leftJoin(communityCategories, eq(communityPosts.categoryId, communityCategories.id));
+
+      const conditions: any[] = [];
+
+      if (filters.categoryId) {
+        conditions.push(eq(communityPosts.categoryId, filters.categoryId));
+      }
+      if (filters.postType) {
+        conditions.push(eq(communityPosts.postType, filters.postType));
+      }
+      if (filters.visibility) {
+        conditions.push(eq(communityPosts.visibility, filters.visibility));
+      }
+      if (filters.status) {
+        conditions.push(eq(communityPosts.status, filters.status));
+      }
+      if (filters.userId) {
+        conditions.push(eq(communityPosts.authorId, filters.userId));
+      }
+      if (filters.search) {
+        conditions.push(
+          or(
+            like(communityPosts.title, `%${filters.search}%`),
+            like(communityPosts.content, `%${filters.search}%`)
+          )
+        );
+      }
+
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions)) as typeof query;
+      }
+
+      if (filters.sortBy === 'newest') {
+        query = query.orderBy(desc(communityPosts.createdAt)) as typeof query;
+      } else if (filters.sortBy === 'oldest') {
+        query = query.orderBy(asc(communityPosts.createdAt)) as typeof query;
+      } else if (filters.sortBy === 'mostViewed') {
+        query = query.orderBy(desc(communityPosts.viewCount)) as typeof query;
+      } else if (filters.sortBy === 'mostUpvoted') {
+        query = query.orderBy(desc(communityPosts.upvoteCount)) as typeof query;
+      } else {
+        query = query.orderBy(desc(communityPosts.lastActivityAt)) as typeof query;
+      }
+
+      if (filters.limit) {
+        query = query.limit(filters.limit) as typeof query;
+      }
+      if (filters.offset) {
+        query = query.offset(filters.offset) as typeof query;
+      }
+
+      const results = await query;
+      return results.map(r => ({
+        ...r.post,
+        author: r.author,
+        category: r.category,
+      }));
+    } catch (error) {
+      console.error('Error getting community posts:', error);
+      throw error;
+    }
+  }
+
+  async getCommunityPostByIdOrSlug(idOrSlug: string, userId?: string): Promise<any | null> {
+    try {
+      const [result] = await db
+        .select({
+          post: communityPosts,
+          author: users,
+          category: communityCategories,
+        })
+        .from(communityPosts)
+        .leftJoin(users, eq(communityPosts.authorId, users.id))
+        .leftJoin(communityCategories, eq(communityPosts.categoryId, communityCategories.id))
+        .where(or(eq(communityPosts.id, idOrSlug), eq(communityPosts.slug, idOrSlug)));
+
+      if (!result) return null;
+
+      const tags = await this.getPostTags(result.post.id);
+      let userReaction = null;
+      if (userId) {
+        userReaction = await this.getUserPostReaction(userId, result.post.id);
+      }
+
+      return {
+        ...result.post,
+        author: result.author,
+        category: result.category,
+        tags,
+        userReaction,
+      };
+    } catch (error) {
+      console.error('Error getting community post by id or slug:', error);
+      throw error;
+    }
+  }
+
+  async createCommunityPost(data: any): Promise<any> {
+    try {
+      const slug = data.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      const [post] = await db
+        .insert(communityPosts)
+        .values({ ...data, slug })
+        .returning();
+
+      await db
+        .update(communityCategories)
+        .set({ postCount: drizzleSql`${communityCategories.postCount} + 1` })
+        .where(eq(communityCategories.id, data.categoryId));
+
+      return post;
+    } catch (error) {
+      console.error('Error creating community post:', error);
+      throw error;
+    }
+  }
+
+  async updateCommunityPost(id: string, data: any): Promise<void> {
+    try {
+      await db
+        .update(communityPosts)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(communityPosts.id, id));
+    } catch (error) {
+      console.error('Error updating community post:', error);
+      throw error;
+    }
+  }
+
+  async deleteCommunityPost(id: string): Promise<void> {
+    try {
+      const [post] = await db
+        .select()
+        .from(communityPosts)
+        .where(eq(communityPosts.id, id));
+
+      if (post) {
+        await db.delete(communityPosts).where(eq(communityPosts.id, id));
+        await db
+          .update(communityCategories)
+          .set({ postCount: drizzleSql`${communityCategories.postCount} - 1` })
+          .where(eq(communityCategories.id, post.categoryId));
+      }
+    } catch (error) {
+      console.error('Error deleting community post:', error);
+      throw error;
+    }
+  }
+
+  async incrementPostViewCount(id: string): Promise<void> {
+    try {
+      await db
+        .update(communityPosts)
+        .set({ viewCount: drizzleSql`${communityPosts.viewCount} + 1` })
+        .where(eq(communityPosts.id, id));
+    } catch (error) {
+      console.error('Error incrementing post view count:', error);
+      throw error;
+    }
+  }
+
+  async togglePostPin(id: string, isPinned: boolean): Promise<void> {
+    try {
+      await db
+        .update(communityPosts)
+        .set({ isPinned, updatedAt: new Date() })
+        .where(eq(communityPosts.id, id));
+    } catch (error) {
+      console.error('Error toggling post pin:', error);
+      throw error;
+    }
+  }
+
+  async togglePostLock(id: string, isLocked: boolean): Promise<void> {
+    try {
+      await db
+        .update(communityPosts)
+        .set({ isLocked, updatedAt: new Date() })
+        .where(eq(communityPosts.id, id));
+    } catch (error) {
+      console.error('Error toggling post lock:', error);
+      throw error;
+    }
+  }
+
+  async togglePostFeature(id: string, isFeatured: boolean): Promise<void> {
+    try {
+      await db
+        .update(communityPosts)
+        .set({ isFeatured, updatedAt: new Date() })
+        .where(eq(communityPosts.id, id));
+    } catch (error) {
+      console.error('Error toggling post feature:', error);
+      throw error;
+    }
+  }
+
+  async updatePostStatus(id: string, status: string, moderatorId?: string, notes?: string): Promise<void> {
+    try {
+      await db
+        .update(communityPosts)
+        .set({
+          status,
+          moderatedBy: moderatorId || null,
+          moderatedAt: moderatorId ? new Date() : null,
+          moderationNotes: notes || null,
+          updatedAt: new Date(),
+        })
+        .where(eq(communityPosts.id, id));
+    } catch (error) {
+      console.error('Error updating post status:', error);
+      throw error;
+    }
+  }
+
+  // Comment Methods
+  async getPostComments(postId: string, userId?: string): Promise<any[]> {
+    try {
+      const comments = await db
+        .select({
+          comment: communityComments,
+          author: users,
+        })
+        .from(communityComments)
+        .leftJoin(users, eq(communityComments.authorId, users.id))
+        .where(eq(communityComments.postId, postId))
+        .orderBy(asc(communityComments.createdAt));
+
+      const commentsWithReactions = await Promise.all(
+        comments.map(async (c) => {
+          let userReaction = null;
+          if (userId) {
+            userReaction = await this.getUserCommentReaction(userId, c.comment.id);
+          }
+          return {
+            ...c.comment,
+            author: c.author,
+            userReaction,
+          };
+        })
+      );
+
+      return commentsWithReactions;
+    } catch (error) {
+      console.error('Error getting post comments:', error);
+      throw error;
+    }
+  }
+
+  async getCommunityCommentById(id: string): Promise<any | null> {
+    try {
+      const [comment] = await db
+        .select()
+        .from(communityComments)
+        .where(eq(communityComments.id, id));
+      return comment || null;
+    } catch (error) {
+      console.error('Error getting community comment by id:', error);
+      throw error;
+    }
+  }
+
+  async createCommunityComment(data: any): Promise<any> {
+    try {
+      return await db.transaction(async (tx) => {
+        const [comment] = await tx
+          .insert(communityComments)
+          .values(data)
+          .returning();
+
+        await tx
+          .update(communityPosts)
+          .set({
+            commentCount: drizzleSql`${communityPosts.commentCount} + 1`,
+            lastActivityAt: new Date(),
+          })
+          .where(eq(communityPosts.id, data.postId));
+
+        if (data.parentCommentId) {
+          await tx
+            .update(communityComments)
+            .set({ replyCount: drizzleSql`${communityComments.replyCount} + 1` })
+            .where(eq(communityComments.id, data.parentCommentId));
+        }
+
+        return comment;
+      });
+    } catch (error) {
+      console.error('Error creating community comment:', error);
+      throw error;
+    }
+  }
+
+  async updateCommunityComment(id: string, data: any): Promise<void> {
+    try {
+      await db
+        .update(communityComments)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(communityComments.id, id));
+    } catch (error) {
+      console.error('Error updating community comment:', error);
+      throw error;
+    }
+  }
+
+  async deleteCommunityComment(id: string): Promise<void> {
+    try {
+      const [comment] = await db
+        .select()
+        .from(communityComments)
+        .where(eq(communityComments.id, id));
+
+      if (comment) {
+        await db.transaction(async (tx) => {
+          await tx.delete(communityComments).where(eq(communityComments.id, id));
+
+          await tx
+            .update(communityPosts)
+            .set({ commentCount: drizzleSql`${communityPosts.commentCount} - 1` })
+            .where(eq(communityPosts.id, comment.postId));
+
+          if (comment.parentCommentId) {
+            await tx
+              .update(communityComments)
+              .set({ replyCount: drizzleSql`${communityComments.replyCount} - 1` })
+              .where(eq(communityComments.id, comment.parentCommentId));
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Error deleting community comment:', error);
+      throw error;
+    }
+  }
+
+  // Reaction Methods
+  async toggleCommunityReaction(userId: string, postId: string | null, commentId: string | null, reactionType: string): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        const conditions = [eq(communityReactions.userId, userId)];
+        if (postId) {
+          conditions.push(eq(communityReactions.postId, postId));
+        }
+        if (commentId) {
+          conditions.push(eq(communityReactions.commentId, commentId));
+        }
+        
+        const [existing] = await tx
+          .select()
+          .from(communityReactions)
+          .where(and(...conditions));
+
+        if (existing) {
+          if (existing.reactionType === reactionType) {
+            await tx.delete(communityReactions).where(eq(communityReactions.id, existing.id));
+
+            if (postId) {
+              const field = reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+              await tx
+                .update(communityPosts)
+                .set({ [field]: drizzleSql`${communityPosts[field]} - 1` })
+                .where(eq(communityPosts.id, postId));
+            } else if (commentId) {
+              const field = reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+              await tx
+                .update(communityComments)
+                .set({ [field]: drizzleSql`${communityComments[field]} - 1` })
+                .where(eq(communityComments.id, commentId));
+            }
+          } else {
+            await tx
+              .update(communityReactions)
+              .set({ reactionType })
+              .where(eq(communityReactions.id, existing.id));
+
+            if (postId) {
+              const oldField = existing.reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+              const newField = reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+              await tx
+                .update(communityPosts)
+                .set({
+                  [oldField]: drizzleSql`${communityPosts[oldField]} - 1`,
+                  [newField]: drizzleSql`${communityPosts[newField]} + 1`,
+                })
+                .where(eq(communityPosts.id, postId));
+            } else if (commentId) {
+              const oldField = existing.reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+              const newField = reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+              await tx
+                .update(communityComments)
+                .set({
+                  [oldField]: drizzleSql`${communityComments[oldField]} - 1`,
+                  [newField]: drizzleSql`${communityComments[newField]} + 1`,
+                })
+                .where(eq(communityComments.id, commentId));
+            }
+          }
+        } else {
+          await tx
+            .insert(communityReactions)
+            .values({ userId, postId, commentId, reactionType });
+
+          if (postId) {
+            const field = reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+            await tx
+              .update(communityPosts)
+              .set({ [field]: drizzleSql`${communityPosts[field]} + 1` })
+              .where(eq(communityPosts.id, postId));
+          } else if (commentId) {
+            const field = reactionType === 'upvote' ? 'upvoteCount' : 'downvoteCount';
+            await tx
+              .update(communityComments)
+              .set({ [field]: drizzleSql`${communityComments[field]} + 1` })
+              .where(eq(communityComments.id, commentId));
+          }
+        }
+      });
+    } catch (error) {
+      console.error('Error toggling community reaction:', error);
+      throw error;
+    }
+  }
+
+  async getUserPostReaction(userId: string, postId: string): Promise<any | null> {
+    try {
+      const [reaction] = await db
+        .select()
+        .from(communityReactions)
+        .where(and(eq(communityReactions.userId, userId), eq(communityReactions.postId, postId)));
+      return reaction || null;
+    } catch (error) {
+      console.error('Error getting user post reaction:', error);
+      throw error;
+    }
+  }
+
+  async getUserCommentReaction(userId: string, commentId: string): Promise<any | null> {
+    try {
+      const [reaction] = await db
+        .select()
+        .from(communityReactions)
+        .where(and(eq(communityReactions.userId, userId), eq(communityReactions.commentId, commentId)));
+      return reaction || null;
+    } catch (error) {
+      console.error('Error getting user comment reaction:', error);
+      throw error;
+    }
+  }
+
+  // Tag Methods
+  async getCommunityTags(): Promise<any[]> {
+    try {
+      return await db
+        .select()
+        .from(communityTags)
+        .orderBy(desc(communityTags.usageCount));
+    } catch (error) {
+      console.error('Error getting community tags:', error);
+      throw error;
+    }
+  }
+
+  async createCommunityTag(data: any): Promise<any> {
+    try {
+      const slug = data.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      const [tag] = await db
+        .insert(communityTags)
+        .values({ ...data, slug })
+        .returning();
+      return tag;
+    } catch (error) {
+      console.error('Error creating community tag:', error);
+      throw error;
+    }
+  }
+
+  async getPostTags(postId: string): Promise<any[]> {
+    try {
+      const results = await db
+        .select({
+          tag: communityTags,
+        })
+        .from(postTags)
+        .leftJoin(communityTags, eq(postTags.tagId, communityTags.id))
+        .where(eq(postTags.postId, postId));
+
+      return results.map(r => r.tag);
+    } catch (error) {
+      console.error('Error getting post tags:', error);
+      throw error;
+    }
+  }
+
+  async addTagToPost(postId: string, tagId: string): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        await tx.insert(postTags).values({ postId, tagId });
+        await tx
+          .update(communityTags)
+          .set({ usageCount: drizzleSql`${communityTags.usageCount} + 1` })
+          .where(eq(communityTags.id, tagId));
+      });
+    } catch (error) {
+      console.error('Error adding tag to post:', error);
+      throw error;
+    }
+  }
+
+  async removeTagFromPost(postId: string, tagId: string): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        await tx
+          .delete(postTags)
+          .where(and(eq(postTags.postId, postId), eq(postTags.tagId, tagId)));
+        await tx
+          .update(communityTags)
+          .set({ usageCount: drizzleSql`${communityTags.usageCount} - 1` })
+          .where(eq(communityTags.id, tagId));
+      });
+    } catch (error) {
+      console.error('Error removing tag from post:', error);
+      throw error;
+    }
+  }
+
+  // Moderation Methods
+  async getCommunityFlags(filters: { status?: string; postId?: string; commentId?: string; limit?: number; offset?: number }): Promise<any[]> {
+    try {
+      let query = db
+        .select({
+          flag: communityFlags,
+          reporter: users,
+        })
+        .from(communityFlags)
+        .leftJoin(users, eq(communityFlags.reporterId, users.id));
+
+      const conditions: any[] = [];
+      if (filters.status) {
+        conditions.push(eq(communityFlags.status, filters.status));
+      }
+      if (filters.postId) {
+        conditions.push(eq(communityFlags.postId, filters.postId));
+      }
+      if (filters.commentId) {
+        conditions.push(eq(communityFlags.commentId, filters.commentId));
+      }
+
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions)) as typeof query;
+      }
+
+      query = query.orderBy(desc(communityFlags.createdAt)) as typeof query;
+
+      if (filters.limit) {
+        query = query.limit(filters.limit) as typeof query;
+      }
+      if (filters.offset) {
+        query = query.offset(filters.offset) as typeof query;
+      }
+
+      const results = await query;
+      return results.map(r => ({
+        ...r.flag,
+        reporter: r.reporter,
+      }));
+    } catch (error) {
+      console.error('Error getting community flags:', error);
+      throw error;
+    }
+  }
+
+  async getCommunityFlagById(id: string): Promise<any | null> {
+    try {
+      const [flag] = await db
+        .select()
+        .from(communityFlags)
+        .where(eq(communityFlags.id, id));
+      return flag || null;
+    } catch (error) {
+      console.error('Error getting community flag by id:', error);
+      throw error;
+    }
+  }
+
+  async createCommunityFlag(data: any): Promise<any> {
+    try {
+      return await db.transaction(async (tx) => {
+        const [flag] = await tx
+          .insert(communityFlags)
+          .values(data)
+          .returning();
+
+        if (data.postId) {
+          await tx
+            .update(communityPosts)
+            .set({ flagCount: drizzleSql`${communityPosts.flagCount} + 1` })
+            .where(eq(communityPosts.id, data.postId));
+        } else if (data.commentId) {
+          await tx
+            .update(communityComments)
+            .set({ flagCount: drizzleSql`${communityComments.flagCount} + 1` })
+            .where(eq(communityComments.id, data.commentId));
+        }
+
+        return flag;
+      });
+    } catch (error) {
+      console.error('Error creating community flag:', error);
+      throw error;
+    }
+  }
+
+  async reviewCommunityFlag(id: string, reviewerId: string, status: string, notes: string, action?: string): Promise<void> {
+    try {
+      await db
+        .update(communityFlags)
+        .set({
+          status,
+          reviewedBy: reviewerId,
+          reviewedAt: new Date(),
+          reviewNotes: notes,
+          actionTaken: action || null,
+        })
+        .where(eq(communityFlags.id, id));
+    } catch (error) {
+      console.error('Error reviewing community flag:', error);
+      throw error;
+    }
+  }
+
+  async getModerationLogs(filters: { limit?: number; offset?: number }): Promise<any[]> {
+    try {
+      let query = db
+        .select({
+          log: moderationLogs,
+          moderator: users,
+        })
+        .from(moderationLogs)
+        .leftJoin(users, eq(moderationLogs.moderatorId, users.id))
+        .orderBy(desc(moderationLogs.createdAt));
+
+      if (filters.limit) {
+        query = query.limit(filters.limit) as typeof query;
+      }
+      if (filters.offset) {
+        query = query.offset(filters.offset) as typeof query;
+      }
+
+      const results = await query;
+      return results.map(r => ({
+        ...r.log,
+        moderator: r.moderator,
+      }));
+    } catch (error) {
+      console.error('Error getting moderation logs:', error);
+      throw error;
+    }
+  }
+
+  async createModerationLog(data: any): Promise<any> {
+    try {
+      const [log] = await db
+        .insert(moderationLogs)
+        .values(data)
+        .returning();
+      return log;
+    } catch (error) {
+      console.error('Error creating moderation log:', error);
+      throw error;
+    }
+  }
+
+  // Reputation Methods
+  async getUserCommunityReputation(userId: string): Promise<any | null> {
+    try {
+      let [reputation] = await db
+        .select()
+        .from(userCommunityReputation)
+        .where(eq(userCommunityReputation.userId, userId));
+
+      if (!reputation) {
+        [reputation] = await db
+          .insert(userCommunityReputation)
+          .values({ userId })
+          .returning();
+      }
+
+      return reputation;
+    } catch (error) {
+      console.error('Error getting user community reputation:', error);
+      throw error;
+    }
+  }
+
+  async updateUserCommunityReputation(userId: string, updates: any): Promise<void> {
+    try {
+      await db
+        .update(userCommunityReputation)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(userCommunityReputation.userId, userId));
+    } catch (error) {
+      console.error('Error updating user community reputation:', error);
+      throw error;
+    }
+  }
+
+  async muteCommunityUser(userId: string, mutedUntil: Date, moderatorId: string, reason: string): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(userCommunityReputation)
+          .set({
+            isMuted: true,
+            mutedUntil,
+            updatedAt: new Date(),
+          })
+          .where(eq(userCommunityReputation.userId, userId));
+
+        await tx.insert(moderationLogs).values({
+          moderatorId,
+          action: 'mute_user',
+          targetType: 'user',
+          targetId: userId,
+          reason,
+          metadata: { mutedUntil },
+        });
+      });
+    } catch (error) {
+      console.error('Error muting community user:', error);
+      throw error;
+    }
+  }
+
+  async banCommunityUser(userId: string, moderatorId: string, reason: string): Promise<void> {
+    try {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(userCommunityReputation)
+          .set({
+            isBanned: true,
+            bannedAt: new Date(),
+            bannedBy: moderatorId,
+            banReason: reason,
+            updatedAt: new Date(),
+          })
+          .where(eq(userCommunityReputation.userId, userId));
+
+        await tx.insert(moderationLogs).values({
+          moderatorId,
+          action: 'ban_user',
+          targetType: 'user',
+          targetId: userId,
+          reason,
+        });
+      });
+    } catch (error) {
+      console.error('Error banning community user:', error);
+      throw error;
+    }
   }
 }
 
