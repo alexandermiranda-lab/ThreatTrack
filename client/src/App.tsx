@@ -71,16 +71,32 @@ function Router() {
         <UserLayout><ThreatsPage /></UserLayout>
       </Route>
       <Route path="/community">
-        <UserLayout><CommunityPage /></UserLayout>
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><CommunityPage /></UserLayout>
+        ) : (
+          <Login />
+        )}
       </Route>
       <Route path="/community/settings">
-        <UserLayout><CommunitySettingsPage /></UserLayout>
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><CommunitySettingsPage /></UserLayout>
+        ) : (
+          <Login />
+        )}
       </Route>
       <Route path="/community/dashboard">
-        <UserLayout><CommunityDashboardPage /></UserLayout>
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><CommunityDashboardPage /></UserLayout>
+        ) : (
+          <Login />
+        )}
       </Route>
       <Route path="/community/portal">
-        <UserLayout><CommunityPortalPage /></UserLayout>
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><CommunityPortalPage /></UserLayout>
+        ) : (
+          <Login />
+        )}
       </Route>
       <Route path="/user/investigations">
         <UserLayout><InvestigationsPage /></UserLayout>
