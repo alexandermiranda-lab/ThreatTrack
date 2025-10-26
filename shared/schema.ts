@@ -16,7 +16,7 @@ export const sessions = pgTable(
 );
 
 // User roles enum
-export const userRoleEnum = ["super_admin", "admin", "threat_analyst", "user"] as const;
+export const userRoleEnum = ["super_admin", "admin", "moderator", "threat_analyst", "user"] as const;
 export type UserRole = typeof userRoleEnum[number];
 
 // User storage table (supports both Replit Auth and local authentication)
@@ -1296,6 +1296,264 @@ export type InsertConsentAudit = z.infer<typeof insertConsentAuditSchema>;
 
 export type CommunityMetrics = typeof communityMetrics.$inferSelect;
 export type InsertCommunityMetrics = z.infer<typeof insertCommunityMetricsSchema>;
+
+// ============================================================================
+// COMMUNITY PORTAL SCHEMA
+// ============================================================================
+
+// Community post categories (for organizing discussions)
+export const communityCategories = pgTable("community_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(),
+  description: text("description").notNull(),
+  icon: varchar("icon", { length: 50 }), // lucide icon name
+  color: varchar("color", { length: 20 }), // hex color or tailwind class
+  sortOrder: integer("sort_order").notNull().default(0),
+  isPublic: boolean("is_public").notNull().default(true), // true = visible to public, false = members only
+  postCount: integer("post_count").notNull().default(0), // denormalized count for performance
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertCommunityCategorySchema = createInsertSchema(communityCategories).omit({
+  id: true,
+  postCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const updateCommunityCategorySchema = insertCommunityCategorySchema.partial();
+
+// Community posts (main discussion threads)
+export const communityPosts = pgTable("community_posts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
+  authorId: varchar("author_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: varchar("title", { length: 500 }).notNull(),
+  content: text("content").notNull(), // rich text content
+  slug: varchar("slug", { length: 550 }).notNull().unique(), // URL-friendly slug
+  visibility: varchar("visibility", { length: 20 }).notNull().default("public"), // 'public', 'members_only', 'private'
+  postType: varchar("post_type", { length: 50 }).notNull().default("discussion"), // 'discussion', 'threat_alert', 'guide', 'question', 'announcement'
+  isPinned: boolean("is_pinned").notNull().default(false), // pinned to top of category
+  isFeatured: boolean("is_featured").notNull().default(false), // featured on portal homepage
+  isLocked: boolean("is_locked").notNull().default(false), // no new comments allowed
+  status: varchar("status", { length: 20 }).notNull().default("published"), // 'draft', 'published', 'pending_moderation', 'flagged', 'removed'
+  // Engagement metrics
+  viewCount: integer("view_count").notNull().default(0),
+  upvoteCount: integer("upvote_count").notNull().default(0),
+  downvoteCount: integer("downvote_count").notNull().default(0),
+  commentCount: integer("comment_count").notNull().default(0),
+  // Threat alert specific fields
+  threatLevel: varchar("threat_level", { length: 20 }), // 'critical', 'high', 'medium', 'low' - for threat_alert type
+  threatLocation: text("threat_location"), // location description for threat alerts
+  threatTimestamp: timestamp("threat_timestamp"), // when threat was observed
+  // Metadata
+  metadata: jsonb("metadata"), // flexible metadata for different post types
+  lastActivityAt: timestamp("last_activity_at").notNull().defaultNow(), // for sorting by activity
+  publishedAt: timestamp("published_at"), // when post was published (null if draft)
+  // Moderation
+  flagCount: integer("flag_count").notNull().default(0),
+  moderatedBy: varchar("moderated_by").references(() => users.id, { onDelete: 'set null' }),
+  moderatedAt: timestamp("moderated_at"),
+  moderationNotes: text("moderation_notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertCommunityPostSchema = createInsertSchema(communityPosts).omit({
+  id: true,
+  slug: true,
+  viewCount: true,
+  upvoteCount: true,
+  downvoteCount: true,
+  commentCount: true,
+  flagCount: true,
+  lastActivityAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const updateCommunityPostSchema = insertCommunityPostSchema.partial();
+
+// Community comments (replies to posts and nested comments)
+export const communityComments = pgTable("community_comments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  postId: varchar("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  parentCommentId: varchar("parent_comment_id"), // for nested replies, references another comment
+  authorId: varchar("author_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  content: text("content").notNull(),
+  // Engagement metrics
+  upvoteCount: integer("upvote_count").notNull().default(0),
+  downvoteCount: integer("downvote_count").notNull().default(0),
+  replyCount: integer("reply_count").notNull().default(0), // count of direct replies
+  // Status
+  status: varchar("status", { length: 20 }).notNull().default("published"), // 'published', 'pending_moderation', 'flagged', 'removed'
+  isAuthorPost: boolean("is_author_post").notNull().default(false), // highlight if comment author is post author
+  isModerator: boolean("is_moderator").notNull().default(false), // highlight if commenter is moderator
+  // Moderation
+  flagCount: integer("flag_count").notNull().default(0),
+  moderatedBy: varchar("moderated_by").references(() => users.id, { onDelete: 'set null' }),
+  moderatedAt: timestamp("moderated_at"),
+  moderationNotes: text("moderation_notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertCommunityCommentSchema = createInsertSchema(communityComments).omit({
+  id: true,
+  upvoteCount: true,
+  downvoteCount: true,
+  replyCount: true,
+  flagCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const updateCommunityCommentSchema = insertCommunityCommentSchema.partial();
+
+// Community reactions (upvotes/downvotes on posts and comments)
+export const communityReactions = pgTable("community_reactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  postId: varchar("post_id").references(() => communityPosts.id, { onDelete: 'cascade' }), // null if reacting to comment
+  commentId: varchar("comment_id").references(() => communityComments.id, { onDelete: 'cascade' }), // null if reacting to post
+  reactionType: varchar("reaction_type", { length: 20 }).notNull(), // 'upvote', 'downvote'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertCommunityReactionSchema = createInsertSchema(communityReactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Community tags (for categorizing posts beyond categories)
+export const communityTags = pgTable("community_tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 50 }).notNull().unique(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  description: text("description"),
+  color: varchar("color", { length: 20 }), // for visual distinction
+  usageCount: integer("usage_count").notNull().default(0), // how many posts use this tag
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertCommunityTagSchema = createInsertSchema(communityTags).omit({
+  id: true,
+  usageCount: true,
+  createdAt: true,
+});
+
+// Post-Tag relationship (many-to-many)
+export const postTags = pgTable("post_tags", {
+  postId: varchar("post_id").notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  tagId: varchar("tag_id").notNull().references(() => communityTags.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertPostTagSchema = createInsertSchema(postTags).omit({
+  createdAt: true,
+});
+
+// Community flags (content moderation)
+export const communityFlags = pgTable("community_flags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reporterId: varchar("reporter_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  postId: varchar("post_id").references(() => communityPosts.id, { onDelete: 'cascade' }), // null if flagging comment
+  commentId: varchar("comment_id").references(() => communityComments.id, { onDelete: 'cascade' }), // null if flagging post
+  reason: varchar("reason", { length: 50 }).notNull(), // 'spam', 'harassment', 'misinformation', 'off_topic', 'inappropriate', 'other'
+  description: text("description"), // additional details from reporter
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // 'pending', 'reviewed', 'actioned', 'dismissed'
+  // Moderation
+  reviewedBy: varchar("reviewed_by").references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+  actionTaken: varchar("action_taken", { length: 50 }), // 'removed', 'warned', 'none', etc.
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertCommunityFlagSchema = createInsertSchema(communityFlags).omit({
+  id: true,
+  createdAt: true,
+});
+export const updateCommunityFlagSchema = insertCommunityFlagSchema.partial();
+
+// Moderation logs (track all moderation actions)
+export const moderationLogs = pgTable("moderation_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  moderatorId: varchar("moderator_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  action: varchar("action", { length: 50 }).notNull(), // 'pin_post', 'lock_post', 'remove_post', 'remove_comment', 'ban_user', 'warn_user', etc.
+  targetType: varchar("target_type", { length: 20 }).notNull(), // 'post', 'comment', 'user'
+  targetId: varchar("target_id").notNull(), // ID of the target (post/comment/user)
+  reason: text("reason"), // why action was taken
+  metadata: jsonb("metadata"), // additional action details
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertModerationLogSchema = createInsertSchema(moderationLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+// User community reputation (track user engagement and quality)
+export const userCommunityReputation = pgTable("user_community_reputation", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  postCount: integer("post_count").notNull().default(0),
+  commentCount: integer("comment_count").notNull().default(0),
+  upvotesReceived: integer("upvotes_received").notNull().default(0),
+  downvotesReceived: integer("downvotes_received").notNull().default(0),
+  helpfulCount: integer("helpful_count").notNull().default(0), // marked as helpful by moderators
+  warningCount: integer("warning_count").notNull().default(0),
+  reputationScore: integer("reputation_score").notNull().default(0), // calculated score
+  badges: jsonb("badges").default(sql`'[]'::jsonb`), // array of earned badges
+  isMuted: boolean("is_muted").notNull().default(false), // temporarily silenced
+  mutedUntil: timestamp("muted_until"), // when mute expires
+  isBanned: boolean("is_banned").notNull().default(false), // permanently banned from community
+  bannedAt: timestamp("banned_at"),
+  bannedBy: varchar("banned_by").references(() => users.id, { onDelete: 'set null' }),
+  banReason: text("ban_reason"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertUserCommunityReputationSchema = createInsertSchema(userCommunityReputation).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const updateUserCommunityReputationSchema = insertUserCommunityReputationSchema.partial();
+
+// Export all community portal type inferences
+export type CommunityCategory = typeof communityCategories.$inferSelect;
+export type InsertCommunityCategory = z.infer<typeof insertCommunityCategorySchema>;
+export type UpdateCommunityCategory = z.infer<typeof updateCommunityCategorySchema>;
+
+export type CommunityPost = typeof communityPosts.$inferSelect;
+export type InsertCommunityPost = z.infer<typeof insertCommunityPostSchema>;
+export type UpdateCommunityPost = z.infer<typeof updateCommunityPostSchema>;
+
+export type CommunityComment = typeof communityComments.$inferSelect;
+export type InsertCommunityComment = z.infer<typeof insertCommunityCommentSchema>;
+export type UpdateCommunityComment = z.infer<typeof updateCommunityCommentSchema>;
+
+export type CommunityReaction = typeof communityReactions.$inferSelect;
+export type InsertCommunityReaction = z.infer<typeof insertCommunityReactionSchema>;
+
+export type CommunityTag = typeof communityTags.$inferSelect;
+export type InsertCommunityTag = z.infer<typeof insertCommunityTagSchema>;
+
+export type PostTag = typeof postTags.$inferSelect;
+export type InsertPostTag = z.infer<typeof insertPostTagSchema>;
+
+export type CommunityFlag = typeof communityFlags.$inferSelect;
+export type InsertCommunityFlag = z.infer<typeof insertCommunityFlagSchema>;
+export type UpdateCommunityFlag = z.infer<typeof updateCommunityFlagSchema>;
+
+export type ModerationLog = typeof moderationLogs.$inferSelect;
+export type InsertModerationLog = z.infer<typeof insertModerationLogSchema>;
+
+export type UserCommunityReputation = typeof userCommunityReputation.$inferSelect;
+export type InsertUserCommunityReputation = z.infer<typeof insertUserCommunityReputationSchema>;
+export type UpdateUserCommunityReputation = z.infer<typeof updateUserCommunityReputationSchema>;
 
 // Complex types for API responses
 export type InvestigationWithAnalyses = Investigation & {
