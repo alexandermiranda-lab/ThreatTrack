@@ -66,6 +66,9 @@ export default function AnalysisDetailPage() {
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [sharePassword, setSharePassword] = useState("");
   const [analystReviewDescription, setAnalystReviewDescription] = useState("");
+  const [communityShareDialogOpen, setCommunityShareDialogOpen] = useState(false);
+  const [communityShareTitle, setCommunityShareTitle] = useState("");
+  const [communityShareDescription, setCommunityShareDescription] = useState("");
 
   // Fetch analysis with vehicles
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
@@ -164,6 +167,18 @@ export default function AnalysisDetailPage() {
 
   const analysisReviewRequests = myReviewRequests?.filter(request => request.analysisId === id) || [];
 
+  // Pre-populate community share dialog with existing data
+  const handleOpenCommunityShareDialog = () => {
+    if (analysis?.sharedToCommunity && analysis.communityShareTitle) {
+      setCommunityShareTitle(analysis.communityShareTitle || "");
+      setCommunityShareDescription(analysis.communityShareDescription || "");
+    } else {
+      setCommunityShareTitle("");
+      setCommunityShareDescription("");
+    }
+    setCommunityShareDialogOpen(true);
+  };
+
   // Create analyst review request mutation
   const createAnalystReviewMutation = useMutation({
     mutationFn: async () => {
@@ -210,6 +225,60 @@ export default function AnalysisDetailPage() {
       toast({
         title: "Error",
         description: error.message || "Failed to finalize analysis",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Share to community mutation
+  const shareToCommunityMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Analysis ID is required");
+      
+      return await apiRequest(`/api/community/share/${id}`, "POST", {
+        title: communityShareTitle.trim() || undefined,
+        description: communityShareDescription.trim() || undefined,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/community/analyses"] });
+      toast({
+        title: "Shared to Community",
+        description: "Your analysis is now visible to the community.",
+      });
+      setCommunityShareDialogOpen(false);
+      setCommunityShareTitle("");
+      setCommunityShareDescription("");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to share to community",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Unshare from community mutation
+  const unshareFromCommunityMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Analysis ID is required");
+      
+      return await apiRequest(`/api/community/share/${id}`, "DELETE", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/community/analyses"] });
+      toast({
+        title: "Removed from Community",
+        description: "Your analysis is no longer visible to the community.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to remove from community",
         variant: "destructive",
       });
     },
@@ -282,7 +351,7 @@ export default function AnalysisDetailPage() {
                 </div>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {analysis.status === "completed" && !analysis.isFinalized && (
                 <Button
                   onClick={() => finalizeAnalysisMutation.mutate()}
@@ -292,6 +361,40 @@ export default function AnalysisDetailPage() {
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {finalizeAnalysisMutation.isPending ? "Finalizing..." : "Finalize Analysis"}
+                </Button>
+              )}
+              {analysis.isFinalized && !analysis.sharedToCommunity && (
+                <Button
+                  onClick={handleOpenCommunityShareDialog}
+                  variant="default"
+                  className="gap-2"
+                  data-testid="button-share-community"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Share to Community
+                </Button>
+              )}
+              {analysis.isFinalized && analysis.sharedToCommunity && (
+                <Button
+                  onClick={handleOpenCommunityShareDialog}
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-edit-community-share"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Edit Community Share
+                </Button>
+              )}
+              {analysis.sharedToCommunity && (
+                <Button
+                  onClick={() => unshareFromCommunityMutation.mutate()}
+                  disabled={unshareFromCommunityMutation.isPending}
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-unshare-community"
+                >
+                  <Eye className="w-4 h-4" />
+                  {unshareFromCommunityMutation.isPending ? "Removing..." : "Remove from Community"}
                 </Button>
               )}
               <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
@@ -984,6 +1087,69 @@ export default function AnalysisDetailPage() {
                 data-testid="button-confirm-share"
               >
                 {createShareMutation.isPending ? "Creating..." : "Create Share"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Community Share Dialog */}
+        <Dialog open={communityShareDialogOpen} onOpenChange={setCommunityShareDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-primary" />
+                Share to Community
+              </DialogTitle>
+              <DialogDescription>
+                Share your analysis with the community to help others learn and contribute
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="community-title">Title (Optional)</Label>
+                <Input
+                  id="community-title"
+                  type="text"
+                  placeholder="Give your analysis a memorable title..."
+                  value={communityShareTitle}
+                  onChange={(e) => setCommunityShareTitle(e.target.value)}
+                  maxLength={200}
+                  data-testid="input-community-title"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {communityShareTitle.length}/200 characters
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="community-description">Description (Optional)</Label>
+                <Textarea
+                  id="community-description"
+                  placeholder="Describe what makes this analysis interesting..."
+                  value={communityShareDescription}
+                  onChange={(e) => setCommunityShareDescription(e.target.value)}
+                  maxLength={2000}
+                  rows={4}
+                  data-testid="input-community-description"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {communityShareDescription.length}/2000 characters
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setCommunityShareDialogOpen(false)}
+                disabled={shareToCommunityMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => shareToCommunityMutation.mutate()}
+                disabled={shareToCommunityMutation.isPending}
+                data-testid="button-confirm-community-share"
+              >
+                {shareToCommunityMutation.isPending ? "Saving..." : (analysis?.sharedToCommunity ? "Update Share" : "Share to Community")}
               </Button>
             </DialogFooter>
           </DialogContent>
