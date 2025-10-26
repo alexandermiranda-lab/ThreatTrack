@@ -525,10 +525,10 @@ export default function InvestigationDetailPage() {
                               <Calendar className="w-3 h-3" />
                               {format(new Date(analysis.uploadedAt), "MMM d, yyyy 'at' h:mm a")}
                             </div>
-                            {analysis.metadata && typeof analysis.metadata === 'object' && 'location' in analysis.metadata && (
+                            {analysis.locationName && (
                               <div className="flex items-center gap-2">
                                 <MapPin className="w-3 h-3" />
-                                {String(analysis.metadata.location)}
+                                {analysis.locationName}
                               </div>
                             )}
                           </div>
