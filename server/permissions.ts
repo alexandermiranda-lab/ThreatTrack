@@ -70,6 +70,53 @@ export const permissions = {
   updateAnalystRequest: ["super_admin", "admin", "threat_analyst"], // Analysts can update their assigned requests
   deleteAnalystRequest: ["super_admin"], // Only super admin can delete
   assignAnalystRequest: ["super_admin", "admin"], // Admin can assign requests to analysts
+  
+  // Community Portal - Category Management
+  viewCommunityCategories: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Everyone can view
+  createCommunityCategory: ["super_admin", "admin"], // Only admins can create categories
+  updateCommunityCategory: ["super_admin", "admin"], // Only admins can update categories
+  deleteCommunityCategory: ["super_admin"], // Only super admin can delete categories
+  
+  // Community Portal - Post Management
+  viewCommunityPosts: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Everyone can view
+  createCommunityPost: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // All authenticated users can create
+  updateOwnPost: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Users can update their own posts
+  updateAnyPost: ["super_admin", "admin", "moderator"], // Moderators and admins can update any post
+  deleteOwnPost: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Users can delete their own posts
+  deleteAnyPost: ["super_admin", "admin", "moderator"], // Moderators and admins can delete any post
+  pinPost: ["super_admin", "admin", "moderator"], // Moderators can pin posts
+  lockPost: ["super_admin", "admin", "moderator"], // Moderators can lock posts
+  featurePost: ["super_admin", "admin"], // Only admins can feature posts on homepage
+  
+  // Community Portal - Comment Management
+  viewCommunityComments: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Everyone can view
+  createCommunityComment: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // All authenticated users can comment
+  updateOwnComment: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Users can update their own comments
+  updateAnyComment: ["super_admin", "admin", "moderator"], // Moderators can update any comment
+  deleteOwnComment: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Users can delete their own comments
+  deleteAnyComment: ["super_admin", "admin", "moderator"], // Moderators can delete any comment
+  
+  // Community Portal - Reactions
+  reactToContent: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // All authenticated users can react
+  viewReactions: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Everyone can view reactions
+  
+  // Community Portal - Moderation
+  viewFlags: ["super_admin", "admin", "moderator"], // Moderators can view flagged content
+  createFlag: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // All users can flag content
+  reviewFlags: ["super_admin", "admin", "moderator"], // Moderators can review flags
+  actionFlags: ["super_admin", "admin", "moderator"], // Moderators can take action on flags
+  viewModerationLogs: ["super_admin", "admin", "moderator"], // Moderators can view logs
+  
+  // Community Portal - User Management (Community-specific)
+  viewCommunityReputation: ["super_admin", "admin", "moderator"], // Moderators can view reputation
+  muteCommunityUser: ["super_admin", "admin", "moderator"], // Moderators can temporarily mute users
+  banCommunityUser: ["super_admin", "admin"], // Only admins can permanently ban users
+  
+  // Community Portal - Tags
+  viewCommunityTags: ["super_admin", "admin", "moderator", "threat_analyst", "user"], // Everyone can view tags
+  createCommunityTag: ["super_admin", "admin", "moderator"], // Moderators can create tags
+  updateCommunityTag: ["super_admin", "admin"], // Only admins can update tags
+  deleteCommunityTag: ["super_admin"], // Only super admin can delete tags
 };
 
 // Helper function to check if a role has a specific permission
@@ -92,6 +139,16 @@ export function isAdmin(userRole: UserRole | undefined): boolean {
 // Helper function to check if user is Threat Analyst
 export function isThreatAnalyst(userRole: UserRole | undefined): boolean {
   return userRole === "threat_analyst";
+}
+
+// Helper function to check if user is Moderator
+export function isModerator(userRole: UserRole | undefined): boolean {
+  return userRole === "moderator";
+}
+
+// Helper function to check if user is Moderator or higher (can perform moderation actions)
+export function canModerate(userRole: UserRole | undefined): boolean {
+  return userRole === "super_admin" || userRole === "admin" || userRole === "moderator";
 }
 
 // Helper function to check if user can delete a specific user (prevents Admin from deleting Super Admin)
