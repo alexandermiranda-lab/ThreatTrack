@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { VehicleWithPlates } from "@shared/schema";
-import { Car, Clock, Film, Maximize2, AlertTriangle } from "lucide-react";
+import { Car, Clock, Film, Maximize2, AlertTriangle, Star, CheckCircle } from "lucide-react";
 
 interface BoundingBox {
   x: number;
@@ -16,8 +21,181 @@ interface VehicleGridProps {
   vehicles: VehicleWithPlates[];
 }
 
+interface ThreatValidationProps {
+  vehicle: VehicleWithPlates;
+  onValidate: () => void;
+}
+
+function ThreatValidation({ vehicle, onValidate }: ThreatValidationProps) {
+  const [rating, setRating] = useState<number>(Number(vehicle.userValidationStatus) || 0);
+  const [notes, setNotes] = useState<string>(vehicle.validationNotes || "");
+  const [isExpanded, setIsExpanded] = useState(false);
+  const { toast } = useToast();
+
+  const validateMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest(`/api/threats/validate/${vehicle.id}`, "POST", {
+        validationStatus: rating,
+        notes: notes.trim() || undefined,
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Validation saved",
+        description: "Your threat confidence rating has been recorded.",
+      });
+      onValidate();
+      setIsExpanded(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to save validation.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleStarClick = (value: number) => {
+    setRating(value);
+  };
+
+  const handleSubmit = () => {
+    if (rating === 0) {
+      toast({
+        title: "Rating required",
+        description: "Please select a confidence rating (1-5 stars).",
+        variant: "destructive",
+      });
+      return;
+    }
+    validateMutation.mutate();
+  };
+
+  const ratingLabels = [
+    "False Positive",
+    "Low Confidence",
+    "Moderate Confidence",
+    "High Confidence",
+    "Verified Threat",
+  ];
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+          Threat Validation
+        </p>
+        {vehicle.validatedAt && (
+          <Badge variant="outline" className="text-xs gap-1">
+            <CheckCircle className="w-3 h-3" />
+            Validated
+          </Badge>
+        )}
+      </div>
+
+      {!isExpanded && !vehicle.validatedAt && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full"
+          onClick={() => setIsExpanded(true)}
+          data-testid={`button-validate-${vehicle.id}`}
+        >
+          <Star className="w-4 h-4 mr-2" />
+          Validate Threat
+        </Button>
+      )}
+
+      {(isExpanded || vehicle.validatedAt) && (
+        <div className="space-y-3 p-3 bg-muted/50 rounded-md border border-border">
+          {/* Star Rating */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => !vehicle.validatedAt && handleStarClick(value)}
+                  disabled={!!vehicle.validatedAt}
+                  className="focus:outline-none disabled:cursor-not-allowed"
+                  data-testid={`button-star-${value}-${vehicle.id}`}
+                >
+                  <Star
+                    className={`w-5 h-5 transition-colors ${
+                      value <= rating
+                        ? "fill-yellow-400 text-yellow-400"
+                        : "text-muted-foreground"
+                    } ${!vehicle.validatedAt && "hover:text-yellow-400"}`}
+                  />
+                </button>
+              ))}
+            </div>
+            {rating > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {ratingLabels[rating - 1]}
+              </p>
+            )}
+          </div>
+
+          {/* Notes */}
+          {!vehicle.validatedAt && (
+            <div className="space-y-1">
+              <Textarea
+                placeholder="Optional notes about this detection..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="text-xs min-h-[60px]"
+                data-testid={`input-notes-${vehicle.id}`}
+              />
+            </div>
+          )}
+
+          {vehicle.validationNotes && vehicle.validatedAt && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">Notes:</p>
+              <p className="text-xs text-foreground">{vehicle.validationNotes}</p>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          {!vehicle.validatedAt && (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                onClick={handleSubmit}
+                disabled={validateMutation.isPending}
+                className="flex-1"
+                data-testid={`button-submit-validation-${vehicle.id}`}
+              >
+                {validateMutation.isPending ? "Saving..." : "Submit"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setIsExpanded(false);
+                  setRating(Number(vehicle.userValidationStatus) || 0);
+                  setNotes(vehicle.validationNotes || "");
+                }}
+                data-testid={`button-cancel-validation-${vehicle.id}`}
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function VehicleGrid({ vehicles }: VehicleGridProps) {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleWithPlates | null>(null);
+  
+  const handleValidationUpdate = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
+  };
 
   const getConfidenceColor = (confidence: number) => {
     if (confidence >= 0.8) return "default";
@@ -219,6 +397,11 @@ export function VehicleGrid({ vehicles }: VehicleGridProps) {
                 >
                   {Math.round(vehicle.confidence * 100)}%
                 </Badge>
+              </div>
+
+              {/* Threat Validation */}
+              <div className="pt-2 border-t border-border">
+                <ThreatValidation vehicle={vehicle} onValidate={handleValidationUpdate} />
               </div>
             </div>
           </Card>
