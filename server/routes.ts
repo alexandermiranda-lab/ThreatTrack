@@ -2406,6 +2406,254 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // COMMUNITY PARTICIPATION ROUTES
+  // ============================================================================
+
+  // Join community - opt-in to community participation
+  app.post("/api/community/join", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { role, preferences, ipAddress, userAgent } = req.body;
+
+      // Check if already a member
+      const existing = await storage.getCommunityMembership(currentUserId);
+      if (existing && existing.isActive) {
+        return res.status(400).json({ error: "Already a community member" });
+      }
+
+      // Create membership
+      const membership = await storage.createCommunityMembership(currentUserId, role || 'observer');
+
+      // Create preferences
+      const userPreferences = await storage.createCommunityPreferences(currentUserId, preferences || {});
+
+      // Create consent audit
+      await storage.createConsentAudit({
+        userId: currentUserId,
+        action: 'joined_community',
+        previousState: null,
+        newState: { role: membership.role, isActive: true, ...preferences },
+        ipAddress,
+        userAgent,
+      });
+
+      res.status(201).json({ membership, preferences: userPreferences });
+    } catch (error) {
+      console.error("Error joining community:", error);
+      res.status(500).json({ error: "Failed to join community" });
+    }
+  });
+
+  // Leave community - opt-out from community participation
+  app.post("/api/community/leave", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { ipAddress, userAgent } = req.body;
+
+      // Get current state for audit
+      const membership = await storage.getCommunityMembership(currentUserId);
+      const preferences = await storage.getCommunityPreferences(currentUserId);
+
+      // Leave community
+      await storage.leaveCommunity(currentUserId);
+
+      // Create consent audit
+      await storage.createConsentAudit({
+        userId: currentUserId,
+        action: 'left_community',
+        previousState: { ...membership, ...preferences },
+        newState: { isActive: false, leftAt: new Date() },
+        ipAddress,
+        userAgent,
+      });
+
+      res.json({ message: "Successfully left community" });
+    } catch (error) {
+      console.error("Error leaving community:", error);
+      res.status(500).json({ error: "Failed to leave community" });
+    }
+  });
+
+  // Get community membership status
+  app.get("/api/community/membership", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const membership = await storage.getCommunityMembership(currentUserId);
+      res.json(membership || null);
+    } catch (error) {
+      console.error("Error fetching membership:", error);
+      res.status(500).json({ error: "Failed to fetch membership" });
+    }
+  });
+
+  // Update community membership role
+  app.patch("/api/community/membership", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { role, ipAddress, userAgent } = req.body;
+
+      // Get current state for audit
+      const membership = await storage.getCommunityMembership(currentUserId);
+
+      // Update membership
+      await storage.updateCommunityMembership(currentUserId, { role });
+
+      // Create consent audit
+      await storage.createConsentAudit({
+        userId: currentUserId,
+        action: 'updated_preferences',
+        previousState: { role: membership?.role },
+        newState: { role },
+        ipAddress,
+        userAgent,
+      });
+
+      res.json({ message: "Membership updated successfully" });
+    } catch (error) {
+      console.error("Error updating membership:", error);
+      res.status(500).json({ error: "Failed to update membership" });
+    }
+  });
+
+  // Get community preferences
+  app.get("/api/community/preferences", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const preferences = await storage.getCommunityPreferences(currentUserId);
+      res.json(preferences || null);
+    } catch (error) {
+      console.error("Error fetching preferences:", error);
+      res.status(500).json({ error: "Failed to fetch preferences" });
+    }
+  });
+
+  // Update community preferences
+  app.patch("/api/community/preferences", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { preferences, ipAddress, userAgent } = req.body;
+
+      // Get current state for audit
+      const currentPrefs = await storage.getCommunityPreferences(currentUserId);
+
+      // Update preferences
+      await storage.updateCommunityPreferences(currentUserId, preferences);
+
+      // Create consent audit
+      await storage.createConsentAudit({
+        userId: currentUserId,
+        action: 'updated_preferences',
+        previousState: currentPrefs,
+        newState: preferences,
+        ipAddress,
+        userAgent,
+      });
+
+      res.json({ message: "Preferences updated successfully" });
+    } catch (error) {
+      console.error("Error updating preferences:", error);
+      res.status(500).json({ error: "Failed to update preferences" });
+    }
+  });
+
+  // Get consent audit history
+  app.get("/api/community/consent-history", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const audits = await storage.getConsentAuditsForUser(currentUserId);
+      res.json(audits);
+    } catch (error) {
+      console.error("Error fetching consent history:", error);
+      res.status(500).json({ error: "Failed to fetch consent history" });
+    }
+  });
+
+  // Get community metrics (dashboard)
+  app.get("/api/community/metrics", isAuthenticatedCombined, async (req, res) => {
+    try {
+      const metrics = await storage.getCommunityMetrics();
+      res.json(metrics || null);
+    } catch (error) {
+      console.error("Error fetching community metrics:", error);
+      res.status(500).json({ error: "Failed to fetch community metrics" });
+    }
+  });
+
+  // Get all active community members (for admin)
+  app.get("/api/community/members", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const members = await storage.getAllActiveCommunityMembers();
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching members:", error);
+      res.status(500).json({ error: "Failed to fetch members" });
+    }
+  });
+
+  // ============================================================================
   // THREAT MANAGEMENT ROUTES (Admin Only)
   // ============================================================================
 

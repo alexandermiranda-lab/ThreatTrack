@@ -89,9 +89,23 @@ import {
   type InsertThreatValidation,
   type AnalysisVersionComparison,
   type InsertAnalysisVersionComparison,
+  communityMemberships,
+  communityPreferences,
+  consentAudits,
+  communityMetrics,
+  type CommunityMembership,
+  type InsertCommunityMembership,
+  type UpdateCommunityMembership,
+  type CommunityPreferences,
+  type InsertCommunityPreferences,
+  type UpdateCommunityPreferences,
+  type ConsentAudit,
+  type InsertConsentAudit,
+  type CommunityMetrics,
+  type InsertCommunityMetrics,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte, inArray } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray, sql as drizzleSql } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -246,6 +260,23 @@ export interface IStorage {
   addAnalysisToInvestigation(data: InsertInvestigationAnalysis): Promise<InvestigationAnalysis>;
   removeAnalysisFromInvestigation(id: string): Promise<void>;
   getInvestigationAnalyses(investigationId: string): Promise<InvestigationAnalysis[]>;
+
+  // Community Participation
+  createCommunityMembership(userId: string, role?: string): Promise<CommunityMembership>;
+  getCommunityMembership(userId: string): Promise<CommunityMembership | undefined>;
+  updateCommunityMembership(userId: string, updates: UpdateCommunityMembership): Promise<void>;
+  leaveCommunity(userId: string): Promise<void>;
+  getAllActiveCommunityMembers(): Promise<CommunityMembership[]>;
+  
+  createCommunityPreferences(userId: string, preferences?: Partial<InsertCommunityPreferences>): Promise<CommunityPreferences>;
+  getCommunityPreferences(userId: string): Promise<CommunityPreferences | undefined>;
+  updateCommunityPreferences(userId: string, updates: UpdateCommunityPreferences): Promise<void>;
+  
+  createConsentAudit(audit: InsertConsentAudit): Promise<ConsentAudit>;
+  getConsentAuditsForUser(userId: string): Promise<ConsentAudit[]>;
+  
+  getCommunityMetrics(): Promise<CommunityMetrics | undefined>;
+  updateCommunityMetrics(metrics: Partial<InsertCommunityMetrics>): Promise<void>;
 
   // Community Sharing
   shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string): Promise<CommunityAnalysisShare>;
@@ -1090,6 +1121,143 @@ export class DatabaseStorage implements IStorage {
       .from(investigationAnalyses)
       .where(eq(investigationAnalyses.investigationId, investigationId))
       .orderBy(desc(investigationAnalyses.addedAt));
+  }
+
+  // Community Participation
+  async createCommunityMembership(userId: string, role: string = 'observer'): Promise<CommunityMembership> {
+    const [result] = await db
+      .insert(communityMemberships)
+      .values({
+        userId,
+        role,
+        isActive: true,
+        analysesShared: 0,
+        threatsValidated: 0,
+        investigationsShared: 0,
+      })
+      .returning();
+    return result;
+  }
+
+  async getCommunityMembership(userId: string): Promise<CommunityMembership | undefined> {
+    const [result] = await db
+      .select()
+      .from(communityMemberships)
+      .where(eq(communityMemberships.userId, userId));
+    return result;
+  }
+
+  async updateCommunityMembership(userId: string, updates: UpdateCommunityMembership): Promise<void> {
+    await db
+      .update(communityMemberships)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(communityMemberships.userId, userId));
+  }
+
+  async leaveCommunity(userId: string): Promise<void> {
+    await db
+      .update(communityMemberships)
+      .set({ isActive: false, leftAt: new Date(), updatedAt: new Date() })
+      .where(eq(communityMemberships.userId, userId));
+  }
+
+  async getAllActiveCommunityMembers(): Promise<CommunityMembership[]> {
+    return await db
+      .select()
+      .from(communityMemberships)
+      .where(eq(communityMemberships.isActive, true))
+      .orderBy(desc(communityMemberships.joinedAt));
+  }
+
+  async createCommunityPreferences(userId: string, preferences: Partial<InsertCommunityPreferences> = {}): Promise<CommunityPreferences> {
+    const [result] = await db
+      .insert(communityPreferences)
+      .values({
+        userId,
+        shareAnalysesAutomatically: preferences.shareAnalysesAutomatically ?? false,
+        shareThreats: preferences.shareThreats ?? true,
+        shareValidations: preferences.shareValidations ?? true,
+        shareInvestigations: preferences.shareInvestigations ?? false,
+        anonymizeContributions: preferences.anonymizeContributions ?? false,
+        allowReferences: preferences.allowReferences ?? true,
+        requireAttribution: preferences.requireAttribution ?? true,
+        notifyOnReference: preferences.notifyOnReference ?? true,
+        notifyOnValidation: preferences.notifyOnValidation ?? false,
+      })
+      .returning();
+    return result;
+  }
+
+  async getCommunityPreferences(userId: string): Promise<CommunityPreferences | undefined> {
+    const [result] = await db
+      .select()
+      .from(communityPreferences)
+      .where(eq(communityPreferences.userId, userId));
+    return result;
+  }
+
+  async updateCommunityPreferences(userId: string, updates: UpdateCommunityPreferences): Promise<void> {
+    await db
+      .update(communityPreferences)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(communityPreferences.userId, userId));
+  }
+
+  async createConsentAudit(audit: InsertConsentAudit): Promise<ConsentAudit> {
+    const [result] = await db
+      .insert(consentAudits)
+      .values(audit)
+      .returning();
+    return result;
+  }
+
+  async getConsentAuditsForUser(userId: string): Promise<ConsentAudit[]> {
+    return await db
+      .select()
+      .from(consentAudits)
+      .where(eq(consentAudits.userId, userId))
+      .orderBy(desc(consentAudits.createdAt));
+  }
+
+  async getCommunityMetrics(): Promise<CommunityMetrics | undefined> {
+    const [result] = await db
+      .select()
+      .from(communityMetrics)
+      .orderBy(desc(communityMetrics.calculatedAt))
+      .limit(1);
+    return result;
+  }
+
+  async updateCommunityMetrics(metrics: Partial<InsertCommunityMetrics>): Promise<void> {
+    const now = new Date();
+    const existing = await this.getCommunityMetrics();
+    
+    if (existing) {
+      await db
+        .update(communityMetrics)
+        .set({ ...metrics, calculatedAt: now })
+        .where(eq(communityMetrics.id, existing.id));
+    } else {
+      await db
+        .insert(communityMetrics)
+        .values({
+          ...metrics,
+          periodStart: metrics.periodStart ?? now,
+          periodEnd: metrics.periodEnd ?? now,
+          calculatedAt: now,
+          totalMembers: metrics.totalMembers ?? 0,
+          activeMembers: metrics.activeMembers ?? 0,
+          observers: metrics.observers ?? 0,
+          contributors: metrics.contributors ?? 0,
+          validators: metrics.validators ?? 0,
+          totalAnalysesShared: metrics.totalAnalysesShared ?? 0,
+          totalThreatsValidated: metrics.totalThreatsValidated ?? 0,
+          totalInvestigationsShared: metrics.totalInvestigationsShared ?? 0,
+          analysesViewedToday: metrics.analysesViewedToday ?? 0,
+          analysesViewedThisWeek: metrics.analysesViewedThisWeek ?? 0,
+          analysesViewedThisMonth: metrics.analysesViewedThisMonth ?? 0,
+        });
+    }
   }
 
   // Intelligence Features
