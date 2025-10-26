@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -34,18 +33,19 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertTriangle,
-  Tag,
   Shield,
   Eye,
-  Plus,
   Car,
   MapPin,
-  ExternalLink,
   Search,
+  Clock,
+  TrendingUp,
+  Calendar,
+  Route,
 } from "lucide-react";
-import type { AnalysisWithVehicles, VehicleWithPlates, StatusTag } from "@shared/schema";
+import type { AnalysisWithVehicles } from "@shared/schema";
 import { Link } from "wouter";
-import { format } from "date-fns";
+import { format, parseISO, differenceInHours, isSameHour } from "date-fns";
 
 // Aggregated threat data from multiple analyses
 interface AggregatedThreat {
@@ -63,7 +63,37 @@ interface AggregatedThreat {
     filename: string;
     locationName?: string;
     appearances: number;
+    uploadedAt?: string;
   }>;
+}
+
+// Pattern types
+interface TimePattern {
+  plateNumber: string;
+  vehicleInfo: string;
+  pattern: string;
+  occurrences: number;
+  timeWindow: string;
+  analyses: string[];
+  confidence: 'high' | 'medium' | 'low';
+}
+
+interface LocationCluster {
+  plateNumber: string;
+  vehicleInfo: string;
+  locations: string[];
+  totalAppearances: number;
+  analyses: string[];
+  threatLevel: string;
+}
+
+interface BehavioralPattern {
+  plateNumber: string;
+  vehicleInfo: string;
+  pattern: string;
+  description: string;
+  analyses: string[];
+  severity: 'critical' | 'high' | 'medium' | 'low';
 }
 
 const THREAT_LEVEL_OPTIONS = [
@@ -79,32 +109,13 @@ export default function ThreatsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [threatLevelFilter, setThreatLevelFilter] = useState<string>("all");
   
-  // Analysis threats state
-  const [labelDialogOpen, setLabelDialogOpen] = useState(false);
-  const [selectedVehicle, setSelectedVehicle] = useState<{ 
-    vehicle: VehicleWithPlates; 
-    analysisId: string;
-    aiThreatLevel: string;
-  } | null>(null);
-  const [selectedStatusTagId, setSelectedStatusTagId] = useState("");
-  const [labelNotes, setLabelNotes] = useState("");
-  const [showNewTagForm, setShowNewTagForm] = useState(false);
-  const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState("#3b82f6");
-  const [newTagDescription, setNewTagDescription] = useState("");
-  
   // Registry state
   const [selectedThreat, setSelectedThreat] = useState<AggregatedThreat | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
 
-  // Fetch all analyses for analysis threats view
+  // Fetch all analyses for pattern detection
   const { data: analyses } = useQuery<AnalysisWithVehicles[]>({
     queryKey: ["/api/video-analyses"],
-  });
-
-  // Fetch user's status tags
-  const { data: statusTags } = useQuery<StatusTag[]>({
-    queryKey: ["/api/status-tags"],
   });
 
   // Fetch aggregated threats from all analyses (registry view)
@@ -112,76 +123,134 @@ export default function ThreatsPage() {
     queryKey: ["/api/threats/aggregated"],
   });
 
-  // Calculate threat vehicles within individual analyses
-  const getAnalysisThreats = () => {
-    if (!analyses) return [];
+  // Detect time-based patterns
+  const detectTimePatterns = (): TimePattern[] => {
+    if (!registryThreats) return [];
     
-    const threatVehicles: Array<{
-      vehicle: VehicleWithPlates;
-      analysisId: string;
-      analysisFilename: string;
-      count: number;
-      threatLevel: 'critical' | 'high' | 'medium' | 'low';
-      plateNumber: string;
-    }> = [];
-
-    analyses.forEach(analysis => {
-      if (!analysis.vehicles || analysis.vehicles.length === 0) return;
-
-      const plateMap = new Map<string, VehicleWithPlates[]>();
+    const patterns: TimePattern[] = [];
+    
+    registryThreats.forEach(threat => {
+      if (threat.uniqueAnalyses < 2) return; // Need at least 2 analyses
       
-      analysis.vehicles.forEach(vehicle => {
-        vehicle.plates?.forEach(plate => {
-          if (!plateMap.has(plate.plateNumber)) {
-            plateMap.set(plate.plateNumber, []);
+      // Group analyses by hour of day
+      const hourMap = new Map<number, string[]>();
+      threat.analyses.forEach(analysis => {
+        if (analysis.uploadedAt) {
+          const date = parseISO(analysis.uploadedAt);
+          const hour = date.getHours();
+          if (!hourMap.has(hour)) {
+            hourMap.set(hour, []);
           }
-          plateMap.get(plate.plateNumber)!.push(vehicle);
-        });
+          hourMap.get(hour)!.push(analysis.filename);
+        }
       });
-
-      plateMap.forEach((vehicles, plateNumber) => {
-        const count = vehicles.length;
-        if (count >= 2) {
-          // Calculate AI threat level based on appearances within this analysis
-          let threatLevel: 'critical' | 'high' | 'medium' | 'low' = 'low';
-          if (count >= 5) {
-            threatLevel = 'critical';
-          } else if (count >= 3) {
-            threatLevel = 'high';
-          } else if (count >= 2) {
-            threatLevel = 'medium';
-          }
-
-          threatVehicles.push({
-            vehicle: vehicles[0],
-            analysisId: analysis.id,
-            analysisFilename: analysis.filename,
-            count,
-            threatLevel,
-            plateNumber,
+      
+      // Find recurring time windows
+      hourMap.forEach((files, hour) => {
+        if (files.length >= 2) {
+          const timeWindow = `${hour}:00 - ${hour + 1}:00`;
+          const confidence = files.length >= 3 ? 'high' : files.length === 2 ? 'medium' : 'low';
+          
+          patterns.push({
+            plateNumber: threat.plateNumber,
+            vehicleInfo: `${threat.vehicleModel || threat.vehicleType || 'Unknown'} ${threat.color ? `(${threat.color})` : ''}`.trim(),
+            pattern: 'Recurring Time Window',
+            occurrences: files.length,
+            timeWindow,
+            analyses: files,
+            confidence,
           });
         }
       });
     });
-
-    return threatVehicles.sort((a, b) => b.count - a.count);
+    
+    return patterns.sort((a, b) => b.occurrences - a.occurrences);
   };
 
-  const analysisThreats = getAnalysisThreats();
+  // Detect location clusters
+  const detectLocationClusters = (): LocationCluster[] => {
+    if (!registryThreats) return [];
+    
+    const clusters: LocationCluster[] = [];
+    
+    registryThreats.forEach(threat => {
+      const locations = threat.analyses
+        .map(a => a.locationName)
+        .filter((loc): loc is string => !!loc);
+      
+      const uniqueLocations = Array.from(new Set(locations));
+      
+      if (uniqueLocations.length >= 2) {
+        clusters.push({
+          plateNumber: threat.plateNumber,
+          vehicleInfo: `${threat.vehicleModel || threat.vehicleType || 'Unknown'} ${threat.color ? `(${threat.color})` : ''}`.trim(),
+          locations: uniqueLocations,
+          totalAppearances: threat.totalAppearances,
+          analyses: threat.analyses.map(a => a.filename),
+          threatLevel: threat.threatLevel,
+        });
+      }
+    });
+    
+    return clusters.sort((a, b) => b.locations.length - a.locations.length);
+  };
 
-  // Filter analysis threats
-  const filteredAnalysisThreats = analysisThreats.filter(threat => {
-    const searchLower = searchQuery.toLowerCase();
-    const matchesSearch = 
-      threat.plateNumber.toLowerCase().includes(searchLower) ||
-      threat.analysisFilename.toLowerCase().includes(searchLower) ||
-      (threat.vehicle.vehicleModel || "").toLowerCase().includes(searchLower) ||
-      (threat.vehicle.vehicleType || "").toLowerCase().includes(searchLower);
+  // Detect behavioral patterns
+  const detectBehavioralPatterns = (): BehavioralPattern[] => {
+    if (!registryThreats) return [];
     
-    const matchesThreatLevel = threatLevelFilter === "all" || threat.threatLevel === threatLevelFilter;
+    const patterns: BehavioralPattern[] = [];
     
-    return matchesSearch && matchesThreatLevel;
-  });
+    registryThreats.forEach(threat => {
+      // Multi-location surveillance pattern
+      if (threat.uniqueAnalyses >= 3) {
+        patterns.push({
+          plateNumber: threat.plateNumber,
+          vehicleInfo: `${threat.vehicleModel || threat.vehicleType || 'Unknown'} ${threat.color ? `(${threat.color})` : ''}`.trim(),
+          pattern: 'Multi-Location Surveillance',
+          description: `Detected in ${threat.uniqueAnalyses} different locations with ${threat.totalAppearances} total appearances`,
+          analyses: threat.analyses.map(a => a.filename),
+          severity: threat.uniqueAnalyses >= 5 ? 'critical' : threat.uniqueAnalyses >= 4 ? 'high' : 'medium',
+        });
+      }
+      
+      // Persistent tracking pattern
+      if (threat.totalAppearances >= 10) {
+        patterns.push({
+          plateNumber: threat.plateNumber,
+          vehicleInfo: `${threat.vehicleModel || threat.vehicleType || 'Unknown'} ${threat.color ? `(${threat.color})` : ''}`.trim(),
+          pattern: 'Persistent Tracking',
+          description: `${threat.totalAppearances} total sightings across ${threat.uniqueAnalyses} locations - indicates systematic surveillance`,
+          analyses: threat.analyses.map(a => a.filename),
+          severity: threat.totalAppearances >= 20 ? 'critical' : threat.totalAppearances >= 15 ? 'high' : 'medium',
+        });
+      }
+      
+      // Recent escalation pattern
+      if (threat.firstSeen && threat.lastSeen) {
+        const daysSinceFirst = differenceInHours(parseISO(threat.lastSeen), parseISO(threat.firstSeen)) / 24;
+        if (daysSinceFirst <= 7 && threat.uniqueAnalyses >= 3) {
+          patterns.push({
+            plateNumber: threat.plateNumber,
+            vehicleInfo: `${threat.vehicleModel || threat.vehicleType || 'Unknown'} ${threat.color ? `(${threat.color})` : ''}`.trim(),
+            pattern: 'Recent Escalation',
+            description: `${threat.uniqueAnalyses} sightings in the last ${Math.ceil(daysSinceFirst)} days - recent increase in surveillance activity`,
+            analyses: threat.analyses.map(a => a.filename),
+            severity: daysSinceFirst <= 3 ? 'critical' : daysSinceFirst <= 5 ? 'high' : 'medium',
+          });
+        }
+      }
+    });
+    
+    return patterns.sort((a, b) => {
+      const severityOrder = { critical: 4, high: 3, medium: 2, low: 1 };
+      return severityOrder[b.severity] - severityOrder[a.severity];
+    });
+  };
+
+  const timePatterns = detectTimePatterns();
+  const locationClusters = detectLocationClusters();
+  const behavioralPatterns = detectBehavioralPatterns();
 
   // Filter registry threats
   const filteredRegistryThreats = registryThreats?.filter(threat => {
@@ -208,81 +277,38 @@ export default function ThreatsPage() {
     );
   };
 
-  const handleLabelVehicle = (vehicle: VehicleWithPlates, analysisId: string, aiThreatLevel: string) => {
-    setSelectedVehicle({ vehicle, analysisId, aiThreatLevel });
-    setLabelDialogOpen(true);
-    setShowNewTagForm(false);
-    setSelectedStatusTagId("");
-    setLabelNotes("");
+  const getSeverityBadge = (severity: string) => {
+    const variants = {
+      critical: 'destructive' as const,
+      high: 'default' as const,
+      medium: 'secondary' as const,
+      low: 'outline' as const,
+    };
+    return (
+      <Badge variant={variants[severity as keyof typeof variants] || 'outline'}>
+        {severity.charAt(0).toUpperCase() + severity.slice(1)}
+      </Badge>
+    );
+  };
+
+  const getConfidenceBadge = (confidence: string) => {
+    const variants = {
+      high: 'default' as const,
+      medium: 'secondary' as const,
+      low: 'outline' as const,
+    };
+    return (
+      <Badge variant={variants[confidence as keyof typeof variants] || 'outline'} className="gap-1">
+        <TrendingUp className="w-3 h-3" />
+        {confidence} confidence
+      </Badge>
+    );
   };
 
   const handleViewDetails = (threat: AggregatedThreat) => {
     setSelectedThreat(threat);
     setDetailDialogOpen(true);
   };
-
-  const createTagMutation = useMutation({
-    mutationFn: async (): Promise<StatusTag> => {
-      if (!newTagName.trim()) throw new Error("Tag name is required");
-      
-      const response = await apiRequest("/api/status-tags", "POST", {
-        name: newTagName.trim(),
-        color: newTagColor,
-        description: newTagDescription.trim() || undefined,
-        sortOrder: 0,
-      });
-      return await response.json();
-    },
-    onSuccess: (newTag: StatusTag) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/status-tags"] });
-      toast({
-        title: "Status tag created",
-        description: `"${newTag.name}" has been created successfully.`,
-      });
-      setSelectedStatusTagId(newTag.id);
-      setShowNewTagForm(false);
-      setNewTagName("");
-      setNewTagColor("#3b82f6");
-      setNewTagDescription("");
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to create status tag.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const saveLabelMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedVehicle) throw new Error("No vehicle selected");
-
-      return await apiRequest(`/api/vehicles/${selectedVehicle.vehicle.id}/label`, "POST", {
-        statusTagId: selectedStatusTagId || undefined,
-        notes: labelNotes || undefined,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
-      toast({
-        title: "Label saved",
-        description: "Vehicle has been labeled successfully.",
-      });
-      setLabelDialogOpen(false);
-      setSelectedStatusTagId("");
-      setLabelNotes("");
-      setSelectedVehicle(null);
-      setShowNewTagForm(false);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to save label.",
-        variant: "destructive",
-      });
-    },
-  });
 
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -293,7 +319,7 @@ export default function ThreatsPage() {
             Threat Intelligence
           </h1>
           <p className="text-muted-foreground mt-2">
-            Monitor and manage potential threats detected in your analyses
+            Advanced counter-surveillance intelligence and pattern analysis
           </p>
         </div>
       </div>
@@ -347,11 +373,13 @@ export default function ThreatsPage() {
               <Badge variant="secondary" className="ml-2">{filteredRegistryThreats.length}</Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="analysis" data-testid="tab-analysis">
-            <AlertTriangle className="h-4 w-4 mr-2" />
-            Analysis Threats
-            {filteredAnalysisThreats.length > 0 && (
-              <Badge variant="secondary" className="ml-2">{filteredAnalysisThreats.length}</Badge>
+          <TabsTrigger value="patterns" data-testid="tab-patterns">
+            <TrendingUp className="h-4 w-4 mr-2" />
+            Threat Patterns
+            {(timePatterns.length + locationClusters.length + behavioralPatterns.length) > 0 && (
+              <Badge variant="secondary" className="ml-2">
+                {timePatterns.length + locationClusters.length + behavioralPatterns.length}
+              </Badge>
             )}
           </TabsTrigger>
         </TabsList>
@@ -403,24 +431,20 @@ export default function ThreatsPage() {
                             {threat.plateNumber || "Unknown"}
                           </TableCell>
                           <TableCell data-testid={`text-vehicle-${idx}`}>
-                            <div className="space-y-1">
-                              <div>
+                            <div>
+                              <div className="font-medium">
                                 {threat.vehicleModel || threat.vehicleType || "Unknown"}
                               </div>
                               {threat.color && (
-                                <div className="text-xs text-muted-foreground capitalize">
-                                  {threat.color}
-                                </div>
+                                <div className="text-sm text-muted-foreground capitalize">{threat.color}</div>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-testid={`text-threat-level-${idx}`}>
                             {getThreatBadge(threat.threatLevel)}
                           </TableCell>
                           <TableCell data-testid={`text-appearances-${idx}`}>
-                            <Badge variant="secondary">
-                              {threat.totalAppearances}
-                            </Badge>
+                            <Badge variant="outline">{threat.totalAppearances}</Badge>
                           </TableCell>
                           <TableCell data-testid={`text-analyses-${idx}`}>
                             <Badge variant="outline">
@@ -457,82 +481,156 @@ export default function ThreatsPage() {
           </Card>
         </TabsContent>
 
-        {/* Analysis Threats Tab - Within individual videos */}
-        <TabsContent value="analysis" className="space-y-4">
+        {/* Threat Patterns Tab - Intelligence Analysis */}
+        <TabsContent value="patterns" className="space-y-4">
+          {/* Time-Based Patterns */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                Analysis Threats ({filteredAnalysisThreats.length})
+                <Clock className="h-5 w-5 text-primary" />
+                Time-Based Patterns ({timePatterns.length})
               </CardTitle>
               <CardDescription>
-                Vehicles appearing multiple times within individual video analyses
+                Vehicles appearing at recurring time windows - indicates scheduled surveillance
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {filteredAnalysisThreats.length === 0 ? (
-                <div className="text-center py-12">
-                  <AlertTriangle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2" data-testid="text-no-analysis-threats">
-                    No Threats Found
-                  </h3>
-                  <p className="text-muted-foreground">
-                    {searchQuery || threatLevelFilter !== "all"
-                      ? "No threats match your current filters."
-                      : "No vehicles appearing multiple times within individual analyses."}
+              {timePatterns.length === 0 ? (
+                <div className="text-center py-8">
+                  <Clock className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground text-sm">
+                    No time-based patterns detected. Need more analyses to identify recurring schedules.
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-4">
-                  {filteredAnalysisThreats.map((threat, idx) => (
-                    <Card key={idx} className="hover-elevate" data-testid={`card-analysis-threat-${idx}`}>
-                      <CardContent className="pt-6">
+                <div className="space-y-3">
+                  {timePatterns.map((pattern, idx) => (
+                    <Card key={idx} className="hover-elevate" data-testid={`card-time-pattern-${idx}`}>
+                      <CardContent className="pt-4">
                         <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1 space-y-3">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-lg" data-testid={`text-analysis-plate-${idx}`}>
-                                {threat.plateNumber}
-                              </span>
-                              {getThreatBadge(threat.threatLevel)}
-                              <Badge variant="outline">
-                                {threat.count} {threat.count === 1 ? 'appearance' : 'appearances'}
-                              </Badge>
+                          <div className="flex-1 space-y-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold">{pattern.plateNumber}</span>
+                              <span className="text-muted-foreground text-sm">{pattern.vehicleInfo}</span>
+                              {getConfidenceBadge(pattern.confidence)}
                             </div>
-                            
-                            <div className="grid grid-cols-2 gap-4 text-sm">
-                              <div>
-                                <span className="text-muted-foreground">Vehicle:</span>
-                                <span className="ml-2 font-medium">
-                                  {threat.vehicle.vehicleModel || threat.vehicle.vehicleType || "Unknown"}
-                                </span>
+                            <div className="flex items-center gap-4 text-sm">
+                              <div className="flex items-center gap-1.5">
+                                <Clock className="w-4 h-4 text-muted-foreground" />
+                                <span className="font-medium">{pattern.timeWindow}</span>
                               </div>
-                              {threat.vehicle.color && (
-                                <div>
-                                  <span className="text-muted-foreground">Color:</span>
-                                  <span className="ml-2 font-medium capitalize">{threat.vehicle.color}</span>
-                                </div>
-                              )}
-                              <div>
-                                <span className="text-muted-foreground">Analysis:</span>
-                                <Link href={`/analyses/${threat.analysisId}`}>
-                                  <Button variant="ghost" size="sm" className="h-auto p-0 ml-2">
-                                    {threat.analysisFilename}
-                                    <ExternalLink className="h-3 w-3 ml-1" />
-                                  </Button>
-                                </Link>
+                              <div className="flex items-center gap-1.5">
+                                <Calendar className="w-4 h-4 text-muted-foreground" />
+                                <span>{pattern.occurrences} occurrences</span>
+                              </div>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Detected in: {pattern.analyses.slice(0, 2).join(', ')}
+                              {pattern.analyses.length > 2 && ` +${pattern.analyses.length - 2} more`}
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Location Clusters */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-primary" />
+                Location Clusters ({locationClusters.length})
+              </CardTitle>
+              <CardDescription>
+                Vehicles appearing across multiple locations - potential surveillance network
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {locationClusters.length === 0 ? (
+                <div className="text-center py-8">
+                  <MapPin className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground text-sm">
+                    No location clusters detected. Add location metadata to your analyses to track this.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {locationClusters.map((cluster, idx) => (
+                    <Card key={idx} className="hover-elevate" data-testid={`card-location-cluster-${idx}`}>
+                      <CardContent className="pt-4">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1 space-y-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold">{cluster.plateNumber}</span>
+                              <span className="text-muted-foreground text-sm">{cluster.vehicleInfo}</span>
+                              {getThreatBadge(cluster.threatLevel)}
+                            </div>
+                            <div className="flex items-center gap-1.5 text-sm">
+                              <MapPin className="w-4 h-4 text-muted-foreground" />
+                              <span className="font-medium">
+                                {cluster.locations.length} locations: {cluster.locations.join(', ')}
+                              </span>
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {cluster.totalAppearances} total appearances across {cluster.analyses.length} analyses
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Behavioral Patterns */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Route className="h-5 w-5 text-primary" />
+                Behavioral Patterns ({behavioralPatterns.length})
+              </CardTitle>
+              <CardDescription>
+                Advanced intelligence: surveillance tactics and escalation patterns
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {behavioralPatterns.length === 0 ? (
+                <div className="text-center py-8">
+                  <Route className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground text-sm">
+                    No behavioral patterns detected. More data needed for pattern recognition.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {behavioralPatterns.map((pattern, idx) => (
+                    <Card key={idx} className="hover-elevate" data-testid={`card-behavioral-pattern-${idx}`}>
+                      <CardContent className="pt-4">
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 space-y-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-bold">{pattern.plateNumber}</span>
+                                <span className="text-muted-foreground text-sm">{pattern.vehicleInfo}</span>
+                                {getSeverityBadge(pattern.severity)}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <AlertTriangle className="w-4 h-4 text-warning" />
+                                <span className="font-semibold text-sm">{pattern.pattern}</span>
                               </div>
                             </div>
                           </div>
-                          
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleLabelVehicle(threat.vehicle, threat.analysisId, threat.threatLevel)}
-                            data-testid={`button-label-${idx}`}
-                          >
-                            <Tag className="h-4 w-4 mr-2" />
-                            Label
-                          </Button>
+                          <p className="text-sm text-muted-foreground">{pattern.description}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Evidence: {pattern.analyses.slice(0, 3).join(', ')}
+                            {pattern.analyses.length > 3 && ` +${pattern.analyses.length - 3} more`}
+                          </p>
                         </div>
                       </CardContent>
                     </Card>
@@ -543,174 +641,6 @@ export default function ThreatsPage() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      {/* Label Vehicle Dialog */}
-      <Dialog open={labelDialogOpen} onOpenChange={setLabelDialogOpen}>
-        <DialogContent data-testid="dialog-label">
-          {selectedVehicle && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Label Vehicle</DialogTitle>
-                <DialogDescription>
-                  Add a status tag and notes to this vehicle detection
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4">
-                <div className="p-4 border rounded-md bg-muted/30">
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-muted-foreground">Plate:</span>
-                      <span className="ml-2 font-mono font-bold">
-                        {selectedVehicle.vehicle.plates?.[0]?.plateNumber || "Unknown"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">AI Threat Level:</span>
-                      <span className="ml-2">{getThreatBadge(selectedVehicle.aiThreatLevel)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {!showNewTagForm ? (
-                  <>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="status-tag">Status Tag (Optional)</Label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowNewTagForm(true)}
-                          data-testid="button-new-tag"
-                        >
-                          <Plus className="h-3 w-3 mr-1" />
-                          New Tag
-                        </Button>
-                      </div>
-                      <Select value={selectedStatusTagId} onValueChange={setSelectedStatusTagId}>
-                        <SelectTrigger id="status-tag" data-testid="select-status-tag">
-                          <SelectValue placeholder="Select a tag..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {statusTags?.map(tag => (
-                            <SelectItem key={tag.id} value={tag.id}>
-                              <div className="flex items-center gap-2">
-                                <div
-                                  className="w-3 h-3 rounded-full"
-                                  style={{ backgroundColor: tag.color }}
-                                />
-                                {tag.name}
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </>
-                ) : (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-base">Create New Tag</CardTitle>
-                      <CardDescription>Define a custom status tag</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="new-tag-name">Tag Name</Label>
-                        <Input
-                          id="new-tag-name"
-                          value={newTagName}
-                          onChange={(e) => setNewTagName(e.target.value)}
-                          placeholder="e.g., Under Investigation"
-                          data-testid="input-new-tag-name"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="new-tag-color">Color</Label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            id="new-tag-color"
-                            type="color"
-                            value={newTagColor}
-                            onChange={(e) => setNewTagColor(e.target.value)}
-                            className="h-10 w-20 rounded cursor-pointer"
-                            data-testid="input-new-tag-color"
-                          />
-                          <Input
-                            value={newTagColor}
-                            onChange={(e) => setNewTagColor(e.target.value)}
-                            placeholder="#3b82f6"
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="new-tag-description">Description (Optional)</Label>
-                        <Textarea
-                          id="new-tag-description"
-                          value={newTagDescription}
-                          onChange={(e) => setNewTagDescription(e.target.value)}
-                          placeholder="Describe what this tag means..."
-                          rows={2}
-                          data-testid="textarea-new-tag-description"
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            setShowNewTagForm(false);
-                            setNewTagName("");
-                            setNewTagColor("#3b82f6");
-                            setNewTagDescription("");
-                          }}
-                          data-testid="button-cancel-new-tag"
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          onClick={() => createTagMutation.mutate()}
-                          disabled={createTagMutation.isPending || !newTagName.trim()}
-                          data-testid="button-create-tag"
-                        >
-                          {createTagMutation.isPending ? "Creating..." : "Create Tag"}
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                <div className="space-y-2">
-                  <Label htmlFor="label-notes">Notes (Optional)</Label>
-                  <Textarea
-                    id="label-notes"
-                    placeholder="Add any additional notes or observations..."
-                    value={labelNotes}
-                    onChange={(e) => setLabelNotes(e.target.value)}
-                    rows={3}
-                    data-testid="textarea-label-notes"
-                  />
-                </div>
-              </div>
-
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setLabelDialogOpen(false)}
-                  data-testid="button-cancel-label"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={() => saveLabelMutation.mutate()}
-                  disabled={saveLabelMutation.isPending}
-                  data-testid="button-save-label"
-                >
-                  {saveLabelMutation.isPending ? "Saving..." : "Save Label"}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* Threat Detail Dialog */}
       <Dialog open={detailDialogOpen} onOpenChange={setDetailDialogOpen}>
@@ -755,98 +685,61 @@ export default function ThreatsPage() {
                     </div>
                     <div>
                       <Label className="text-muted-foreground">Total Appearances</Label>
-                      <p>
-                        <Badge variant="secondary">{selectedThreat.totalAppearances}</Badge>
-                      </p>
-                    </div>
-                    <div>
-                      <Label className="text-muted-foreground">Unique Analyses</Label>
-                      <p>
-                        <Badge variant="outline">{selectedThreat.uniqueAnalyses}</Badge>
-                      </p>
+                      <p className="font-semibold">{selectedThreat.totalAppearances}</p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">First Seen</Label>
-                      <p data-testid="text-detail-first-seen">
-                        {selectedThreat.firstSeen 
-                          ? format(new Date(selectedThreat.firstSeen), "PPP p")
-                          : "N/A"}
-                      </p>
+                      <p>{selectedThreat.firstSeen ? format(new Date(selectedThreat.firstSeen), "PPP") : "N/A"}</p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">Last Seen</Label>
-                      <p data-testid="text-detail-last-seen">
-                        {selectedThreat.lastSeen 
-                          ? format(new Date(selectedThreat.lastSeen), "PPP p")
-                          : "N/A"}
-                      </p>
+                      <p>{selectedThreat.lastSeen ? format(new Date(selectedThreat.lastSeen), "PPP") : "N/A"}</p>
                     </div>
                   </CardContent>
                 </Card>
 
-                {/* Analysis Appearances */}
+                {/* Analysis Breakdown */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">
-                      Analysis Appearances ({selectedThreat.analyses?.length || 0})
-                    </CardTitle>
+                    <CardTitle className="text-lg">Analysis Breakdown</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {(!selectedThreat.analyses || selectedThreat.analyses.length === 0) ? (
-                      <p className="text-muted-foreground" data-testid="text-no-appearances">
-                        No analyses recorded
-                      </p>
-                    ) : (
-                      <div className="space-y-3">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Analysis</TableHead>
+                          <TableHead>Location</TableHead>
+                          <TableHead>Appearances</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {selectedThreat.analyses.map((analysis, idx) => (
-                          <Card key={analysis.analysisId}>
-                            <CardContent className="pt-4">
-                              <div className="grid grid-cols-1 gap-4">
-                                <div>
-                                  <div className="flex items-center justify-between mb-2">
-                                    <div>
-                                      <Label className="text-muted-foreground">Analysis</Label>
-                                      <p className="text-sm font-medium" data-testid={`text-appearance-filename-${idx}`}>
-                                        {analysis.filename}
-                                      </p>
-                                    </div>
-                                    <Link href={`/analyses/${analysis.analysisId}`}>
-                                      <Button variant="outline" size="sm" data-testid={`button-view-analysis-${idx}`}>
-                                        <ExternalLink className="h-3 w-3 mr-1" />
-                                        View
-                                      </Button>
-                                    </Link>
-                                  </div>
-                                  {analysis.locationName && (
-                                    <div className="mt-2">
-                                      <p className="text-sm flex items-center gap-1 text-muted-foreground" data-testid={`text-appearance-location-${idx}`}>
-                                        <MapPin className="h-3 w-3" />
-                                        {analysis.locationName}
-                                      </p>
-                                    </div>
-                                  )}
-                                  <div className="mt-2">
-                                    <p className="text-xs text-muted-foreground">
-                                      {analysis.appearances} {analysis.appearances === 1 ? 'appearance' : 'appearances'} in this video
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
+                          <TableRow key={idx}>
+                            <TableCell className="font-medium">{analysis.filename}</TableCell>
+                            <TableCell>
+                              {analysis.locationName || <span className="text-muted-foreground">No location</span>}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{analysis.appearances}</Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button variant="ghost" size="sm" asChild>
+                                <Link href={`/analyses/${analysis.analysisId}`}>
+                                  View <Eye className="h-4 w-4 ml-1" />
+                                </Link>
+                              </Button>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </div>
-                    )}
+                      </TableBody>
+                    </Table>
                   </CardContent>
                 </Card>
               </div>
 
-              <DialogFooter className="flex items-center justify-end gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setDetailDialogOpen(false)}
-                  data-testid="button-close-detail"
-                >
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDetailDialogOpen(false)}>
                   Close
                 </Button>
               </DialogFooter>
