@@ -5,6 +5,7 @@ import { seedSubscriptionPlans } from "./seedPlans";
 import { seedThreatManagement } from "./seedThreatManagement";
 import { seedThreatTuning } from "./seedThreatTuning";
 import { seedInvestigationTemplates } from "./seedInvestigationTemplates";
+import { seedCommunityCategories } from "./seedCommunityCategories";
 
 const app = express();
 app.use(express.json());
@@ -46,6 +47,7 @@ app.use((req, res, next) => {
   await seedThreatManagement();
   await seedThreatTuning();
   await seedInvestigationTemplates();
+  await seedCommunityCategories();
   
   // Import and run video recovery to handle stuck videos from server crashes
   const { recoverStuckVideos } = await import("./videoRecovery");
