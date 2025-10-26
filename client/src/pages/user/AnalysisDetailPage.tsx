@@ -47,6 +47,8 @@ import {
   Sparkles,
   UserCheck,
   MessageSquare,
+  CheckCircle2,
+  Lock,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -190,6 +192,29 @@ export default function AnalysisDetailPage() {
     },
   });
 
+  // Finalize analysis mutation
+  const finalizeAnalysisMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Analysis ID is required");
+      
+      return await apiRequest(`/api/video-analyses/${id}/finalize`, "POST", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id] });
+      toast({
+        title: "Analysis Finalized",
+        description: "This analysis is now finalized and can be shared to the community.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to finalize analysis",
+        variant: "destructive",
+      });
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="w-full min-h-screen flex items-center justify-center">
@@ -234,10 +259,22 @@ export default function AnalysisDetailPage() {
                   <h1 className="text-2xl font-bold truncate" data-testid="text-analysis-title">
                     {analysis.filename}
                   </h1>
-                  <div className="flex items-center gap-3 mt-1">
+                  <div className="flex items-center gap-3 mt-1 flex-wrap">
                     <Badge variant={analysis.status === "completed" ? "default" : "secondary"}>
                       {analysis.status}
                     </Badge>
+                    {analysis.isDraft && !analysis.isFinalized && (
+                      <Badge variant="outline" className="gap-1">
+                        <Lock className="w-3 h-3" />
+                        Draft
+                      </Badge>
+                    )}
+                    {analysis.isFinalized && (
+                      <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Finalized
+                      </Badge>
+                    )}
                     <span className="text-sm text-muted-foreground">
                       {format(new Date(analysis.uploadedAt), "MMM d, yyyy 'at' h:mm a")}
                     </span>
@@ -245,9 +282,22 @@ export default function AnalysisDetailPage() {
                 </div>
               </div>
             </div>
-            <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
-              Back to Intelligence Analysis
-            </Button>
+            <div className="flex gap-2">
+              {analysis.status === "completed" && !analysis.isFinalized && (
+                <Button
+                  onClick={() => finalizeAnalysisMutation.mutate()}
+                  disabled={finalizeAnalysisMutation.isPending}
+                  className="gap-2"
+                  data-testid="button-finalize"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  {finalizeAnalysisMutation.isPending ? "Finalizing..." : "Finalize Analysis"}
+                </Button>
+              )}
+              <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
+                Back to Intelligence Analysis
+              </Button>
+            </div>
           </div>
 
           {/* Quick Stats */}
