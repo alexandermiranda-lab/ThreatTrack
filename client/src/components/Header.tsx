@@ -15,10 +15,12 @@ export function Header() {
         { name: "Dashboard", href: "/dashboard" },
         { name: "Upload", href: "/upload" },
         { name: "Intelligence Analysis", href: "/analyses" },
+        { name: "Community", href: "/community/portal" },
       ]
     : [
         { name: "Features", href: "/features" },
         { name: "Pricing", href: "/pricing" },
+        { name: "Community", href: "/community/portal" },
         { name: "About", href: "/about" },
         { name: "Contact", href: "/contact" },
       ];

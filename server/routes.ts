@@ -5,7 +5,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { storage } from "./storage";
-import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, insertAnalystReviewRequestSchema, updateAnalystReviewRequestSchema, insertInvestigationSchema, updateInvestigationSchema, insertInvestigationAnalysisSchema, type VehicleWithPlates } from "@shared/schema";
+import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, insertAnalystReviewRequestSchema, updateAnalystReviewRequestSchema, insertInvestigationSchema, updateInvestigationSchema, insertInvestigationAnalysisSchema, insertCommunityCategorySchema, insertCommunityPostSchema, insertCommunityCommentSchema, insertCommunityFlagSchema, type VehicleWithPlates } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
 import { processVideoWithAI } from "./realVideoProcessor";
 import { randomUUID } from "crypto";
@@ -2907,6 +2907,347 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching comparison:", error);
       res.status(500).json({ error: "Failed to fetch comparison" });
+    }
+  });
+
+  // ============================================================================
+  // COMMUNITY PORTAL ROUTES
+  // ============================================================================
+
+  // Get all categories (public + members-only if authenticated)
+  app.get("/api/community/categories", async (req: any, res) => {
+    try {
+      const categories = await storage.getCommunityCategories();
+      
+      // Filter by visibility based on authentication
+      let filteredCategories = categories;
+      if (!req.user) {
+        // Public only for non-authenticated users
+        filteredCategories = categories.filter(c => c.isPublic);
+      }
+      
+      res.json(filteredCategories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
+  // Create category (admin only)
+  app.post("/api/community/categories", hasRole('super_admin', 'administrator'), async (req: any, res) => {
+    try {
+      const validation = insertCommunityCategorySchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid data", details: validation.error });
+      }
+
+      const category = await storage.createCommunityCategory(validation.data);
+      res.json(category);
+    } catch (error) {
+      console.error("Error creating category:", error);
+      res.status(500).json({ error: "Failed to create category" });
+    }
+  });
+
+  // Get posts (with filtering)
+  app.get("/api/community/posts", async (req: any, res) => {
+    try {
+      const { categorySlug, postType, search, sortBy, limit, offset } = req.query;
+      
+      // Get current user ID for visibility filtering
+      let currentUserId: string | undefined;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      }
+
+      // Resolve category slug to ID if provided
+      let categoryId: string | undefined;
+      if (categorySlug) {
+        const categories = await storage.getCommunityCategories();
+        const category = categories.find(c => c.slug === categorySlug);
+        if (category) {
+          categoryId = category.id;
+        }
+      }
+
+      const posts = await storage.getCommunityPosts({
+        categoryId: categoryId,
+        postType: postType as any,
+        search: search as string | undefined,
+        sortBy: (sortBy as any) || 'latest',
+        limit: limit ? parseInt(limit as string) : 20,
+        offset: offset ? parseInt(offset as string) : 0,
+        userId: currentUserId,
+      });
+      
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching posts:", error);
+      res.status(500).json({ error: "Failed to fetch posts" });
+    }
+  });
+
+  // Get post by ID/slug
+  app.get("/api/community/posts/:identifier", async (req: any, res) => {
+    try {
+      const { identifier } = req.params;
+      
+      // Get current user ID for permission checking
+      let currentUserId: string | undefined;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      }
+
+      const post = await storage.getCommunityPostByIdOrSlug(identifier, currentUserId);
+      
+      if (!post) {
+        return res.status(404).json({ error: "Post not found" });
+      }
+
+      // Check visibility permissions
+      if (post.visibility === 'members_only' && !currentUserId) {
+        return res.status(403).json({ error: "Members only" });
+      }
+      
+      if (post.visibility === 'private' && post.authorId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Track view (increment viewCount manually)
+      await storage.updateCommunityPost(post.id, {
+        viewCount: post.viewCount + 1,
+        lastViewedAt: new Date(),
+      });
+      
+      res.json(post);
+    } catch (error) {
+      console.error("Error fetching post:", error);
+      res.status(500).json({ error: "Failed to fetch post" });
+    }
+  });
+
+  // Create post (authenticated users)
+  app.post("/api/community/posts", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = insertCommunityPostSchema.safeParse({
+        ...req.body,
+        authorId: currentUserId,
+      });
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid data", details: validation.error });
+      }
+
+      const post = await storage.createCommunityPost(validation.data);
+      res.json(post);
+    } catch (error) {
+      console.error("Error creating post:", error);
+      res.status(500).json({ error: "Failed to create post" });
+    }
+  });
+
+  // Update post (author or moderator)
+  app.patch("/api/community/posts/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Get current user
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const user = await storage.getUser(currentUserId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Check if post exists
+      const post = await storage.getCommunityPostByIdOrSlug(id, currentUserId);
+      if (!post) {
+        return res.status(404).json({ error: "Post not found" });
+      }
+
+      // Check permissions (author or moderator)
+      const isMod = user.role === 'moderator' || user.role === 'super_admin' || user.role === 'administrator';
+      if (post.authorId !== currentUserId && !isMod) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      await storage.updateCommunityPost(id, req.body);
+      const updated = await storage.getCommunityPostByIdOrSlug(id, currentUserId);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating post:", error);
+      res.status(500).json({ error: "Failed to update post" });
+    }
+  });
+
+  // Pin/unpin post (moderator only)
+  app.post("/api/community/posts/:id/pin", hasRole('moderator', 'super_admin', 'administrator'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isPinned } = req.body;
+      
+      await storage.togglePostPin(id, isPinned);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error toggling pin:", error);
+      res.status(500).json({ error: "Failed to toggle pin" });
+    }
+  });
+
+  // Lock/unlock post (moderator only)
+  app.post("/api/community/posts/:id/lock", hasRole('moderator', 'super_admin', 'administrator'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isLocked } = req.body;
+      
+      await storage.togglePostLock(id, isLocked);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error toggling lock:", error);
+      res.status(500).json({ error: "Failed to toggle lock" });
+    }
+  });
+
+  // Feature post (admin only)
+  app.post("/api/community/posts/:id/feature", hasRole('super_admin', 'administrator'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isFeatured } = req.body;
+      
+      await storage.togglePostFeature(id, isFeatured);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error toggling feature:", error);
+      res.status(500).json({ error: "Failed to toggle feature" });
+    }
+  });
+
+  // Get comments for a post
+  app.get("/api/community/posts/:postId/comments", async (req: any, res) => {
+    try {
+      const { postId } = req.params;
+      
+      // Get current user ID for visibility filtering
+      let currentUserId: string | undefined;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      }
+      
+      const comments = await storage.getPostComments(postId, currentUserId);
+      res.json(comments);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      res.status(500).json({ error: "Failed to fetch comments" });
+    }
+  });
+
+  // Create comment (authenticated users)
+  app.post("/api/community/comments", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = insertCommunityCommentSchema.safeParse({
+        ...req.body,
+        authorId: currentUserId,
+      });
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid data", details: validation.error });
+      }
+
+      const comment = await storage.createCommunityComment(validation.data);
+      res.json(comment);
+    } catch (error) {
+      console.error("Error creating comment:", error);
+      res.status(500).json({ error: "Failed to create comment" });
+    }
+  });
+
+  // Toggle reaction (upvote/downvote)
+  app.post("/api/community/reactions", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const { postId, commentId, reactionType } = req.body;
+      
+      if (!['upvote', 'downvote'].includes(reactionType)) {
+        return res.status(400).json({ error: "Invalid reaction type" });
+      }
+
+      await storage.toggleCommunityReaction(currentUserId, postId || null, commentId || null, reactionType);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error toggling reaction:", error);
+      res.status(500).json({ error: "Failed to toggle reaction" });
+    }
+  });
+
+  // Flag content for moderation
+  app.post("/api/community/flags", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = insertCommunityFlagSchema.safeParse({
+        ...req.body,
+        reportedBy: currentUserId,
+      });
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid data", details: validation.error });
+      }
+
+      const flag = await storage.createCommunityFlag(validation.data);
+      res.json(flag);
+    } catch (error) {
+      console.error("Error creating flag:", error);
+      res.status(500).json({ error: "Failed to create flag" });
     }
   });
 

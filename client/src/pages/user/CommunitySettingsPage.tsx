@@ -80,7 +80,7 @@ export default function CommunitySettingsPage() {
   // Enroll mutation
   const enrollMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest("/api/community/enroll", "POST", {});
+      return await apiRequest("/api/community/join", "POST", {});
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/community/membership"] });
