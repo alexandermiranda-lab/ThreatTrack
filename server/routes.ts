@@ -2126,6 +2126,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Apply template to investigation
+  app.post("/api/investigations/:investigationId/apply-template/:templateId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { investigationId, templateId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Get template
+      const template = await storage.getInvestigationTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      // Get existing phases count for proper ordering
+      const existingPhases = await storage.getInvestigationPhases(investigationId);
+      let nextOrder = existingPhases.length + 1;
+
+      // Create phases from template
+      const createdPhases = [];
+      const defaultPhases = template.defaultPhases as Array<{ name: string; description: string; tasks: string[] }>;
+      for (const phaseTemplate of defaultPhases) {
+        const phase = await storage.createInvestigationPhase({
+          investigationId,
+          name: phaseTemplate.name,
+          description: phaseTemplate.description,
+          order: nextOrder++,
+          tasks: phaseTemplate.tasks.map((task: string, index: number) => ({
+            id: `task-${Date.now()}-${index}`,
+            description: task,
+            completed: false
+          }))
+        });
+        createdPhases.push(phase);
+      }
+
+      // Create tactics from template
+      const createdTactics = [];
+      const defaultTactics = template.defaultTactics as Array<{ name: string; category: string; description: string }>;
+      for (const tacticTemplate of defaultTactics) {
+        const tactic = await storage.createInvestigationTactic({
+          investigationId,
+          name: tacticTemplate.name,
+          category: tacticTemplate.category,
+          description: tacticTemplate.description
+        });
+        createdTactics.push(tactic);
+      }
+
+      res.json({
+        message: "Template applied successfully",
+        phases: createdPhases,
+        tactics: createdTactics
+      });
+    } catch (error) {
+      console.error("Error applying template:", error);
+      res.status(500).json({ error: "Failed to apply template" });
+    }
+  });
+
   // Investigation Phases
   app.post("/api/investigations/:id/phases", isAuthenticatedCombined, async (req: any, res) => {
     try {
