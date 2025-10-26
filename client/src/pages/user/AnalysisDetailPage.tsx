@@ -24,6 +24,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   FileVideo,
@@ -51,6 +62,7 @@ import {
   Lock,
   RefreshCw,
   Search,
+  Trash2,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -75,6 +87,7 @@ export default function AnalysisDetailPage() {
   const [investigationName, setInvestigationName] = useState("");
   const [investigationDescription, setInvestigationDescription] = useState("");
   const [investigationPriority, setInvestigationPriority] = useState<"low" | "medium" | "high" | "critical">("medium");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   // Fetch analysis with vehicles
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
@@ -404,6 +417,30 @@ export default function AnalysisDetailPage() {
     },
   });
 
+  // Delete analysis mutation
+  const deleteAnalysisMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Analysis ID is required");
+      return await apiRequest(`/api/video-analyses/${id}`, "DELETE");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
+      toast({
+        title: "Success",
+        description: "Analysis deleted successfully",
+      });
+      setDeleteDialogOpen(false);
+      setLocation("/analyses");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete analysis",
+        variant: "destructive",
+      });
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="w-full min-h-screen flex items-center justify-center">
@@ -543,6 +580,33 @@ export default function AnalysisDetailPage() {
               <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
                 Back to Intelligence Analysis
               </Button>
+              <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" className="gap-2" data-testid="button-delete">
+                    <Trash2 className="w-4 h-4" />
+                    Delete Analysis
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete Analysis</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Are you sure you want to delete "{analysis.filename}"? This action cannot be undone and will permanently delete the analysis and all associated data.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => deleteAnalysisMutation.mutate()}
+                      disabled={deleteAnalysisMutation.isPending}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      data-testid="button-confirm-delete"
+                    >
+                      {deleteAnalysisMutation.isPending ? "Deleting..." : "Delete"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </div>
 
