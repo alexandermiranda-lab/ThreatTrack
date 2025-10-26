@@ -3255,6 +3255,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // COMMUNITY PARTICIPATION ROUTES
   // ============================================================================
 
+  // Get community stats
+  app.get("/api/community/stats", async (req: any, res) => {
+    try {
+      // Get total member count from community memberships
+      const memberCount = await storage.getCommunityMemberCount();
+      
+      // Get shared analyses count
+      const sharedAnalysesCount = await storage.getSharedAnalysesCount();
+      
+      // Get total vehicles and threats from all shared analyses
+      const stats = await storage.getCommunityAnalysisStats();
+      
+      res.json({
+        memberCount: memberCount || 0,
+        sharedAnalysesCount: sharedAnalysesCount || 0,
+        totalVehiclesDetected: stats?.totalVehicles || 0,
+        totalThreatsIdentified: stats?.totalThreats || 0,
+      });
+    } catch (error) {
+      console.error("Error fetching community stats:", error);
+      res.status(500).json({ error: "Failed to fetch community stats" });
+    }
+  });
+
   // Join community - opt-in to community participation
   app.post("/api/community/join", isAuthenticatedCombined, async (req: any, res) => {
     try {

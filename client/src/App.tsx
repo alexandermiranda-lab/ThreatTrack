@@ -19,7 +19,7 @@ import UploadPage from "@/pages/user/UploadPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
 import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
 import ThreatsPage from "@/pages/user/ThreatsPage";
-import CommunityPage from "@/pages/user/CommunityPage";
+import CommunityHub from "@/pages/user/CommunityHub";
 import CommunitySettingsPage from "@/pages/user/CommunitySettingsPage";
 import CommunityDashboardPage from "@/pages/user/CommunityDashboardPage";
 import CommunityPortalPage from "@/pages/user/CommunityPortalPage";
@@ -73,7 +73,7 @@ function Router() {
       </Route>
       <Route path="/community">
         {!isLoading && isAuthenticated ? (
-          <UserLayout><CommunityPage /></UserLayout>
+          <UserLayout><CommunityHub /></UserLayout>
         ) : (
           <Login />
         )}
@@ -88,6 +88,13 @@ function Router() {
       <Route path="/community/dashboard">
         {!isLoading && isAuthenticated ? (
           <UserLayout><CommunityDashboardPage /></UserLayout>
+        ) : (
+          <Login />
+        )}
+      </Route>
+      <Route path="/community/analysis/:id">
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><AnalysisDetailPage /></UserLayout>
         ) : (
           <Login />
         )}

@@ -3134,6 +3134,69 @@ export class DatabaseStorage implements IStorage {
       throw error;
     }
   }
+
+  // Community stats methods
+  async getCommunityMemberCount(): Promise<number> {
+    try {
+      const result = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(communityMemberships)
+        .where(eq(communityMemberships.isActive, true));
+      return Number(result[0]?.count) || 0;
+    } catch (error) {
+      console.error('Error getting community member count:', error);
+      return 0;
+    }
+  }
+
+  async getSharedAnalysesCount(): Promise<number> {
+    try {
+      const result = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(communityShares);
+      return Number(result[0]?.count) || 0;
+    } catch (error) {
+      console.error('Error getting shared analyses count:', error);
+      return 0;
+    }
+  }
+
+  async getCommunityAnalysisStats(): Promise<{ totalVehicles: number; totalThreats: number }> {
+    try {
+      // Get all shared analysis IDs
+      const sharedAnalyses = await db
+        .select({ analysisId: communityShares.analysisId })
+        .from(communityShares);
+      
+      if (sharedAnalyses.length === 0) {
+        return { totalVehicles: 0, totalThreats: 0 };
+      }
+
+      const analysisIds = sharedAnalyses.map(s => s.analysisId);
+
+      // Count total vehicles from shared analyses
+      const vehiclesResult = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(detectedVehicles)
+        .where(sql`${detectedVehicles.analysisId} = ANY(ARRAY[${sql.raw(analysisIds.map(() => '?').join(','))}])`);
+      
+      // Count threats (vehicles with validation status indicating threats)
+      const threatsResult = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(detectedVehicles)
+        .where(
+          sql`${detectedVehicles.analysisId} = ANY(ARRAY[${sql.raw(analysisIds.map(() => '?').join(','))}]) AND ${detectedVehicles.userValidationStatus} IN ('confirmed_threat', 'likely_threat')`
+        );
+
+      return {
+        totalVehicles: Number(vehiclesResult[0]?.count) || 0,
+        totalThreats: Number(threatsResult[0]?.count) || 0,
+      };
+    } catch (error) {
+      console.error('Error getting community analysis stats:', error);
+      return { totalVehicles: 0, totalThreats: 0 };
+    }
+  }
 }
 
 export const storage = new DatabaseStorage();
