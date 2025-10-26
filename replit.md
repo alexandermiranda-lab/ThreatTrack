@@ -63,6 +63,26 @@ The database schema includes tables for users, subscription plans, video analyse
 
 Database schema additions: `communityAnalysisShares`, `analysisReferences`, `threatValidations`, `analysisVersionComparisons` tables. New fields in `videoAnalyses`: `isDraft`, `isFinalized`, `parentAnalysisId`, `analysisVersion`, `sharedToCommunity`, `communityShareTitle`, `communityShareDescription`. New fields in `detectedVehicles`: `userValidationStatus`, `validatedAt`, `validationNotes`.
 
+**Community Participation System:** Opt-in community intelligence program with GDPR-style consent management:
+- **Community Settings Page** (`/community/settings`): Central hub for enrollment, privacy preferences, and consent management
+- **Enrollment System**: Explicit opt-in required with clear benefits (access shared analyses, validate threats, reference community data, earn roles)
+- **Privacy Controls**: Granular toggles for sharing analyses, validations, investigations, public profile, and AI training data
+- **Notification Preferences**: Control notifications for analysis references and validation activity
+- **Membership Management**: View current role (observer/contributor/validator), member since date, active status
+- **Consent Audit Trail**: Complete history of all data sharing consents with timestamps, IP addresses, and revocation tracking
+- **Leave Program**: One-click exit with full consent revocation (previously shared data remains but no new sharing)
+- **Three-Tier Roles**: Observer (basic access), Contributor (shares analyses), Validator (rates threats for AI training)
+- Database tables: `community_memberships`, `community_preferences`, `consent_audits`, `community_metrics`
+- Backend API: `/api/community/enroll`, `/api/community/leave`, `/api/community/membership`, `/api/community/preferences`
+
+**Investigation System Enhancements:** Extended investigation capabilities for evidence management and counter-intelligence workflows:
+- **Investigation Evidence**: Track multiple evidence types (video analyses, documents, notes, external links) with metadata
+- **Investigation Templates**: Pre-configured workflow templates for common investigation types (Admin-only creation, public access)
+- **Investigation Phases**: Sequential workflow tracking with phase status, completion criteria, and timeline
+- **Investigation Tactics**: Catalog tactical approaches and methodologies used during investigations
+- Database tables: `investigation_evidence`, `investigation_templates`, `investigation_phases`, `investigation_tactics`
+- Backend API: Evidence CRUD at `/api/investigations/:id/evidence`, templates at `/api/investigation-templates`, phases and tactics management
+
 **Implementation Status (Oct 26, 2025):**
 - ✅ Database schema complete with all community tables and fields
 - ✅ Backend API endpoints with Zod validation for community sharing, threat validation, and versioning
@@ -74,6 +94,11 @@ Database schema additions: `communityAnalysisShares`, `analysisReferences`, `thr
 - ✅ Analysis re-run workflow with confirmation dialog and navigation
 - ✅ Version history display showing all analysis versions with navigation
 - ✅ Version comparison UI visualizing vehicles added/removed/modified between versions
+- ✅ Community Participation backend complete (8 new database tables, all API routes, storage methods)
+- ✅ Investigation system backend complete (4 new database tables, all API routes for evidence/templates/phases/tactics)
+- ✅ Community Settings page with enrollment, privacy controls, consent management, and audit trail
+- ⏳ Community Dashboard (user contributions, validation queue, community statistics)
+- ⏳ Investigation workspace UI (template picker, evidence timeline, phase tracking)
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.

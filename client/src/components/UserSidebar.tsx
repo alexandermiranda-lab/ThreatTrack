@@ -184,8 +184,8 @@ export function UserSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={location === "/community"}
-                  tooltip="Browse community shared analyses"
+                  isActive={location === "/community" || location === "/community/settings"}
+                  tooltip="Community intelligence program"
                   data-testid="nav-community"
                 >
                   <a href="/community" className="flex items-center gap-3">
@@ -193,6 +193,26 @@ export function UserSidebar() {
                     <span>Community</span>
                   </a>
                 </SidebarMenuButton>
+                <SidebarMenuSub>
+                  <SidebarMenuSubItem>
+                    <SidebarMenuSubButton
+                      asChild
+                      isActive={location === "/community"}
+                      data-testid="nav-community-browse"
+                    >
+                      <a href="/community">Browse Analyses</a>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                  <SidebarMenuSubItem>
+                    <SidebarMenuSubButton
+                      asChild
+                      isActive={location === "/community/settings"}
+                      data-testid="nav-community-settings"
+                    >
+                      <a href="/community/settings">Settings</a>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                </SidebarMenuSub>
               </SidebarMenuItem>
 
               {/* Secure Sharing */}
