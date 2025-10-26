@@ -50,6 +50,7 @@ import {
   CheckCircle2,
   Lock,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -70,6 +71,10 @@ export default function AnalysisDetailPage() {
   const [communityShareDialogOpen, setCommunityShareDialogOpen] = useState(false);
   const [communityShareTitle, setCommunityShareTitle] = useState("");
   const [communityShareDescription, setCommunityShareDescription] = useState("");
+  const [createInvestigationDialogOpen, setCreateInvestigationDialogOpen] = useState(false);
+  const [investigationName, setInvestigationName] = useState("");
+  const [investigationDescription, setInvestigationDescription] = useState("");
+  const [investigationPriority, setInvestigationPriority] = useState<"low" | "medium" | "high" | "critical">("medium");
 
   // Fetch analysis with vehicles
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
@@ -297,6 +302,40 @@ export default function AnalysisDetailPage() {
     },
   });
 
+  // Create investigation mutation
+  const createInvestigationMutation = useMutation({
+    mutationFn: async () => {
+      if (!investigationName.trim()) throw new Error("Investigation name is required");
+      
+      return await apiRequest("/api/investigations", "POST", {
+        name: investigationName.trim(),
+        description: investigationDescription.trim() || undefined,
+        priority: investigationPriority,
+        status: "open",
+      });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/investigations"] });
+      toast({
+        title: "Investigation Created",
+        description: "Your investigation has been created successfully.",
+      });
+      setCreateInvestigationDialogOpen(false);
+      setInvestigationName("");
+      setInvestigationDescription("");
+      setInvestigationPriority("medium");
+      // Navigate to the investigation detail page
+      setLocation(`/user/investigations/${data.id}`);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create investigation",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Version comparison state
   const [compareDialogOpen, setCompareDialogOpen] = useState(false);
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
@@ -484,6 +523,17 @@ export default function AnalysisDetailPage() {
                 >
                   <Eye className="w-4 h-4" />
                   {unshareFromCommunityMutation.isPending ? "Removing..." : "Remove from Community"}
+                </Button>
+              )}
+              {analysis.status === "completed" && (
+                <Button
+                  onClick={() => setCreateInvestigationDialogOpen(true)}
+                  variant="outline"
+                  className="gap-2"
+                  data-testid="button-create-investigation"
+                >
+                  <Search className="w-4 h-4" />
+                  Create Investigation
                 </Button>
               )}
               <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
@@ -1480,6 +1530,89 @@ export default function AnalysisDetailPage() {
                   View Version {comparisonData?.compareVersion?.analysisVersion || ""}
                 </Button>
               )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Create Investigation Dialog */}
+        <Dialog open={createInvestigationDialogOpen} onOpenChange={setCreateInvestigationDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Search className="w-5 h-5 text-primary" />
+                Create New Investigation
+              </DialogTitle>
+              <DialogDescription>
+                Start a new investigation to track threats across multiple analyses
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="investigation-name">Investigation Name *</Label>
+                <Input
+                  id="investigation-name"
+                  placeholder="e.g., Suspicious Vehicle Pattern - Route 23"
+                  value={investigationName}
+                  onChange={(e) => setInvestigationName(e.target.value)}
+                  data-testid="input-investigation-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="investigation-description">Description</Label>
+                <Textarea
+                  id="investigation-description"
+                  placeholder="Describe the purpose and scope of this investigation..."
+                  value={investigationDescription}
+                  onChange={(e) => setInvestigationDescription(e.target.value)}
+                  rows={4}
+                  data-testid="textarea-investigation-description"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="investigation-priority">Priority</Label>
+                <Select
+                  value={investigationPriority}
+                  onValueChange={(value: any) => setInvestigationPriority(value)}
+                >
+                  <SelectTrigger id="investigation-priority" data-testid="select-investigation-priority">
+                    <SelectValue placeholder="Select priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="critical">Critical</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="rounded-lg border border-border bg-muted/50 p-4">
+                <h4 className="font-medium mb-2 text-sm">Next Steps</h4>
+                <p className="text-sm text-muted-foreground">
+                  After creating the investigation, you can add this analysis as evidence and begin correlating threats across your video data.
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setCreateInvestigationDialogOpen(false);
+                  setInvestigationName("");
+                  setInvestigationDescription("");
+                  setInvestigationPriority("medium");
+                }}
+                disabled={createInvestigationMutation.isPending}
+                data-testid="button-cancel-investigation"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => createInvestigationMutation.mutate()}
+                disabled={createInvestigationMutation.isPending || !investigationName.trim()}
+                data-testid="button-confirm-create-investigation"
+              >
+                {createInvestigationMutation.isPending ? "Creating..." : "Create Investigation"}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
