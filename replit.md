@@ -34,7 +34,7 @@ Key architectural decisions include:
 - **Unified Threat Intelligence Page:** Presents aggregated threat data from all analyses, grouped by license plate with dynamic threat levels, and allows labeling of threats within individual analyses.
 - **Community Intelligence Features:** Includes a Community Page for browsing shared analyses, analysis sharing with versioning, upvoting/downvoting, referencing community analyses, and a 5-star threat validation system.
 - **Community Participation System:** An opt-in program with GDPR-style consent, granular privacy controls, notification preferences, and a three-tier role system (Observer, Contributor, Validator).
-- **Community Portal System:** Planned public and member-only discussion forums with categories, post types, content moderation, engagement features (reactions, comments), and a new Moderator role with granular permissions.
+- **Community Portal System:** Fully implemented public and member-only discussion forums with 6 seeded categories (Counter-Intelligence Education, Threat Alerts, General Discussion, Q&A, Best Practices, Feature Requests), post types (discussion, question, guide, announcement, alert), content moderation, engagement features (reactions, comments, flags), and a new Moderator role with 30+ granular permissions. The portal is accessible via `/community/portal` and includes comprehensive API routes for categories, posts, comments, reactions, flags, and moderation with Zod validation and permission checks.
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.
