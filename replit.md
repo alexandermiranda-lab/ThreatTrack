@@ -71,8 +71,9 @@ Database schema additions: `communityAnalysisShares`, `analysisReferences`, `thr
 - ✅ Threat validation UI with 5-star rating system
 - ✅ Analysis finalization controls with status badges
 - ✅ Community sharing dialog with edit capability and character limits
-- ⏳ Analysis re-run workflow (pending)
-- ⏳ Version comparison UI (pending)
+- ✅ Analysis re-run workflow with confirmation dialog and navigation
+- ✅ Version history display showing all analysis versions with navigation
+- ✅ Version comparison UI visualizing vehicles added/removed/modified between versions
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, vehicle thumbnails, and secure file sharing.

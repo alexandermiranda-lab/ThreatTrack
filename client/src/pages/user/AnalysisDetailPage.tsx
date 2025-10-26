@@ -170,7 +170,7 @@ export default function AnalysisDetailPage() {
 
   // Fetch version history for this analysis
   const { data: versionHistory } = useQuery<any[]>({
-    queryKey: ["/api/video-analyses", id, "versions"],
+    queryKey: ["/api/analyses", id, "versions"],
     enabled: !!id,
   });
 
@@ -302,9 +302,33 @@ export default function AnalysisDetailPage() {
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
 
   // Fetch comparison data when a version is selected
-  const { data: comparisonData } = useQuery<any>({
-    queryKey: ["/api/video-analyses", id, "compare", compareVersionId],
-    enabled: !!id && !!compareVersionId && compareDialogOpen,
+  const { data: comparisonData, isLoading: isLoadingComparison } = useQuery<any>({
+    queryKey: ["/api/analyses/compare", id, compareVersionId],
+    queryFn: async () => {
+      if (!id || !compareVersionId) return null;
+      
+      // Determine which is older/newer based on analysis version
+      const currentAnalysis = analysis;
+      const compareAnalysis = sortedVersions.find(v => v.id === compareVersionId);
+      
+      const olderVersionId = (currentAnalysis?.analysisVersion || 1) < (compareAnalysis?.analysisVersion || 1) ? id : compareVersionId;
+      const newerVersionId = (currentAnalysis?.analysisVersion || 1) >= (compareAnalysis?.analysisVersion || 1) ? id : compareVersionId;
+      
+      const response = await apiRequest("/api/analyses/compare", "POST", {
+        olderVersionId,
+        newerVersionId,
+      });
+      
+      return {
+        ...response,
+        currentVersion: currentAnalysis,
+        compareVersion: compareAnalysis,
+        addedVehicles: response.addedVehicles || [],
+        removedVehicles: response.removedVehicles || [],
+        modifiedVehicles: response.modifiedVehicles || [],
+      };
+    },
+    enabled: !!id && !!compareVersionId && compareDialogOpen && !!analysis && sortedVersions.length > 0,
   });
 
   // Re-run analysis mutation
@@ -313,19 +337,19 @@ export default function AnalysisDetailPage() {
     mutationFn: async () => {
       if (!id) throw new Error("Analysis ID is required");
       
-      return await apiRequest(`/api/video-analyses/${id}/rerun`, "POST", {});
+      return await apiRequest(`/api/analyses/${id}/reanalyze`, "POST", {});
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/video-analyses"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id, "versions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/analyses", id, "versions"] });
       toast({
         title: "Re-Analysis Started",
         description: "Creating a new version of this analysis with improved AI models. This may take several minutes.",
       });
       setRerunDialogOpen(false);
       // Navigate to the new analysis
-      if (data?.newAnalysisId) {
-        setLocation(`/analyses/${data.newAnalysisId}`);
+      if (data?.id) {
+        setLocation(`/analyses/${data.id}`);
       }
     },
     onError: (error: any) => {
@@ -1397,104 +1421,44 @@ export default function AnalysisDetailPage() {
                 {/* Key Changes */}
                 <div className="rounded-lg border border-border p-4">
                   <h4 className="font-medium mb-4">Detection Changes</h4>
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     <div className="text-center">
                       <p className="text-2xl font-bold text-green-600">
-                        +{comparisonData.addedVehicles?.length || 0}
+                        {Math.max(0, (comparisonData.currentVersion?.vehicleCount || 0) - (comparisonData.compareVersion?.vehicleCount || 0))}
                       </p>
-                      <p className="text-sm text-muted-foreground">Vehicles Added</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-2xl font-bold text-red-600">
-                        -{comparisonData.removedVehicles?.length || 0}
-                      </p>
-                      <p className="text-sm text-muted-foreground">Vehicles Removed</p>
+                      <p className="text-sm text-muted-foreground">Net Vehicles Changed</p>
                     </div>
                     <div className="text-center">
                       <p className="text-2xl font-bold text-blue-600">
-                        {comparisonData.modifiedVehicles?.length || 0}
+                        {comparisonData.changedThreatLevels || 0}
                       </p>
-                      <p className="text-sm text-muted-foreground">Detections Changed</p>
+                      <p className="text-sm text-muted-foreground">Threat Level Changes</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Added Vehicles */}
-                {comparisonData.addedVehicles && comparisonData.addedVehicles.length > 0 && (
-                  <div className="space-y-2">
-                    <h4 className="font-medium flex items-center gap-2">
-                      <Badge variant="default" className="bg-green-600">
-                        +{comparisonData.addedVehicles.length}
-                      </Badge>
-                      New Detections
-                    </h4>
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {comparisonData.addedVehicles.map((vehicle: any, idx: number) => (
-                        <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border border-green-600/20 bg-green-600/5">
-                          <Car className="w-4 h-4 text-green-600" />
-                          <div className="flex-1">
-                            <p className="font-medium text-sm">{vehicle.type || "Unknown"}</p>
-                            {vehicle.color && <p className="text-xs text-muted-foreground">{vehicle.color}</p>}
-                          </div>
-                          {vehicle.licensePlate && (
-                            <Badge variant="outline">{vehicle.licensePlate}</Badge>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                {/* Summary */}
+                <div className="rounded-lg border border-border bg-muted/50 p-4">
+                  <h4 className="font-medium mb-2">Comparison Summary</h4>
+                  <div className="space-y-2 text-sm">
+                    <p>
+                      The newer version detected{" "}
+                      <span className="font-medium">
+                        {comparisonData.currentVersion?.vehicleCount || 0}
+                      </span>{" "}
+                      vehicles compared to{" "}
+                      <span className="font-medium">
+                        {comparisonData.compareVersion?.vehicleCount || 0}
+                      </span>{" "}
+                      in the older version.
+                    </p>
+                    {comparisonData.changedThreatLevels > 0 && (
+                      <p className="text-muted-foreground">
+                        {comparisonData.changedThreatLevels} threat level{comparisonData.changedThreatLevels !== 1 ? "s" : ""} changed between versions.
+                      </p>
+                    )}
                   </div>
-                )}
-
-                {/* Removed Vehicles */}
-                {comparisonData.removedVehicles && comparisonData.removedVehicles.length > 0 && (
-                  <div className="space-y-2">
-                    <h4 className="font-medium flex items-center gap-2">
-                      <Badge variant="destructive">
-                        -{comparisonData.removedVehicles.length}
-                      </Badge>
-                      Removed Detections
-                    </h4>
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {comparisonData.removedVehicles.map((vehicle: any, idx: number) => (
-                        <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border border-red-600/20 bg-red-600/5">
-                          <Car className="w-4 h-4 text-red-600" />
-                          <div className="flex-1">
-                            <p className="font-medium text-sm">{vehicle.type || "Unknown"}</p>
-                            {vehicle.color && <p className="text-xs text-muted-foreground">{vehicle.color}</p>}
-                          </div>
-                          {vehicle.licensePlate && (
-                            <Badge variant="outline">{vehicle.licensePlate}</Badge>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Modified Vehicles */}
-                {comparisonData.modifiedVehicles && comparisonData.modifiedVehicles.length > 0 && (
-                  <div className="space-y-2">
-                    <h4 className="font-medium flex items-center gap-2">
-                      <Badge variant="default" className="bg-blue-600">
-                        {comparisonData.modifiedVehicles.length}
-                      </Badge>
-                      Changed Detections
-                    </h4>
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {comparisonData.modifiedVehicles.map((change: any, idx: number) => (
-                        <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border border-blue-600/20 bg-blue-600/5">
-                          <Car className="w-4 h-4 text-blue-600" />
-                          <div className="flex-1">
-                            <p className="font-medium text-sm">{change.vehicle?.type || "Unknown"}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {change.changes?.join(", ") || "Detection details updated"}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                </div>
               </div>
             ) : (
               <div className="flex items-center justify-center py-12">
