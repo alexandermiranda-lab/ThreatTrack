@@ -20,6 +20,7 @@ export function Header() {
     : [
         { name: "Features", href: "/features" },
         { name: "Pricing", href: "/pricing" },
+        { name: "Community", href: "/community/portal" },
         { name: "About", href: "/about" },
         { name: "Contact", href: "/contact" },
       ];

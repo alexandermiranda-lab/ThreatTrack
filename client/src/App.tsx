@@ -23,6 +23,7 @@ import CommunityPage from "@/pages/user/CommunityPage";
 import CommunitySettingsPage from "@/pages/user/CommunitySettingsPage";
 import CommunityDashboardPage from "@/pages/user/CommunityDashboardPage";
 import CommunityPortalPage from "@/pages/user/CommunityPortalPage";
+import PublicCommunityPortal from "@/pages/public/PublicCommunityPortal";
 import InvestigationsPage from "@/pages/user/InvestigationsPage";
 import InvestigationDetailPage from "@/pages/user/InvestigationDetailPage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
@@ -91,13 +92,7 @@ function Router() {
           <Login />
         )}
       </Route>
-      <Route path="/community/portal">
-        {!isLoading && isAuthenticated ? (
-          <UserLayout><CommunityPortalPage /></UserLayout>
-        ) : (
-          <Login />
-        )}
-      </Route>
+      <Route path="/community/portal" component={PublicCommunityPortal} />
       <Route path="/user/investigations">
         <UserLayout><InvestigationsPage /></UserLayout>
       </Route>
