@@ -98,6 +98,7 @@ Database schema additions: `communityAnalysisShares`, `analysisReferences`, `thr
 - ✅ Investigation system backend complete (4 new database tables, all API routes for evidence/templates/phases/tactics)
 - ✅ Community Settings page with enrollment, privacy controls, consent management, and audit trail
 - ✅ Community Dashboard showing user contributions, validation queue, and community statistics
+- ✅ Create Investigation button on Analysis Detail page with full creation flow and navigation
 - ⏳ Investigation workspace UI (template picker, evidence timeline, phase tracking)
 
 ## External Dependencies
