@@ -3141,6 +3141,161 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // COMMUNITY SHARING ROUTES
+  // ============================================================================
+
+  // Share analysis to community
+  app.post("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+      const { title, description } = req.body;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Get the analysis to verify ownership
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      // Verify ownership
+      if (analysis.userId !== userId) {
+        return res.status(403).json({ error: "You can only share your own analyses" });
+      }
+
+      // Can only share finalized analyses
+      if (!analysis.isFinalized) {
+        return res.status(400).json({ error: "Only finalized analyses can be shared to the community" });
+      }
+
+      // Share to community
+      const share = await storage.shareAnalysisToCommunity(analysisId, userId, title, description);
+      
+      res.json({ message: "Analysis shared to community successfully", share });
+    } catch (error: any) {
+      console.error("Error sharing analysis to community:", error);
+      res.status(500).json({ error: error.message || "Failed to share analysis" });
+    }
+  });
+
+  // Unshare analysis from community
+  app.delete("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Get the analysis to verify ownership
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+
+      // Verify ownership
+      if (analysis.userId !== userId) {
+        return res.status(403).json({ error: "You can only unshare your own analyses" });
+      }
+
+      // Unshare from community
+      await storage.unshareAnalysisFromCommunity(analysisId);
+      
+      res.json({ message: "Analysis removed from community successfully" });
+    } catch (error: any) {
+      console.error("Error unsharing analysis from community:", error);
+      res.status(500).json({ error: error.message || "Failed to unshare analysis" });
+    }
+  });
+
+  // Browse all public community analyses
+  app.get("/api/community/analyses", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { search, sort = 'recent', featured } = req.query;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      const analyses = await storage.getCommunityAnalyses({
+        search: search as string,
+        sort: sort as string,
+        featured: featured === 'true',
+        excludeUserId: userId, // don't show user's own analyses
+      });
+      
+      res.json(analyses);
+    } catch (error: any) {
+      console.error("Error fetching community analyses:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch community analyses" });
+    }
+  });
+
+  // Get specific community analysis details
+  app.get("/api/community/analyses/:id", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      const analysis = await storage.getCommunityAnalysisDetails(id);
+      if (!analysis) {
+        return res.status(404).json({ error: "Community analysis not found" });
+      }
+
+      // Track view
+      await storage.trackCommunityAnalysisView(id);
+      
+      res.json(analysis);
+    } catch (error: any) {
+      console.error("Error fetching community analysis details:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch analysis details" });
+    }
+  });
+
+  // Vote on community analysis (upvote/downvote)
+  app.post("/api/community/analyses/:id/vote", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { vote } = req.body; // 'up' or 'down'
+      const userId = req.user.id || req.user.claims?.sub;
+
+      if (!['up', 'down'].includes(vote)) {
+        return res.status(400).json({ error: "Invalid vote type. Must be 'up' or 'down'" });
+      }
+
+      await storage.voteOnCommunityAnalysis(id, userId, vote);
+      
+      res.json({ message: "Vote recorded successfully" });
+    } catch (error: any) {
+      console.error("Error voting on community analysis:", error);
+      res.status(500).json({ error: error.message || "Failed to record vote" });
+    }
+  });
+
+  // Reference/pull data from community analysis
+  app.post("/api/community/analyses/:id/reference", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { sourceAnalysisId, referenceType, extractedData, notes } = req.body;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Verify user owns the source analysis
+      const sourceAnalysis = await storage.getVideoAnalysis(sourceAnalysisId);
+      if (!sourceAnalysis || sourceAnalysis.userId !== userId) {
+        return res.status(403).json({ error: "Invalid source analysis" });
+      }
+
+      // Create reference
+      const reference = await storage.createAnalysisReference({
+        sourceAnalysisId,
+        referencedAnalysisId: id,
+        referencedBy: userId,
+        referenceType,
+        extractedData,
+        referenceNotes: notes,
+      });
+      
+      res.json({ message: "Reference created successfully", reference });
+    } catch (error: any) {
+      console.error("Error creating analysis reference:", error);
+      res.status(500).json({ error: error.message || "Failed to create reference" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

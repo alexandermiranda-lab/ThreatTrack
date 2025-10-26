@@ -128,6 +128,13 @@ export const videoAnalyses = pgTable("video_analyses", {
   finalDestination: text("final_destination"), // final destination of the route
   userThreatConfidence: text("user_threat_confidence"), // user's confidence in threat assessment: 'very_low', 'low', 'moderate', 'high', 'very_high'
   aiAnalysisReport: text("ai_analysis_report"), // AI-generated comprehensive analysis report
+  // Community and versioning fields
+  isDraft: boolean("is_draft").notNull().default(true), // draft until user finalizes
+  isFinalized: boolean("is_finalized").notNull().default(false), // locked after finalization
+  finalizedAt: timestamp("finalized_at"), // when analysis was finalized
+  sharedToCommunity: boolean("shared_to_community").notNull().default(false), // publicly shared
+  communityShareTitle: text("community_share_title"), // custom title when shared
+  communityShareDescription: text("community_share_description"), // description for community
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
 });
@@ -144,6 +151,10 @@ export const detectedVehicles = pgTable("detected_vehicles", {
   color: text("color"),
   confidence: real("confidence").notNull(), // 0.0 - 1.0
   boundingBox: jsonb("bounding_box"), // {x, y, width, height}
+  // User validation fields for AI training
+  userValidationStatus: text("user_validation_status"), // 'confirmed_threat', 'likely_threat', 'uncertain', 'likely_safe', 'confirmed_safe'
+  validatedAt: timestamp("validated_at"), // when user validated this detection
+  validationNotes: text("validation_notes"), // user notes about validation
 });
 
 // License plate detections
@@ -309,6 +320,60 @@ export const analysisRefinements = pgTable("analysis_refinements", {
   appliedToAnalysisId: varchar("applied_to_analysis_id").references(() => videoAnalyses.id, { onDelete: 'set null' }), // resulting re-analysis
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Community analysis shares - tracks community engagement and analytics
+export const communityAnalysisShares = pgTable("community_analysis_shares", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  analysisId: varchar("analysis_id").notNull().unique().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  sharedBy: varchar("shared_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  viewCount: integer("view_count").notNull().default(0),
+  referenceCount: integer("reference_count").notNull().default(0), // how many times data was pulled
+  upvotes: integer("upvotes").notNull().default(0), // community upvotes
+  downvotes: integer("downvotes").notNull().default(0), // community downvotes
+  isFeatured: boolean("is_featured").notNull().default(false), // highlighted by admins
+  featuredAt: timestamp("featured_at"),
+  sharedAt: timestamp("shared_at").notNull().defaultNow(),
+  lastViewedAt: timestamp("last_viewed_at"),
+});
+
+// Analysis references - track when users pull/reference community data
+export const analysisReferences = pgTable("analysis_references", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sourceAnalysisId: varchar("source_analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }), // user's analysis
+  referencedAnalysisId: varchar("referenced_analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }), // community analysis they're referencing
+  referencedBy: varchar("referenced_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  referenceType: text("reference_type").notNull(), // 'threat_pattern', 'vehicle_profile', 'behavior_analysis', 'full_analysis'
+  extractedData: jsonb("extracted_data"), // specific data pulled from referenced analysis
+  referenceNotes: text("reference_notes"), // user notes about why they referenced this
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Threat validation history - tracks all user validations for AI training
+export const threatValidations = pgTable("threat_validations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => detectedVehicles.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  validationStatus: text("validation_status").notNull(), // 'confirmed_threat', 'likely_threat', 'uncertain', 'likely_safe', 'confirmed_safe'
+  confidenceLevel: integer("confidence_level").notNull(), // 1-5 scale
+  validationNotes: text("validation_notes"),
+  previousStatus: text("previous_status"), // for tracking changes
+  aiConfidenceBefore: real("ai_confidence_before"), // AI confidence score before validation
+  validatedAt: timestamp("validated_at").notNull().defaultNow(),
+});
+
+// Analysis version comparison metadata
+export const analysisVersionComparisons = pgTable("analysis_version_comparisons", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  olderVersionId: varchar("older_version_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  newerVersionId: varchar("newer_version_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  comparedBy: varchar("compared_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  addedVehicles: integer("added_vehicles").notNull().default(0), // count of new detections
+  removedVehicles: integer("removed_vehicles").notNull().default(0), // count of removed detections
+  changedThreatLevels: integer("changed_threat_levels").notNull().default(0), // count of threat level changes
+  averageConfidenceChange: real("average_confidence_change"), // avg change in AI confidence
+  comparisonData: jsonb("comparison_data"), // detailed comparison results
+  comparedAt: timestamp("compared_at").notNull().defaultNow(),
 });
 
 // Threat Registry - persistent tracking of identified threats
@@ -734,6 +799,32 @@ export const insertAnalysisRefinementSchema = createInsertSchema(analysisRefinem
   updatedAt: true,
 });
 
+export const insertCommunityAnalysisShareSchema = createInsertSchema(communityAnalysisShares).omit({
+  id: true,
+  sharedAt: true,
+  lastViewedAt: true,
+  viewCount: true,
+  referenceCount: true,
+  upvotes: true,
+  downvotes: true,
+  featuredAt: true,
+});
+
+export const insertAnalysisReferenceSchema = createInsertSchema(analysisReferences).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertThreatValidationSchema = createInsertSchema(threatValidations).omit({
+  id: true,
+  validatedAt: true,
+});
+
+export const insertAnalysisVersionComparisonSchema = createInsertSchema(analysisVersionComparisons).omit({
+  id: true,
+  comparedAt: true,
+});
+
 export const updateVideoMetadataSchema = createInsertSchema(videoAnalyses).pick({
   latitude: true,
   longitude: true,
@@ -870,6 +961,18 @@ export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
 
 export type AnalysisRefinement = typeof analysisRefinements.$inferSelect;
 export type InsertAnalysisRefinement = z.infer<typeof insertAnalysisRefinementSchema>;
+
+export type CommunityAnalysisShare = typeof communityAnalysisShares.$inferSelect;
+export type InsertCommunityAnalysisShare = z.infer<typeof insertCommunityAnalysisShareSchema>;
+
+export type AnalysisReference = typeof analysisReferences.$inferSelect;
+export type InsertAnalysisReference = z.infer<typeof insertAnalysisReferenceSchema>;
+
+export type ThreatValidation = typeof threatValidations.$inferSelect;
+export type InsertThreatValidation = z.infer<typeof insertThreatValidationSchema>;
+
+export type AnalysisVersionComparison = typeof analysisVersionComparisons.$inferSelect;
+export type InsertAnalysisVersionComparison = z.infer<typeof insertAnalysisVersionComparisonSchema>;
 
 export type VideoMetadata = z.infer<typeof updateVideoMetadataSchema>;
 
