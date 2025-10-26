@@ -32,9 +32,60 @@ export const users = pgTable("users", {
   twoFactorSecret: varchar("two_factor_secret"), // TOTP secret for 2FA, null if not enabled
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false), // whether 2FA is active
   twoFactorBackupCodes: jsonb("two_factor_backup_codes"), // array of backup codes for 2FA recovery
+  // Dual-community support
+  accountOrigin: varchar("account_origin", { length: 30 }).notNull().default("platform"), // 'platform' or 'public_community'
+  platformUserId: varchar("platform_user_id"), // If upgraded from public community, references original platform account
+  publicAccountLinked: boolean("public_account_linked").notNull().default(false), // Has linked public community account
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+// Public Community Accounts (separate credentials for public portal users)
+export const publicCommunityAccounts = pgTable("public_community_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  displayName: varchar("display_name", { length: 100 }),
+  bio: text("bio"),
+  avatarUrl: text("avatar_url"),
+  // Account status
+  isVerified: boolean("is_verified").notNull().default(false),
+  verificationToken: varchar("verification_token", { length: 255 }),
+  verificationTokenExpiry: timestamp("verification_token_expiry"),
+  // Password reset
+  resetToken: varchar("reset_token", { length: 255 }),
+  resetTokenExpiry: timestamp("reset_token_expiry"),
+  // Reputation and engagement
+  reputationScore: integer("reputation_score").notNull().default(0),
+  postCount: integer("post_count").notNull().default(0),
+  commentCount: integer("comment_count").notNull().default(0),
+  // Upgrade tracking
+  hasUpgradedToPlatform: boolean("has_upgraded_to_platform").notNull().default(false),
+  platformAccountId: varchar("platform_account_id").references(() => users.id, { onDelete: 'set null' }), // If upgraded
+  upgradeInviteToken: varchar("upgrade_invite_token", { length: 255 }),
+  upgradeInviteExpiry: timestamp("upgrade_invite_expiry"),
+  // Security
+  lastLoginAt: timestamp("last_login_at"),
+  lastLoginIp: varchar("last_login_ip", { length: 45 }),
+  loginAttempts: integer("login_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until"),
+  // Timestamps
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertPublicCommunityAccountSchema = createInsertSchema(publicCommunityAccounts).omit({
+  id: true,
+  reputationScore: true,
+  postCount: true,
+  commentCount: true,
+  hasUpgradedToPlatform: true,
+  loginAttempts: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const updatePublicCommunityAccountSchema = insertPublicCommunityAccountSchema.partial();
 
 // Subscription plans (pricing tiers)
 export const subscriptionPlans = pgTable("subscription_plans", {
@@ -132,9 +183,19 @@ export const videoAnalyses = pgTable("video_analyses", {
   isDraft: boolean("is_draft").notNull().default(true), // draft until user finalizes
   isFinalized: boolean("is_finalized").notNull().default(false), // locked after finalization
   finalizedAt: timestamp("finalized_at"), // when analysis was finalized
-  sharedToCommunity: boolean("shared_to_community").notNull().default(false), // publicly shared
+  sharedToCommunity: boolean("shared_to_community").notNull().default(false), // shared to in-app community
   communityShareTitle: text("community_share_title"), // custom title when shared
   communityShareDescription: text("community_share_description"), // description for community
+  // Public portal sharing (separate from in-app community)
+  sharedToPublicPortal: boolean("shared_to_public_portal").notNull().default(false), // shared to public community portal
+  publicPortalShareTitle: text("public_portal_share_title"), // custom title for public portal
+  publicPortalShareDescription: text("public_portal_share_description"), // description for public portal
+  publicPortalShareScope: varchar("public_portal_share_scope", { length: 20 }).default("summary"), // 'summary' (default), 'detailed' (with threat data)
+  publicPortalPublishStatus: varchar("public_portal_publish_status", { length: 20 }).default("unpublished"), // 'unpublished', 'pending_moderation', 'published', 'rejected'
+  publicPortalPublishedAt: timestamp("public_portal_published_at"),
+  publicPortalModeratedBy: varchar("public_portal_moderated_by").references(() => users.id, { onDelete: 'set null' }),
+  publicPortalModeratedAt: timestamp("public_portal_moderated_at"),
+  publicPortalModerationNotes: text("public_portal_moderation_notes"),
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
 });
@@ -1296,6 +1357,10 @@ export type InsertConsentAudit = z.infer<typeof insertConsentAuditSchema>;
 
 export type CommunityMetrics = typeof communityMetrics.$inferSelect;
 export type InsertCommunityMetrics = z.infer<typeof insertCommunityMetricsSchema>;
+
+export type PublicCommunityAccount = typeof publicCommunityAccounts.$inferSelect;
+export type InsertPublicCommunityAccount = z.infer<typeof insertPublicCommunityAccountSchema>;
+export type UpdatePublicCommunityAccount = z.infer<typeof updatePublicCommunityAccountSchema>;
 
 // ============================================================================
 // COMMUNITY PORTAL SCHEMA
