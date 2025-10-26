@@ -81,11 +81,22 @@ const staticNavigationItems = [
         icon: Database,
         description: "Custom investigation workspace",
       },
+    ],
+  },
+  {
+    title: "Management",
+    items: [
       {
         title: "Community",
         url: "/community",
         icon: Users,
         description: "Community intelligence sharing",
+      },
+      {
+        title: "Shares",
+        url: "/shares",
+        icon: Share2,
+        description: "Secure file sharing",
       },
     ],
   },
@@ -183,28 +194,6 @@ export function UserSidebar() {
           </SidebarGroup>
         ))}
 
-        {/* Management Section */}
-        <SidebarGroup>
-          <SidebarGroupLabel>Management</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {/* Secure Sharing */}
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location === "/shares"}
-                  tooltip="Share analyses securely"
-                  data-testid="nav-secure-sharing"
-                >
-                  <a href="/shares" className="flex items-center gap-3">
-                    <Share2 className="w-4 h-4" />
-                    <span>Shares</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
         {/* Admin Access */}
         {user?.isAdmin && (
