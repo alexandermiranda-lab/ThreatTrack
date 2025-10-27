@@ -1056,6 +1056,8 @@ export const upsertUserSchema = createInsertSchema(users).omit({
 export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
   id: true,
   createdAt: true,
+}).extend({
+  trialDays: z.number().int().min(1).max(90).nullable().optional(),
 });
 
 export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
