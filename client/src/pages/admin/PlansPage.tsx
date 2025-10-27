@@ -17,6 +17,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -54,6 +61,7 @@ export default function PlansPage() {
   const [planToDelete, setPlanToDelete] = useState<string | null>(null);
   const [features, setFeatures] = useState<string[]>([]);
   const [newFeature, setNewFeature] = useState("");
+  const [trialDays, setTrialDays] = useState<string | null>(null);
 
   const { data: plans = [], isLoading } = useQuery<SubscriptionPlan[]>({
     queryKey: ["/api/admin/plans"],
@@ -148,6 +156,7 @@ export default function PlansPage() {
       priorityProcessing: formData.get("priorityProcessing") === "on",
       isActive: formData.get("isActive") === "on",
       sortOrder,
+      trialDays: trialDays ? parseInt(trialDays) : null,
     };
 
     if (editingPlan) {
@@ -161,11 +170,13 @@ export default function PlansPage() {
     setEditingPlan(null);
     setFeatures([]);
     setNewFeature("");
+    setTrialDays(null);
   };
 
   const handleEdit = (plan: SubscriptionPlan) => {
     setEditingPlan(plan);
     setFeatures(Array.isArray(plan.features) ? plan.features as string[] : []);
+    setTrialDays(plan.trialDays ? plan.trialDays.toString() : null);
     setDialogOpen(true);
   };
 
@@ -308,6 +319,14 @@ export default function PlansPage() {
                           {plan.videoLimit === -1 ? "Unlimited" : plan.videoLimit} videos/month
                         </span>
                       </div>
+
+                      {/* Trial Period */}
+                      {plan.trialDays && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <Sparkles className="w-4 h-4 text-primary" />
+                          <span>{plan.trialDays} day free trial</span>
+                        </div>
+                      )}
 
                       {/* Features */}
                       <div className="space-y-2">
@@ -526,6 +545,25 @@ export default function PlansPage() {
                   placeholder="0"
                   defaultValue={editingPlan?.sortOrder || 0}
                 />
+              </div>
+
+              {/* Trial Period */}
+              <div className="space-y-2 col-span-2">
+                <Label htmlFor="trialDays">Trial Period</Label>
+                <Select value={trialDays || "none"} onValueChange={(value) => setTrialDays(value === "none" ? null : value)}>
+                  <SelectTrigger id="trialDays" data-testid="select-trial-period">
+                    <SelectValue placeholder="Select trial period" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No Trial</SelectItem>
+                    <SelectItem value="7">7 Days Trial</SelectItem>
+                    <SelectItem value="15">15 Days Trial</SelectItem>
+                    <SelectItem value="30">30 Days Trial</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Optional trial period for new subscriptions (typically for Starter plan)
+                </p>
               </div>
 
               {/* Features */}
