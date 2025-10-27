@@ -96,7 +96,8 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   priceMonthly: integer("price_monthly").notNull(), // in cents
   priceYearly: integer("price_yearly"), // in cents, null if not available
   videoLimit: integer("video_limit").notNull(), // max videos per month, -1 for unlimited
-  features: jsonb("features").notNull(), // array of feature descriptions
+  features: jsonb("features").notNull(), // array of base subscription feature descriptions
+  trialFeatures: jsonb("trial_features"), // array of trial-specific feature descriptions (null if no trial)
   // Premium features
   allowCustomThreatSettings: boolean("allow_custom_threat_settings").notNull().default(false), // can customize threat detection (PREMIUM)
   allowAdvancedAnalytics: boolean("allow_advanced_analytics").notNull().default(false), // access to advanced analytics
@@ -120,6 +121,10 @@ export const userSubscriptions = pgTable("user_subscriptions", {
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
   squareSubscriptionId: varchar("square_subscription_id"),
   squareCustomerId: varchar("square_customer_id"),
+  // Trial tracking
+  trialEndsAt: timestamp("trial_ends_at"), // null if no trial or trial has ended
+  isTrialActive: boolean("is_trial_active").notNull().default(false), // whether user is currently in trial period
+  trialFeaturesApplied: jsonb("trial_features_applied"), // snapshot of trial features that were applied
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
