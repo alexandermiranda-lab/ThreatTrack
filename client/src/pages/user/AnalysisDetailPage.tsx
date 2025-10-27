@@ -256,9 +256,13 @@ export default function AnalysisDetailPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id] });
+      
+      // Switch to the Share tab automatically
+      setSelectedTab("share");
+      
       toast({
         title: "Analysis Finalized",
-        description: "This analysis is now finalized and can be shared to the community.",
+        description: "Your analysis is now finalized! Check the Share tab below to share with the community or create secure share links.",
       });
     },
     onError: (error: any) => {
@@ -540,11 +544,11 @@ export default function AnalysisDetailPage() {
               {analysis.isFinalized && (
                 <Button
                   disabled
-                  className="gap-2 bg-green-600 hover:bg-green-600 dark:bg-green-700 dark:hover:bg-green-700 text-white cursor-default"
+                  className="gap-2 bg-muted hover:bg-muted dark:bg-muted dark:hover:bg-muted text-muted-foreground cursor-not-allowed opacity-60"
                   data-testid="button-finalized-status"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Completed Analysis
+                  Analysis Finalized
                 </Button>
               )}
               {analysis.isFinalized && !analysis.sharedToCommunity && (
