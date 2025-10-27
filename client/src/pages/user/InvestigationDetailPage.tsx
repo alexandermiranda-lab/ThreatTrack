@@ -63,6 +63,10 @@ import {
   TrendingUp,
   Activity,
   Zap,
+  Download,
+  Video,
+  Camera,
+  CloudRain,
 } from "lucide-react";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -240,6 +244,45 @@ export default function InvestigationDetailPage() {
       });
     },
   });
+
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+
+  const handleGenerateReport = async () => {
+    try {
+      setIsGeneratingReport(true);
+      const response = await fetch(`/api/investigations/${investigationId}/correlations/report`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate report');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `correlation-report-${investigation?.title || 'investigation'}-${Date.now()}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: "Success",
+        description: "Correlation report generated successfully",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate report",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  };
 
   const updateMutation = useMutation({
     mutationFn: async (data: { findings?: string; notes?: string }) => {
@@ -1060,14 +1103,25 @@ export default function InvestigationDetailPage() {
                 Detect vehicles appearing across multiple analyses
               </p>
             </div>
-            <Button
-              onClick={() => runCorrelationMutation.mutate()}
-              disabled={runCorrelationMutation.isPending || !investigation?.analyses || investigation.analyses.length < 2}
-              data-testid="button-run-correlation"
-            >
-              <Zap className="w-4 h-4 mr-2" />
-              {runCorrelationMutation.isPending ? "Analyzing..." : "Run Correlation Analysis"}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={handleGenerateReport}
+                disabled={isGeneratingReport || correlations.length === 0}
+                data-testid="button-generate-report"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                {isGeneratingReport ? "Generating..." : "Generate Report"}
+              </Button>
+              <Button
+                onClick={() => runCorrelationMutation.mutate()}
+                disabled={runCorrelationMutation.isPending || !investigation?.analyses || investigation.analyses.length < 2}
+                data-testid="button-run-correlation"
+              >
+                <Zap className="w-4 h-4 mr-2" />
+                {runCorrelationMutation.isPending ? "Analyzing..." : "Run Correlation Analysis"}
+              </Button>
+            </div>
           </div>
 
           {!investigation?.analyses || investigation.analyses.length < 2 ? (
@@ -1157,8 +1211,13 @@ export default function InvestigationDetailPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {correlations.map((correlation) => (
-                      <Card key={correlation.id} className="hover-elevate" data-testid={`correlation-card-${correlation.id}`}>
+                    {correlations.map((correlation) => {
+                      const correlatedAnalysisIds = (correlation.analysisIds as string[]) || [];
+                      const correlatedAnalyses = investigation?.analyses
+                        ?.filter(invAnalysis => correlatedAnalysisIds.includes(invAnalysis.analysisId))
+                        .map(invAnalysis => invAnalysis.analysis) || [];
+
+                      return (<Card key={correlation.id} className="hover-elevate" data-testid={`correlation-card-${correlation.id}`}>
                         <CardContent className="p-4">
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1 space-y-3">
@@ -1182,7 +1241,7 @@ export default function InvestigationDetailPage() {
                                   </Badge>
                                 )}
                                 <Badge variant="outline" data-testid="badge-appearances">
-                                  {correlation.appearances} appearances across {(correlation.analysisIds as string[]).length} analyses
+                                  {correlation.appearances} appearances across {correlatedAnalysisIds.length} analyses
                                 </Badge>
                               </div>
 
@@ -1219,6 +1278,22 @@ export default function InvestigationDetailPage() {
                                     <span data-testid="text-route">{correlation.estimatedRoute}</span>
                                   </div>
                                 )}
+                                {correlation.firstSeenAt && (
+                                  <div>
+                                    <span className="text-muted-foreground">First Seen:</span>{" "}
+                                    <span data-testid="text-first-seen">
+                                      {format(new Date(correlation.firstSeenAt), 'MMM d, yyyy HH:mm')}
+                                    </span>
+                                  </div>
+                                )}
+                                {correlation.lastSeenAt && (
+                                  <div>
+                                    <span className="text-muted-foreground">Last Seen:</span>{" "}
+                                    <span data-testid="text-last-seen">
+                                      {format(new Date(correlation.lastSeenAt), 'MMM d, yyyy HH:mm')}
+                                    </span>
+                                  </div>
+                                )}
                                 {correlation.timeSpan !== null && correlation.timeSpan !== undefined && (
                                   <div>
                                     <span className="text-muted-foreground">Time Span:</span>{" "}
@@ -1233,6 +1308,53 @@ export default function InvestigationDetailPage() {
                                 </div>
                               </div>
 
+                              {/* Video Analysis Details */}
+                              {correlatedAnalyses.length > 0 && (
+                                <div className="border-t pt-3 mt-3">
+                                  <p className="text-sm font-medium mb-2 flex items-center gap-2">
+                                    <Video className="w-4 h-4" />
+                                    Associated Video Analyses ({correlatedAnalyses.length})
+                                  </p>
+                                  <div className="space-y-2">
+                                    {correlatedAnalyses.map((analysis) => (
+                                      <div key={analysis.id} className="text-sm p-2 bg-muted/50 rounded" data-testid={`analysis-metadata-${analysis.id}`}>
+                                        <div className="font-medium mb-1">
+                                          <Link href={`/analysis/${analysis.id}`} className="hover:underline">
+                                            {analysis.filename}
+                                          </Link>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                          {analysis.recordedAt && (
+                                            <div className="flex items-center gap-1">
+                                              <Calendar className="w-3 h-3" />
+                                              <span>{format(new Date(analysis.recordedAt), 'MMM d, yyyy HH:mm')}</span>
+                                            </div>
+                                          )}
+                                          {analysis.locationName && (
+                                            <div className="flex items-center gap-1">
+                                              <MapPin className="w-3 h-3" />
+                                              <span>{analysis.locationName}</span>
+                                            </div>
+                                          )}
+                                          {analysis.cameraSource && (
+                                            <div className="flex items-center gap-1">
+                                              <Camera className="w-3 h-3" />
+                                              <span>{analysis.cameraSource}</span>
+                                            </div>
+                                          )}
+                                          {analysis.weatherConditions && (
+                                            <div className="flex items-center gap-1">
+                                              <CloudRain className="w-3 h-3" />
+                                              <span>{analysis.weatherConditions}</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
                               {/* Notes */}
                               {correlation.correlationNotes && (
                                 <div className="p-3 bg-muted rounded-lg">
@@ -1242,8 +1364,8 @@ export default function InvestigationDetailPage() {
                             </div>
                           </div>
                         </CardContent>
-                      </Card>
-                    ))}
+                      </Card>)
+                    }))}
                   </div>
                 </CardContent>
               </Card>

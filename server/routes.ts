@@ -12,6 +12,7 @@ import { randomUUID } from "crypto";
 import { writeFile, unlink } from "fs/promises";
 import path from "path";
 import { PDFReportGenerator } from "./pdfReportGenerator";
+import { CorrelationPDFReportGenerator } from "./correlationReportGenerator";
 import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdministrator, isThreatAnalyst } from "./localAuth";
 import { canPerformAction, canDeleteUserObject, canDeleteUser, canDeletePlan, canDeleteThreatType, canDeleteIntelligenceFeature, canAssignRole } from "./permissions";
@@ -2530,6 +2531,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching correlations:", error);
       res.status(500).json({ error: error.message || "Failed to fetch correlations" });
+    }
+  });
+
+  // Generate PDF report for correlation analysis
+  app.get("/api/investigations/:id/correlations/report", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Get correlations with full analysis details
+      const correlations = await storage.getInvestigationCorrelations(investigationId);
+
+      if (correlations.length === 0) {
+        return res.status(404).json({ error: "No correlations found for this investigation" });
+      }
+
+      // Get all analyses for this investigation to include in the report
+      const investigationWithAnalyses = await storage.getInvestigationWithAnalyses(investigationId);
+      const analysisIds = investigationWithAnalyses?.analyses?.map((a: any) => a.analysisId) || [];
+      
+      // Fetch full analysis details for each
+      const analysesPromises = analysisIds.map((id: string) => storage.getVideoAnalysis(id));
+      const analyses = await Promise.all(analysesPromises);
+
+      // Attach analysis details to each correlation
+      const correlationsWithAnalyses = correlations.map(correlation => {
+        const correlationAnalysisIds = correlation.analysisIds as string[];
+        const correlationAnalyses = analyses.filter(a => a && correlationAnalysisIds.includes(a.id));
+        return {
+          ...correlation,
+          analyses: correlationAnalyses,
+        };
+      });
+
+      // Prepare report data
+      const reportData = {
+        investigation: {
+          id: investigation.id,
+          title: investigation.title,
+          description: investigation.description,
+          createdAt: investigation.createdAt,
+        },
+        correlations: correlationsWithAnalyses,
+        totalAnalyses: analyses.length,
+      };
+
+      // Set response headers for PDF download
+      const filename = `correlation-report-${investigation.title.replace(/[^a-z0-9]/gi, '-')}-${Date.now()}.pdf`;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+      // Generate PDF and stream it to response
+      const pdfGenerator = new CorrelationPDFReportGenerator();
+      const pdfDoc = pdfGenerator.generateReport(reportData);
+      
+      // Pipe the PDF stream to the response
+      pdfDoc.pipe(res);
+      
+      // Finalize the PDF document
+      pdfDoc.end();
+    } catch (error: any) {
+      console.error("Error generating correlation report:", error);
+      res.status(500).json({ error: error.message || "Failed to generate correlation report" });
     }
   });
 
