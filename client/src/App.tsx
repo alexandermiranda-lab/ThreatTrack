@@ -30,6 +30,7 @@ import SubscriptionPage from "@/pages/user/SubscriptionPage";
 import SettingsPage from "@/pages/user/SettingsPage";
 import SecureSharesPage from "@/pages/user/SecureSharesPage";
 import ShareAccessPage from "@/pages/ShareAccessPage";
+import DocumentationPage from "@/pages/DocumentationPage";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -43,6 +44,7 @@ function Router() {
       <Route path="/features" component={Features} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
+      <Route path="/documentation" component={DocumentationPage} />
       <Route path="/share/:shareId" component={ShareAccessPage} />
       
       {/* Admin routes - protected by AdminDashboard component */}

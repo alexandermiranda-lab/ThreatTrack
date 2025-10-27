@@ -28,6 +28,7 @@ import {
   AlertTriangle,
   Database,
   Users,
+  BookOpen,
 } from "lucide-react";
 import type { AnalysisWithVehicles } from "@shared/schema";
 import { useLocation } from "wouter";
@@ -114,6 +115,12 @@ const staticNavigationItems = [
         url: "/settings",
         icon: Settings,
         description: "Account preferences",
+      },
+      {
+        title: "Documentation",
+        url: "/documentation",
+        icon: BookOpen,
+        description: "User guide and help",
       },
     ],
   },
