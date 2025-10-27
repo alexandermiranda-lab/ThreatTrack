@@ -166,13 +166,17 @@ export function setupLocalAuth(app: Express) {
       }
 
       if (selectedPlan) {
-        // Create subscription with trial period if available
+        // Create subscription with trial period if configured
         const now = new Date();
         const periodEnd = new Date(now);
         
-        // Use the plan's trial period if available, otherwise default to 30 days
-        const trialDays = selectedPlan.trialDays || 30;
-        periodEnd.setDate(periodEnd.getDate() + trialDays);
+        // Only apply trial if the plan has a trial period configured (> 0)
+        if (selectedPlan.trialDays && selectedPlan.trialDays > 0) {
+          periodEnd.setDate(periodEnd.getDate() + selectedPlan.trialDays);
+        } else {
+          // No trial - set period end to 1 month for monthly billing
+          periodEnd.setMonth(periodEnd.getMonth() + 1);
+        }
 
         await db.insert(userSubscriptions).values({
           userId: newUser.id,
