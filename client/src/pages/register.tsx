@@ -1,17 +1,40 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield } from "lucide-react";
+import { Shield, CheckCircle2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
+import type { SubscriptionPlan } from "@shared/schema";
 
 export default function RegisterPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+
+  // Get planId from query params
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const planId = params.get("planId");
+    if (planId) {
+      setSelectedPlanId(planId);
+    }
+  }, []);
+
+  // Fetch the selected plan details
+  const { data: plan } = useQuery<SubscriptionPlan>({
+    queryKey: ["/api/subscription-plans", selectedPlanId],
+    queryFn: async () => {
+      const plans = await fetch("/api/subscription-plans").then(r => r.json());
+      return plans.find((p: SubscriptionPlan) => p.id === selectedPlanId);
+    },
+    enabled: !!selectedPlanId,
+  });
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -43,11 +66,12 @@ export default function RegisterPage() {
         password: data.password,
         firstName: data.firstName,
         lastName: data.lastName,
+        planId: selectedPlanId || undefined, // Pass the selected plan ID if available
       });
 
       toast({
         title: "Account created successfully",
-        description: "Welcome! You're now logged in.",
+        description: `Welcome! ${plan ? `You're now subscribed to the ${plan.name} plan.` : "You're now logged in."}`,
       });
 
       // Redirect to dashboard
@@ -110,6 +134,22 @@ export default function RegisterPage() {
           <CardDescription className="text-center text-slate-400">
             Enter your information to get started with vehicle threat analysis
           </CardDescription>
+          {plan && (
+            <div className="mt-4 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium text-blue-300">Selected Plan:</span>
+                <Badge variant="secondary" className="bg-blue-500/20 text-blue-300 border-blue-500/30">
+                  {plan.name}
+                </Badge>
+              </div>
+              {plan.trialDays && plan.trialDays > 0 && (
+                <p className="text-xs text-slate-400">
+                  <CheckCircle2 className="w-3 h-3 inline mr-1 text-blue-400" />
+                  Includes {plan.trialDays}-day free trial
+                </p>
+              )}
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
