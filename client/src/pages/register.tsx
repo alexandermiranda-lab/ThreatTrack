@@ -114,37 +114,29 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      {/* Professional background pattern */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(59,130,246,0.08),transparent_50%),radial-gradient(circle_at_70%_80%,rgba(96,165,250,0.06),transparent_50%)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:4rem_4rem]" />
-      
-      {/* Accent glow effects */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" />
-      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-400/5 rounded-full blur-3xl" />
-
-      <Card className="w-full max-w-md relative z-10 shadow-2xl border-slate-700/50 bg-slate-900/80 backdrop-blur-sm">
+    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-white">
+      <Card className="w-full max-w-md shadow-lg border-slate-200">
         <CardHeader className="space-y-1">
           <div className="flex items-center justify-center mb-4">
-            <div className="w-12 h-12 rounded-lg bg-blue-500/10 flex items-center justify-center ring-2 ring-blue-500/20">
-              <Shield className="w-6 h-6 text-blue-400" />
+            <div className="w-12 h-12 rounded-lg bg-blue-50 flex items-center justify-center ring-2 ring-blue-100">
+              <Shield className="w-6 h-6 text-blue-600" />
             </div>
           </div>
-          <CardTitle className="text-2xl text-center text-slate-100">Create an account</CardTitle>
-          <CardDescription className="text-center text-slate-400">
+          <CardTitle className="text-2xl text-center text-slate-900">Create an account</CardTitle>
+          <CardDescription className="text-center text-slate-600">
             Enter your information to get started with vehicle threat analysis
           </CardDescription>
           {plan && (
-            <div className="mt-4 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+            <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-200">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-blue-300">Selected Plan:</span>
-                <Badge variant="secondary" className="bg-blue-500/20 text-blue-300 border-blue-500/30">
+                <span className="text-sm font-medium text-slate-700">Selected Plan:</span>
+                <Badge variant="secondary" className="bg-blue-100 text-blue-700 border-blue-200">
                   {plan.name}
                 </Badge>
               </div>
               {plan.trialDays && plan.trialDays > 0 && (
-                <p className="text-xs text-slate-400">
-                  <CheckCircle2 className="w-3 h-3 inline mr-1 text-blue-400" />
+                <p className="text-xs text-slate-600">
+                  <CheckCircle2 className="w-3 h-3 inline mr-1 text-blue-600" />
                   Includes {plan.trialDays}-day free trial
                 </p>
               )}
@@ -155,44 +147,44 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="firstName" className="text-slate-300">First Name</Label>
+                <Label htmlFor="firstName" className="text-slate-700">First Name</Label>
                 <Input
                   id="firstName"
                   name="firstName"
                   type="text"
                   placeholder="John"
                   required
-                  className="bg-slate-800/50 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-blue-500/50 focus:ring-blue-500/20"
+                  className="bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                   data-testid="input-first-name"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="lastName" className="text-slate-300">Last Name</Label>
+                <Label htmlFor="lastName" className="text-slate-700">Last Name</Label>
                 <Input
                   id="lastName"
                   name="lastName"
                   type="text"
                   placeholder="Doe"
                   required
-                  className="bg-slate-800/50 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-blue-500/50 focus:ring-blue-500/20"
+                  className="bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                   data-testid="input-last-name"
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-300">Email</Label>
+              <Label htmlFor="email" className="text-slate-700">Email</Label>
               <Input
                 id="email"
                 name="email"
                 type="email"
                 placeholder="john.doe@example.com"
                 required
-                className="bg-slate-800/50 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-blue-500/50 focus:ring-blue-500/20"
+                className="bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                 data-testid="input-email"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-slate-300">Password</Label>
+              <Label htmlFor="password" className="text-slate-700">Password</Label>
               <Input
                 id="password"
                 name="password"
@@ -200,7 +192,7 @@ export default function RegisterPage() {
                 placeholder="••••••••"
                 required
                 minLength={8}
-                className="bg-slate-800/50 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-blue-500/50 focus:ring-blue-500/20"
+                className="bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                 data-testid="input-password"
               />
               <p className="text-xs text-slate-500">
@@ -208,7 +200,7 @@ export default function RegisterPage() {
               </p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword" className="text-slate-300">Confirm Password</Label>
+              <Label htmlFor="confirmPassword" className="text-slate-700">Confirm Password</Label>
               <Input
                 id="confirmPassword"
                 name="confirmPassword"
@@ -216,7 +208,7 @@ export default function RegisterPage() {
                 placeholder="••••••••"
                 required
                 minLength={8}
-                className="bg-slate-800/50 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-blue-500/50 focus:ring-blue-500/20"
+                className="bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                 data-testid="input-confirm-password"
               />
             </div>
@@ -230,10 +222,11 @@ export default function RegisterPage() {
             </Button>
           </form>
           <div className="mt-4 text-center text-sm">
-            <span className="text-slate-400">Already have an account? </span>
+            <span className="text-slate-600">Already have an account? </span>
             <button
               onClick={() => setLocation("/login")}
-              className="text-blue-400 hover:text-blue-300 hover:underline"
+              type="button"
+              className="text-blue-600 hover:text-blue-700 hover:underline font-medium"
               data-testid="link-login"
             >
               Sign in
