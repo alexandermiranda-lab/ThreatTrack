@@ -1365,7 +1365,7 @@ export default function InvestigationDetailPage() {
                           </div>
                         </CardContent>
                       </Card>)
-                    }))}
+                    })}
                   </div>
                 </CardContent>
               </Card>
