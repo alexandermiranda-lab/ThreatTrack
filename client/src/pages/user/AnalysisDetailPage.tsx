@@ -517,95 +517,101 @@ export default function AnalysisDetailPage() {
                 </div>
               </div>
             </div>
-            <div className="flex gap-2 flex-wrap">
-              {analysis.status === "completed" && (
-                <Button
-                  onClick={() => setRerunDialogOpen(true)}
-                  disabled={rerunAnalysisMutation.isPending}
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-rerun"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  {rerunAnalysisMutation.isPending ? "Re-Running..." : "Re-Run Analysis"}
-                </Button>
-              )}
-              {analysis.status === "completed" && !analysis.isFinalized && (
-                <Button
-                  onClick={() => finalizeAnalysisMutation.mutate()}
-                  disabled={finalizeAnalysisMutation.isPending}
-                  className="gap-2"
-                  data-testid="button-finalize"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {finalizeAnalysisMutation.isPending ? "Finalizing..." : "Finalize Analysis"}
-                </Button>
-              )}
-              {analysis.isFinalized && (
-                <Button
-                  disabled
-                  className="gap-2 bg-muted hover:bg-muted dark:bg-muted dark:hover:bg-muted text-muted-foreground cursor-not-allowed opacity-60"
-                  data-testid="button-finalized-status"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Analysis Finalized
-                </Button>
-              )}
-              {analysis.isFinalized && !analysis.sharedToCommunity && (
-                <Button
-                  onClick={handleOpenCommunityShareDialog}
-                  variant="default"
-                  className="gap-2"
-                  data-testid="button-share-community"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Share to Community
-                </Button>
-              )}
-              {analysis.isFinalized && analysis.sharedToCommunity && (
-                <Button
-                  onClick={handleOpenCommunityShareDialog}
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-edit-community-share"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Edit Community Share
-                </Button>
-              )}
-              {analysis.sharedToCommunity && (
-                <Button
-                  onClick={() => unshareFromCommunityMutation.mutate()}
-                  disabled={unshareFromCommunityMutation.isPending}
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-unshare-community"
-                >
-                  <Eye className="w-4 h-4" />
-                  {unshareFromCommunityMutation.isPending ? "Removing..." : "Remove from Community"}
-                </Button>
-              )}
-              {analysis.status === "completed" && (
-                <Button
-                  onClick={() => setCreateInvestigationDialogOpen(true)}
-                  variant="outline"
-                  className="gap-2"
-                  data-testid="button-create-investigation"
-                >
-                  <Search className="w-4 h-4" />
-                  Create Investigation
-                </Button>
-              )}
-              <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
-                Back to Intelligence Analysis
-              </Button>
-              <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-                <AlertDialogTrigger asChild>
-                  <Button variant="destructive" className="gap-2" data-testid="button-delete">
-                    <Trash2 className="w-4 h-4" />
-                    Delete Analysis
+            <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+              {/* Primary Action Buttons */}
+              <div className="flex gap-2 flex-wrap">
+                {analysis.status === "completed" && !analysis.isFinalized && (
+                  <Button
+                    onClick={() => finalizeAnalysisMutation.mutate()}
+                    disabled={finalizeAnalysisMutation.isPending}
+                    className="gap-2"
+                    data-testid="button-finalize"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {finalizeAnalysisMutation.isPending ? "Finalizing..." : "Finalize Analysis"}
                   </Button>
-                </AlertDialogTrigger>
+                )}
+                {analysis.isFinalized && (
+                  <Button
+                    disabled
+                    className="gap-2 bg-muted hover:bg-muted dark:bg-muted dark:hover:bg-muted text-muted-foreground cursor-not-allowed opacity-60"
+                    data-testid="button-finalized-status"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Analysis Finalized
+                  </Button>
+                )}
+                {analysis.isFinalized && !analysis.sharedToCommunity && (
+                  <Button
+                    onClick={handleOpenCommunityShareDialog}
+                    variant="default"
+                    className="gap-2"
+                    data-testid="button-share-community"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    Share to Community
+                  </Button>
+                )}
+                {analysis.isFinalized && analysis.sharedToCommunity && (
+                  <Button
+                    onClick={handleOpenCommunityShareDialog}
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-edit-community-share"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    Edit Community Share
+                  </Button>
+                )}
+                {analysis.sharedToCommunity && (
+                  <Button
+                    onClick={() => unshareFromCommunityMutation.mutate()}
+                    disabled={unshareFromCommunityMutation.isPending}
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-unshare-community"
+                  >
+                    <Eye className="w-4 h-4" />
+                    {unshareFromCommunityMutation.isPending ? "Removing..." : "Remove from Community"}
+                  </Button>
+                )}
+              </div>
+              
+              {/* Secondary Action Buttons */}
+              <div className="flex gap-2 flex-wrap">
+                {analysis.status === "completed" && (
+                  <Button
+                    onClick={() => setRerunDialogOpen(true)}
+                    disabled={rerunAnalysisMutation.isPending}
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-rerun"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    {rerunAnalysisMutation.isPending ? "Re-Running..." : "Re-Run Analysis"}
+                  </Button>
+                )}
+                {analysis.status === "completed" && (
+                  <Button
+                    onClick={() => setCreateInvestigationDialogOpen(true)}
+                    variant="outline"
+                    className="gap-2"
+                    data-testid="button-create-investigation"
+                  >
+                    <Search className="w-4 h-4" />
+                    Create Investigation
+                  </Button>
+                )}
+                <Button onClick={() => setLocation("/analyses")} variant="outline" data-testid="button-back">
+                  Back to Intelligence Analysis
+                </Button>
+                <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" className="gap-2" data-testid="button-delete">
+                      <Trash2 className="w-4 h-4" />
+                      Delete Analysis
+                    </Button>
+                  </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete Analysis</AlertDialogTitle>
@@ -626,6 +632,7 @@ export default function AnalysisDetailPage() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+              </div>
             </div>
           </div>
 
