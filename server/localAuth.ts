@@ -99,7 +99,7 @@ export function setupLocalAuth(app: Express) {
   // Local registration endpoint
   app.post("/api/auth/local/register", async (req, res) => {
     try {
-      const { email, password, firstName, lastName } = req.body;
+      const { email, password, firstName, lastName, planId } = req.body;
 
       // Validate required fields
       if (!email || !password || !firstName || !lastName) {
@@ -143,24 +143,40 @@ export function setupLocalAuth(app: Express) {
         })
         .returning();
 
-      // Auto-assign Starter subscription to new users
-      // Get Starter plan
+      // Auto-assign subscription to new users
       const { subscriptionPlans, userSubscriptions, videoUsage } = await import("@shared/schema");
-      const [starterPlan] = await db
-        .select()
-        .from(subscriptionPlans)
-        .where(eq(subscriptionPlans.name, "starter"))
-        .limit(1);
+      
+      // Use provided planId or default to Starter plan
+      let selectedPlan;
+      if (planId) {
+        [selectedPlan] = await db
+          .select()
+          .from(subscriptionPlans)
+          .where(eq(subscriptionPlans.id, planId))
+          .limit(1);
+      }
+      
+      // If no planId provided or plan not found, fall back to Starter plan
+      if (!selectedPlan) {
+        [selectedPlan] = await db
+          .select()
+          .from(subscriptionPlans)
+          .where(eq(subscriptionPlans.name, "starter"))
+          .limit(1);
+      }
 
-      if (starterPlan) {
-        // Create subscription (30-day trial period)
+      if (selectedPlan) {
+        // Create subscription with trial period if available
         const now = new Date();
         const periodEnd = new Date(now);
-        periodEnd.setDate(periodEnd.getDate() + 30);
+        
+        // Use the plan's trial period if available, otherwise default to 30 days
+        const trialDays = selectedPlan.trialDays || 30;
+        periodEnd.setDate(periodEnd.getDate() + trialDays);
 
         await db.insert(userSubscriptions).values({
           userId: newUser.id,
-          planId: starterPlan.id,
+          planId: selectedPlan.id,
           status: "active",
           billingCycle: "monthly",
           currentPeriodStart: now,
