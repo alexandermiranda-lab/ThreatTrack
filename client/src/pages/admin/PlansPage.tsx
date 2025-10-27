@@ -62,6 +62,8 @@ export default function PlansPage() {
   const [planToDelete, setPlanToDelete] = useState<string | null>(null);
   const [features, setFeatures] = useState<string[]>([]);
   const [newFeature, setNewFeature] = useState("");
+  const [trialFeatures, setTrialFeatures] = useState<string[]>([]);
+  const [newTrialFeature, setNewTrialFeature] = useState("");
   const [trialDays, setTrialDays] = useState<string | null>(null);
 
   const { data: plans = [], isLoading } = useQuery<SubscriptionPlan[]>({
@@ -151,6 +153,7 @@ export default function PlansPage() {
       priceYearly: priceYearly !== null ? Math.round(priceYearly * 100) : null,
       videoLimit,
       features: features,
+      trialFeatures: trialDays ? trialFeatures : null, // Only include trial features if trial is enabled
       allowCustomThreatSettings: formData.get("allowCustomThreatSettings") === "on",
       allowAdvancedAnalytics: formData.get("allowAdvancedAnalytics") === "on",
       allowApiAccess: formData.get("allowApiAccess") === "on",
@@ -171,12 +174,15 @@ export default function PlansPage() {
     setEditingPlan(null);
     setFeatures([]);
     setNewFeature("");
+    setTrialFeatures([]);
+    setNewTrialFeature("");
     setTrialDays(null);
   };
 
   const handleEdit = (plan: SubscriptionPlan) => {
     setEditingPlan(plan);
     setFeatures(Array.isArray(plan.features) ? plan.features as string[] : []);
+    setTrialFeatures(Array.isArray(plan.trialFeatures) ? plan.trialFeatures as string[] : []);
     setTrialDays(plan.trialDays ? plan.trialDays.toString() : null);
     setDialogOpen(true);
   };
@@ -201,6 +207,17 @@ export default function PlansPage() {
 
   const removeFeature = (index: number) => {
     setFeatures(features.filter((_, i) => i !== index));
+  };
+
+  const addTrialFeature = () => {
+    if (newTrialFeature.trim()) {
+      setTrialFeatures([...trialFeatures, newTrialFeature.trim()]);
+      setNewTrialFeature("");
+    }
+  };
+
+  const removeTrialFeature = (index: number) => {
+    setTrialFeatures(trialFeatures.filter((_, i) => i !== index));
   };
 
   const formatPrice = (cents: number | null) => {
@@ -567,9 +584,12 @@ export default function PlansPage() {
                 </p>
               </div>
 
-              {/* Features */}
+              {/* Base Subscription Features */}
               <div className="space-y-2 col-span-2">
-                <Label>Features</Label>
+                <Label className="text-base font-semibold">Base Subscription Features</Label>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Features available after trial ends (or immediately if no trial)
+                </p>
                 <div className="space-y-2">
                   {features.map((feature, idx) => (
                     <div key={idx} className="flex items-center gap-2">
@@ -579,6 +599,7 @@ export default function PlansPage() {
                         variant="outline"
                         size="icon"
                         onClick={() => removeFeature(idx)}
+                        data-testid={`button-remove-base-feature-${idx}`}
                       >
                         <X className="w-4 h-4" />
                       </Button>
@@ -588,20 +609,65 @@ export default function PlansPage() {
                     <Input
                       value={newFeature}
                       onChange={(e) => setNewFeature(e.target.value)}
-                      placeholder="Add a feature..."
+                      placeholder="Add a base feature..."
                       onKeyPress={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
                           addFeature();
                         }
                       }}
+                      data-testid="input-new-base-feature"
                     />
-                    <Button type="button" variant="outline" onClick={addFeature}>
+                    <Button type="button" variant="outline" onClick={addFeature} data-testid="button-add-base-feature">
                       <Plus className="w-4 h-4" />
                     </Button>
                   </div>
                 </div>
               </div>
+
+              {/* Trial Features - Only show if trial is enabled */}
+              {trialDays && (
+                <div className="space-y-2 col-span-2 border rounded-lg p-4 bg-blue-50/50 dark:bg-blue-950/20">
+                  <Label className="text-base font-semibold text-blue-900 dark:text-blue-100">Trial Features</Label>
+                  <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
+                    Features only available during the {trialDays}-day trial period. After trial ends, users will only have Base Subscription Features.
+                  </p>
+                  <div className="space-y-2">
+                    {trialFeatures.map((feature, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input value={feature} readOnly className="flex-1 bg-white dark:bg-background" />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => removeTrialFeature(idx)}
+                          data-testid={`button-remove-trial-feature-${idx}`}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={newTrialFeature}
+                        onChange={(e) => setNewTrialFeature(e.target.value)}
+                        placeholder="Add a trial-only feature..."
+                        className="bg-white dark:bg-background"
+                        onKeyPress={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addTrialFeature();
+                          }
+                        }}
+                        data-testid="input-new-trial-feature"
+                      />
+                      <Button type="button" variant="outline" onClick={addTrialFeature} data-testid="button-add-trial-feature">
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Premium Features */}
               <div className="col-span-2 space-y-4 border rounded-lg p-4">
