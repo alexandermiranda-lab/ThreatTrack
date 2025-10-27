@@ -17,6 +17,7 @@ import { setupLocalAuth, isAuthenticatedLocal, hasRole, isSuperAdmin, isAdminist
 import { canPerformAction, canDeleteUserObject, canDeleteUser, canDeletePlan, canDeleteThreatType, canDeleteIntelligenceFeature, canAssignRole } from "./permissions";
 import { twoFactorAuthService } from "./twoFactorAuth";
 import { secureFileShareService } from "./secureFileShare";
+import { analyzeCorrelations, generateCorrelationReport } from "./correlationEngine";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { sql, eq, desc } from "drizzle-orm";
@@ -2438,6 +2439,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting tactic:", error);
       res.status(500).json({ error: "Failed to delete tactic" });
+    }
+  });
+
+  // ============================================================================
+  // CROSS-ANALYSIS CORRELATION ROUTES
+  // ============================================================================
+
+  // Run correlation analysis on an investigation
+  app.post("/api/investigations/:id/correlate", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigationWithAnalyses(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Get all analysis IDs from the investigation
+      const analysisIds = investigation.analyses?.map((a: any) => a.analysisId) || [];
+
+      if (analysisIds.length < 2) {
+        return res.status(400).json({ 
+          error: "At least 2 analyses are required for correlation analysis" 
+        });
+      }
+
+      // Run correlation analysis
+      const result = await analyzeCorrelations({
+        analysisIds,
+        investigationId,
+        userId: currentUserId,
+      });
+
+      // Generate AI report
+      const report = await generateCorrelationReport(result.correlations);
+
+      res.json({
+        ...result,
+        report,
+      });
+    } catch (error: any) {
+      console.error("Error running correlation analysis:", error);
+      res.status(500).json({ error: error.message || "Failed to run correlation analysis" });
+    }
+  });
+
+  // Get correlations for an investigation
+  app.get("/api/investigations/:id/correlations", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const investigationId = req.params.id;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Get correlations from database
+      const correlations = await storage.getInvestigationCorrelations(investigationId);
+
+      res.json(correlations);
+    } catch (error: any) {
+      console.error("Error fetching correlations:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch correlations" });
     }
   });
 

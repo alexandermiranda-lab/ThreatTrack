@@ -567,6 +567,90 @@ export const investigationAnalyses = pgTable("investigation_analyses", {
   addedAt: timestamp("added_at").notNull().defaultNow(),
 });
 
+// Analysis Groups - for multi-video uploads that form a single scenario/route
+export const analysisGroupTypeEnum = ["multi_camera", "route_sequence", "time_series", "custom"] as const;
+export type AnalysisGroupType = typeof analysisGroupTypeEnum[number];
+
+export const analysisGroups = pgTable("analysis_groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text("name").notNull(), // e.g., "Route Home - Jan 15", "Multi-Camera Surveillance"
+  description: text("description"),
+  groupType: text("group_type").notNull(), // 'multi_camera', 'route_sequence', 'time_series', 'custom'
+  
+  // Metadata for the entire group
+  routeStartLocation: text("route_start_location"),
+  routeEndLocation: text("route_end_location"),
+  routeStartTime: timestamp("route_start_time"),
+  routeEndTime: timestamp("route_end_time"),
+  totalDuration: integer("total_duration"), // total duration in seconds across all videos
+  
+  // Processing status
+  status: text("status").notNull().default('pending'), // 'pending', 'processing', 'completed', 'failed'
+  processingProgress: integer("processing_progress").notNull().default(0), // 0-100
+  errorMessage: text("error_message"),
+  
+  // Correlation results
+  correlationReport: text("correlation_report"), // AI-generated correlation analysis across all videos
+  sharedVehicleCount: integer("shared_vehicle_count").notNull().default(0), // vehicles appearing in multiple videos
+  uniqueVehicleCount: integer("unique_vehicle_count").notNull().default(0), // total unique vehicles across all videos
+  correlationMetadata: jsonb("correlation_metadata").default(sql`'{}'::jsonb`), // detailed correlation data
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+// Analysis Group Members - links individual analyses to their parent group
+export const analysisGroupMembers = pgTable("analysis_group_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  groupId: varchar("group_id").notNull().references(() => analysisGroups.id, { onDelete: 'cascade' }),
+  analysisId: varchar("analysis_id").notNull().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
+  sequenceOrder: integer("sequence_order").notNull(), // order in the group (1, 2, 3, etc.)
+  cameraPosition: text("camera_position"), // 'front', 'rear', 'left', 'right', 'overhead', etc.
+  timeOffset: integer("time_offset"), // time offset in seconds from group start
+  notes: text("notes"),
+  addedAt: timestamp("added_at").notNull().defaultNow(),
+});
+
+// Cross-Analysis Correlations - tracks vehicle matches across different analyses
+export const crossAnalysisCorrelations = pgTable("cross_analysis_correlations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  investigationId: varchar("investigation_id").references(() => investigations.id, { onDelete: 'cascade' }), // optional: link to investigation
+  groupId: varchar("group_id").references(() => analysisGroups.id, { onDelete: 'cascade' }), // optional: link to analysis group
+  
+  // Vehicle match information
+  licensePlate: text("license_plate"), // the matched license plate (if available)
+  vehicleDescription: text("vehicle_description"), // vehicle characteristics
+  confidenceScore: real("confidence_score").notNull(), // 0.0 - 1.0, confidence in the match
+  
+  // Correlation details
+  matchType: text("match_type").notNull(), // 'exact_plate', 'similar_vehicle', 'pattern_match', 'temporal_correlation'
+  analysisIds: jsonb("analysis_ids").notNull(), // array of analysis IDs where this vehicle appears
+  vehicleIds: jsonb("vehicle_ids").notNull(), // array of detected vehicle IDs
+  appearances: integer("appearances").notNull(), // how many times vehicle appears across analyses
+  
+  // Temporal correlation
+  firstSeenAt: timestamp("first_seen_at"),
+  lastSeenAt: timestamp("last_seen_at"),
+  timeSpan: integer("time_span"), // seconds between first and last sighting
+  
+  // Spatial correlation
+  locations: jsonb("locations").default(sql`'[]'::jsonb`), // array of location strings
+  estimatedRoute: text("estimated_route"), // AI-generated route description
+  
+  // Threat correlation
+  threatEscalation: boolean("threat_escalation").notNull().default(false), // did threat level increase?
+  maxThreatLevel: text("max_threat_level"), // highest threat level across all sightings
+  threatPattern: text("threat_pattern"), // 'increasing', 'stable', 'decreasing', 'sporadic'
+  
+  // Notes and metadata
+  correlationNotes: text("correlation_notes"), // AI or user notes about this correlation
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`),
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Investigation Evidence - documents, notes, images, links supporting an investigation
 export const evidenceTypeEnum = ["video_analysis", "document", "note", "image", "link", "community_analysis"] as const;
 export type EvidenceType = typeof evidenceTypeEnum[number];
@@ -930,6 +1014,37 @@ export const investigationAnalysesRelations = relations(investigationAnalyses, (
   }),
 }));
 
+export const analysisGroupsRelations = relations(analysisGroups, ({ one, many }) => ({
+  user: one(users, {
+    fields: [analysisGroups.userId],
+    references: [users.id],
+  }),
+  members: many(analysisGroupMembers),
+  correlations: many(crossAnalysisCorrelations),
+}));
+
+export const analysisGroupMembersRelations = relations(analysisGroupMembers, ({ one }) => ({
+  group: one(analysisGroups, {
+    fields: [analysisGroupMembers.groupId],
+    references: [analysisGroups.id],
+  }),
+  analysis: one(videoAnalyses, {
+    fields: [analysisGroupMembers.analysisId],
+    references: [videoAnalyses.id],
+  }),
+}));
+
+export const crossAnalysisCorrelationsRelations = relations(crossAnalysisCorrelations, ({ one }) => ({
+  investigation: one(investigations, {
+    fields: [crossAnalysisCorrelations.investigationId],
+    references: [investigations.id],
+  }),
+  group: one(analysisGroups, {
+    fields: [crossAnalysisCorrelations.groupId],
+    references: [analysisGroups.id],
+  }),
+}));
+
 // Zod schemas for inserts
 export const upsertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -1153,6 +1268,41 @@ export const insertInvestigationAnalysisSchema = createInsertSchema(investigatio
   addedAt: true,
 });
 
+export const insertAnalysisGroupSchema = createInsertSchema(analysisGroups).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export const updateAnalysisGroupSchema = createInsertSchema(analysisGroups).pick({
+  name: true,
+  description: true,
+  status: true,
+  processingProgress: true,
+  errorMessage: true,
+  correlationReport: true,
+  sharedVehicleCount: true,
+  uniqueVehicleCount: true,
+  correlationMetadata: true,
+}).partial();
+
+export const insertAnalysisGroupMemberSchema = createInsertSchema(analysisGroupMembers).omit({
+  id: true,
+  addedAt: true,
+});
+
+export const insertCrossAnalysisCorrelationSchema = createInsertSchema(crossAnalysisCorrelations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateCrossAnalysisCorrelationSchema = createInsertSchema(crossAnalysisCorrelations).pick({
+  confidenceScore: true,
+  correlationNotes: true,
+  metadata: true,
+}).partial();
+
 export const insertInvestigationEvidenceSchema = createInsertSchema(investigationEvidence).omit({
   id: true,
   createdAt: true,
@@ -1329,6 +1479,17 @@ export type UpdateInvestigation = z.infer<typeof updateInvestigationSchema>;
 
 export type InvestigationAnalysis = typeof investigationAnalyses.$inferSelect;
 export type InsertInvestigationAnalysis = z.infer<typeof insertInvestigationAnalysisSchema>;
+
+export type AnalysisGroup = typeof analysisGroups.$inferSelect;
+export type InsertAnalysisGroup = z.infer<typeof insertAnalysisGroupSchema>;
+export type UpdateAnalysisGroup = z.infer<typeof updateAnalysisGroupSchema>;
+
+export type AnalysisGroupMember = typeof analysisGroupMembers.$inferSelect;
+export type InsertAnalysisGroupMember = z.infer<typeof insertAnalysisGroupMemberSchema>;
+
+export type CrossAnalysisCorrelation = typeof crossAnalysisCorrelations.$inferSelect;
+export type InsertCrossAnalysisCorrelation = z.infer<typeof insertCrossAnalysisCorrelationSchema>;
+export type UpdateCrossAnalysisCorrelation = z.infer<typeof updateCrossAnalysisCorrelationSchema>;
 
 export type InvestigationEvidence = typeof investigationEvidence.$inferSelect;
 export type InsertInvestigationEvidence = z.infer<typeof insertInvestigationEvidenceSchema>;

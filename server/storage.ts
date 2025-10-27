@@ -91,6 +91,8 @@ import {
   investigationTemplates,
   investigationPhases,
   investigationTactics,
+  crossAnalysisCorrelations,
+  type CrossAnalysisCorrelation,
   communityAnalysisShares,
   analysisReferences,
   threatValidations,
@@ -309,6 +311,10 @@ export interface IStorage {
   getInvestigationTactics(investigationId: string): Promise<InvestigationTactic[]>;
   getTacticById(id: string): Promise<InvestigationTactic | undefined>;
   deleteInvestigationTactic(id: string): Promise<void>;
+
+  // Cross-Analysis Correlations
+  getInvestigationCorrelations(investigationId: string): Promise<CrossAnalysisCorrelation[]>;
+  getAnalysisGroupCorrelations(groupId: string): Promise<CrossAnalysisCorrelation[]>;
 
   // Community Participation
   createCommunityMembership(userId: string, role?: string): Promise<CommunityMembership>;
@@ -1508,6 +1514,23 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(investigationTactics)
       .where(eq(investigationTactics.id, id));
+  }
+
+  // Cross-Analysis Correlations
+  async getInvestigationCorrelations(investigationId: string): Promise<CrossAnalysisCorrelation[]> {
+    return await db
+      .select()
+      .from(crossAnalysisCorrelations)
+      .where(eq(crossAnalysisCorrelations.investigationId, investigationId))
+      .orderBy(desc(crossAnalysisCorrelations.appearances), desc(crossAnalysisCorrelations.createdAt));
+  }
+
+  async getAnalysisGroupCorrelations(groupId: string): Promise<CrossAnalysisCorrelation[]> {
+    return await db
+      .select()
+      .from(crossAnalysisCorrelations)
+      .where(eq(crossAnalysisCorrelations.groupId, groupId))
+      .orderBy(desc(crossAnalysisCorrelations.appearances), desc(crossAnalysisCorrelations.createdAt));
   }
 
   // Intelligence Features
