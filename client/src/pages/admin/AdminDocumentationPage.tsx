@@ -22,7 +22,7 @@ export default function AdminDocumentationPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   return (
-    <div className="container mx-auto p-6 max-w-7xl space-y-6">
+    <div className="h-full w-full p-6 space-y-6">
       <div className="space-y-2">
         <h1 className="text-4xl font-bold" data-testid="heading-admin-documentation">
           Admin & Super Admin Documentation

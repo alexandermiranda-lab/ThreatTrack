@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Book,
   Search,
@@ -17,13 +19,32 @@ import {
   HelpCircle,
   Sparkles,
   Network,
+  AlertCircle,
 } from "lucide-react";
 
 export default function DocumentationPage() {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Check if user has active subscription
+  const hasActiveSubscription = user?.subscriptionStatus === "active";
+
+  if (!hasActiveSubscription) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh] p-6">
+        <Alert className="max-w-2xl">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Subscription Required</AlertTitle>
+          <AlertDescription>
+            You need an active subscription to access the platform documentation. Please upgrade your account to continue.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
   return (
-    <div className="container mx-auto p-6 max-w-7xl space-y-6">
+    <div className="h-full w-full p-6 space-y-6">
       <div className="space-y-2">
         <h1 className="text-4xl font-bold" data-testid="heading-documentation">Documentation</h1>
         <p className="text-muted-foreground text-lg">
