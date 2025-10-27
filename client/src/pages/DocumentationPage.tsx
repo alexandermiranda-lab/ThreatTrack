@@ -27,7 +27,7 @@ export default function DocumentationPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Check if user has active subscription
-  const hasActiveSubscription = user?.subscriptionStatus === "active";
+  const hasActiveSubscription = user?.subscription?.status === "active";
 
   if (!hasActiveSubscription) {
     return (
