@@ -65,6 +65,7 @@ export default function PlansPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/plans"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription-plans"] });
       toast({ title: "Plan created successfully" });
       setDialogOpen(false);
       resetForm();
@@ -84,6 +85,7 @@ export default function PlansPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/plans"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription-plans"] });
       toast({ title: "Plan updated successfully" });
       setDialogOpen(false);
       resetForm();
@@ -103,6 +105,7 @@ export default function PlansPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/plans"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription-plans"] });
       toast({ title: "Plan deleted successfully" });
       setDeleteDialogOpen(false);
       setPlanToDelete(null);
