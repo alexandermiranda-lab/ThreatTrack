@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import {
   FileVideo,
@@ -63,6 +65,9 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Users,
+  Edit,
+  AlertCircle,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -530,6 +535,16 @@ export default function AnalysisDetailPage() {
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {finalizeAnalysisMutation.isPending ? "Finalizing..." : "Finalize Analysis"}
+                </Button>
+              )}
+              {analysis.isFinalized && (
+                <Button
+                  disabled
+                  className="gap-2 bg-green-600 hover:bg-green-600 dark:bg-green-700 dark:hover:bg-green-700 text-white cursor-default"
+                  data-testid="button-finalized-status"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  Completed Analysis
                 </Button>
               )}
               {analysis.isFinalized && !analysis.sharedToCommunity && (
@@ -1175,6 +1190,119 @@ export default function AnalysisDetailPage() {
 
           {/* Share Tab */}
           <TabsContent value="share" className="space-y-4">
+            {/* Community Sharing */}
+            {analysis.isFinalized && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-primary" />
+                    Share with Community
+                  </CardTitle>
+                  <CardDescription>
+                    Share your analysis with the community intelligence network
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {analysis.sharedToCommunity ? (
+                    <>
+                      <Alert className="bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800">
+                        <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
+                        <AlertTitle className="text-green-900 dark:text-green-100">Shared to Community</AlertTitle>
+                        <AlertDescription className="text-green-800 dark:text-green-200">
+                          Your analysis is now visible to community members and can be referenced in investigations.
+                        </AlertDescription>
+                      </Alert>
+                      <div className="flex gap-2">
+                        <Button 
+                          onClick={handleOpenCommunityShareDialog} 
+                          variant="outline"
+                          className="flex-1 gap-2"
+                          data-testid="button-edit-community-share"
+                        >
+                          <Edit className="w-4 h-4" />
+                          Edit Details
+                        </Button>
+                        <Button 
+                          onClick={() => unshareFromCommunityMutation.mutate()}
+                          disabled={unshareFromCommunityMutation.isPending}
+                          variant="outline"
+                          className="flex-1 gap-2"
+                          data-testid="button-unshare-community"
+                        >
+                          <Lock className="w-4 h-4" />
+                          {unshareFromCommunityMutation.isPending ? "Removing..." : "Remove from Community"}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        Share your finalized analysis with the community to help others learn from your findings and contribute to collective threat intelligence.
+                      </p>
+                      <Button 
+                        onClick={handleOpenCommunityShareDialog}
+                        className="w-full gap-2"
+                        data-testid="button-share-to-community"
+                      >
+                        <Users className="w-4 h-4" />
+                        Share to Community
+                      </Button>
+                    </>
+                  )}
+                  
+                  <Separator />
+                  
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-medium">Privacy & Permissions</h4>
+                    <p className="text-xs text-muted-foreground">
+                      Manage your community sharing preferences in{" "}
+                      <Link href="/user/community/settings" className="text-primary hover:underline">
+                        Community Settings
+                      </Link>
+                      . You control what data is shared and who can see it.
+                    </p>
+                    <div className="grid gap-2 text-xs">
+                      <div className="flex items-center gap-2 p-2 bg-muted rounded">
+                        <Eye className="w-3 h-3 text-muted-foreground" />
+                        <span className="text-muted-foreground">Community members can view your analysis</span>
+                      </div>
+                      <div className="flex items-center gap-2 p-2 bg-muted rounded">
+                        <Shield className="w-3 h-3 text-muted-foreground" />
+                        <span className="text-muted-foreground">Your original video is never shared - only analysis results</span>
+                      </div>
+                      <div className="flex items-center gap-2 p-2 bg-muted rounded">
+                        <Lock className="w-3 h-3 text-muted-foreground" />
+                        <span className="text-muted-foreground">Location and metadata sharing controlled by your preferences</span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {!analysis.isFinalized && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-muted-foreground" />
+                    Share with Community
+                  </CardTitle>
+                  <CardDescription>
+                    Finalize your analysis to enable community sharing
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Analysis Not Finalized</AlertTitle>
+                    <AlertDescription>
+                      You must finalize your analysis before sharing it with the community. Finalization ensures your analysis is complete and ready for community review.
+                    </AlertDescription>
+                  </Alert>
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
