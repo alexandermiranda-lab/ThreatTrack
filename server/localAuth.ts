@@ -68,13 +68,49 @@ export function setupLocalAuth(app: Express) {
   app.use(passport.session());
 
   // Local login endpoint
-  app.post("/api/auth/local/login", (req, res, next) => {
-    passport.authenticate("local", (err: any, user: any, info: any) => {
+  app.post("/api/auth/local/login", async (req, res, next) => {
+    passport.authenticate("local", async (err: any, user: any, info: any) => {
       if (err) {
         return res.status(500).json({ error: "Authentication error" });
       }
       if (!user) {
         return res.status(401).json({ error: info?.message || "Invalid credentials" });
+      }
+
+      // Check and process expired trials for this user
+      try {
+        const { userSubscriptions } = await import("@shared/schema");
+        const { and, lte } = await import("drizzle-orm");
+        const now = new Date();
+        
+        const [expiredTrial] = await db
+          .select()
+          .from(userSubscriptions)
+          .where(
+            and(
+              eq(userSubscriptions.userId, user.id),
+              eq(userSubscriptions.isTrialActive, true),
+              lte(userSubscriptions.trialEndsAt, now)
+            )
+          )
+          .limit(1);
+
+        if (expiredTrial) {
+          // Trial has expired, transition to base subscription features
+          await db
+            .update(userSubscriptions)
+            .set({
+              isTrialActive: false,
+              trialFeaturesApplied: null,
+              currentPeriodStart: now,
+              currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000), // 30 days
+              updatedAt: now,
+            })
+            .where(eq(userSubscriptions.id, expiredTrial.id));
+        }
+      } catch (trialCheckError) {
+        // Log error but don't prevent login
+        console.error("Error checking trial expiration:", trialCheckError);
       }
 
       req.logIn(user, (err) => {

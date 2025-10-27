@@ -21,7 +21,7 @@ import { secureFileShareService } from "./secureFileShare";
 import { analyzeCorrelations, generateCorrelationReport } from "./correlationEngine";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
-import { sql, eq, desc } from "drizzle-orm";
+import { sql, eq, desc, and, lte } from "drizzle-orm";
 import { users, userSubscriptions, videoAnalyses, detectedVehicles, threatRegistry, auditLogs } from "@shared/schema";
 import { z } from "zod";
 
@@ -1059,6 +1059,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting plan:", error);
       res.status(500).json({ error: "Failed to delete plan" });
+    }
+  });
+
+  // Process expired trials (admin only or system cron)
+  app.post("/api/admin/process-trial-expirations", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
+    try {
+      const now = new Date();
+      
+      // Find all subscriptions with active trials that have expired
+      const expiredTrials = await db
+        .select()
+        .from(userSubscriptions)
+        .where(
+          and(
+            eq(userSubscriptions.isTrialActive, true),
+            lte(userSubscriptions.trialEndsAt, now)
+          )
+        );
+
+      let processedCount = 0;
+      const errors: string[] = [];
+
+      // Process each expired trial
+      for (const subscription of expiredTrials) {
+        try {
+          // Update subscription to deactivate trial
+          await db
+            .update(userSubscriptions)
+            .set({
+              isTrialActive: false,
+              trialFeaturesApplied: null,
+              // Set next billing period to 1 month from now
+              currentPeriodStart: now,
+              currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000), // 30 days
+              updatedAt: now,
+            })
+            .where(eq(userSubscriptions.id, subscription.id));
+
+          processedCount++;
+        } catch (error) {
+          console.error(`Error processing trial expiration for subscription ${subscription.id}:`, error);
+          errors.push(`Subscription ${subscription.id}: ${error}`);
+        }
+      }
+
+      res.json({
+        message: "Trial expirations processed",
+        totalExpired: expiredTrials.length,
+        processed: processedCount,
+        errors: errors.length > 0 ? errors : undefined,
+      });
+    } catch (error) {
+      console.error("Error processing trial expirations:", error);
+      res.status(500).json({ error: "Failed to process trial expirations" });
     }
   });
 
