@@ -25,6 +25,7 @@ import {
   LogOut,
   DollarSign,
   Sliders,
+  BookOpen,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -128,6 +129,12 @@ const navigationItems = [
         url: "/admin/database",
         icon: Database,
         description: "Database health and backups",
+      },
+      {
+        title: "Documentation",
+        url: "/admin/documentation",
+        icon: BookOpen,
+        description: "Technical documentation and guides",
       },
       {
         title: "Notifications",

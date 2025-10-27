@@ -22,6 +22,7 @@ import PlansPage from "@/pages/admin/PlansPage";
 import ActivityLogsPage from "@/pages/admin/ActivityLogsPage";
 import ReportsPage from "@/pages/admin/ReportsPage";
 import DatabasePage from "@/pages/admin/DatabasePage";
+import AdminDocumentationPage from "@/pages/admin/AdminDocumentationPage";
 
 const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin": { title: "Dashboard" },
@@ -37,6 +38,7 @@ const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin/activity": { title: "Activity Logs", parent: "Overview" },
   "/admin/reports": { title: "Reports", parent: "System" },
   "/admin/database": { title: "Database", parent: "System" },
+  "/admin/documentation": { title: "Documentation", parent: "System" },
   "/admin/notifications": { title: "Notifications", parent: "System" },
 };
 
@@ -150,6 +152,7 @@ export default function AdminDashboard() {
               <Route path="/admin/activity" component={ActivityLogsPage} />
               <Route path="/admin/reports" component={ReportsPage} />
               <Route path="/admin/database" component={DatabasePage} />
+              <Route path="/admin/documentation" component={AdminDocumentationPage} />
             </Switch>
           </main>
         </div>

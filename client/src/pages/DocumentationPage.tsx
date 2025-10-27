@@ -43,7 +43,7 @@ export default function DocumentationPage() {
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10">
+        <TabsList className="grid w-full grid-cols-4 lg:grid-cols-9">
           <TabsTrigger value="overview" data-testid="tab-overview">
             <Book className="w-4 h-4 mr-2" />
             Overview
@@ -79,10 +79,6 @@ export default function DocumentationPage() {
           <TabsTrigger value="security" data-testid="tab-security">
             <Lock className="w-4 h-4 mr-2" />
             Security
-          </TabsTrigger>
-          <TabsTrigger value="admin" data-testid="tab-admin">
-            <Settings className="w-4 h-4 mr-2" />
-            Admin
           </TabsTrigger>
         </TabsList>
 
@@ -1019,116 +1015,6 @@ export default function DocumentationPage() {
                     <span>HTTPS/TLS encryption for all data in transit</span>
                   </li>
                 </ul>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Admin Tab */}
-        <TabsContent value="admin" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Administrative Functions</CardTitle>
-              <CardDescription>Platform management and configuration</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <h3 className="text-lg font-semibold mb-3">User Roles</h3>
-                <div className="space-y-3">
-                  <div className="p-3 rounded-lg border">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="destructive">Super Admin</Badge>
-                      <h4 className="font-semibold">Full System Access</h4>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Complete platform control including user management, subscription plans, threat tuning, and system configuration.
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-lg border">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="default">Administrator</Badge>
-                      <h4 className="font-semibold">Organizational Management</h4>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Manage users within organization, view reports, configure features, and moderate community content.
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-lg border">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="default">Threat Analyst</Badge>
-                      <h4 className="font-semibold">Professional Analysis</h4>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Review user-submitted analyses, provide expert assessments, validate threats, and generate professional reports.
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-lg border">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="secondary">User</Badge>
-                      <h4 className="font-semibold">Standard User</h4>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Upload videos, view analyses, create investigations, participate in community, and manage personal threats.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-semibold mb-3">Admin Dashboard</h3>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Comprehensive management interface for Super Admins and Administrators:
-                </p>
-                <div className="grid md:grid-cols-2 gap-3">
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">User Management</p>
-                    <p className="text-muted-foreground">Create, edit, delete users and assign roles</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Subscription Management</p>
-                    <p className="text-muted-foreground">View and manage user subscriptions</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Plan Configuration</p>
-                    <p className="text-muted-foreground">Configure subscription plans and pricing</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Threat Type Management</p>
-                    <p className="text-muted-foreground">Define and configure threat categories</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Threat Tuning</p>
-                    <p className="text-muted-foreground">Adjust AI detection parameters</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Intelligence Features</p>
-                    <p className="text-muted-foreground">Enable/disable platform features</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Analysis Configuration</p>
-                    <p className="text-muted-foreground">Configure analysis settings and limits</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Video Analysis Management</p>
-                    <p className="text-muted-foreground">View and manage all analyses</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Plan Overrides</p>
-                    <p className="text-muted-foreground">Custom limits for specific users</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Activity Logs</p>
-                    <p className="text-muted-foreground">Audit trail and system monitoring</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Reports</p>
-                    <p className="text-muted-foreground">Generate platform analytics</p>
-                  </div>
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Database Monitoring</p>
-                    <p className="text-muted-foreground">View database statistics and health</p>
-                  </div>
-                </div>
               </div>
             </CardContent>
           </Card>
