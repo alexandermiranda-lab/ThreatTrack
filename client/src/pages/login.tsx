@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Separator } from "@/components/ui/separator";
 import { Shield, Lock, Mail } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -45,10 +44,6 @@ export default function Login() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleReplitLogin = () => {
-    window.location.href = "/api/login";
   };
 
   return (
@@ -122,22 +117,6 @@ export default function Login() {
                 Sign up
               </button>
             </p>
-          </div>
-
-          <Separator />
-
-          <div className="space-y-3">
-            <p className="text-xs text-center text-slate-500">Or continue with</p>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={handleReplitLogin}
-              data-testid="button-login-replit"
-            >
-              <Shield className="mr-2 h-4 w-4" />
-              Sign in with Replit
-            </Button>
           </div>
         </CardContent>
       </Card>
