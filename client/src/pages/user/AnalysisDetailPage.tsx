@@ -252,7 +252,7 @@ export default function AnalysisDetailPage() {
     mutationFn: async () => {
       if (!id) throw new Error("Analysis ID is required");
       
-      return await apiRequest(`/api/video-analyses/${id}/finalize`, "POST", {});
+      return await apiRequest(`/api/analyses/${id}/finalize`, "POST", {});
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/video-analyses", id] });
@@ -379,7 +379,7 @@ export default function AnalysisDetailPage() {
       const olderVersionId = (currentAnalysis?.analysisVersion || 1) < (compareAnalysis?.analysisVersion || 1) ? id : compareVersionId;
       const newerVersionId = (currentAnalysis?.analysisVersion || 1) >= (compareAnalysis?.analysisVersion || 1) ? id : compareVersionId;
       
-      const response = await apiRequest("/api/analyses/compare", "POST", {
+      const response: any = await apiRequest("/api/analyses/compare", "POST", {
         olderVersionId,
         newerVersionId,
       });
