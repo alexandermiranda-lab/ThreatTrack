@@ -57,11 +57,11 @@ export default function Pricing() {
   const handleSubscribe = (planId: string) => {
     if (!isAuthenticated) {
       toast({
-        title: "Please sign in",
-        description: "You need to sign in to subscribe",
+        title: "Create your account",
+        description: "Sign up to get started with your selected plan",
       });
       setTimeout(() => {
-        window.location.href = "/api/login";
+        window.location.href = `/register?planId=${planId}`;
       }, 1000);
       return;
     }
