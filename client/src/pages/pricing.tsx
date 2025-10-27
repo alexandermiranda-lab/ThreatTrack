@@ -177,6 +177,14 @@ export default function Pricing() {
                         : `${plan.videoLimit} video${plan.videoLimit > 1 ? 's' : ''} per month`
                       }
                     </p>
+                    {plan.trialDays && (
+                      <div className="mt-3">
+                        <Badge variant="secondary" className="text-xs">
+                          <Sparkles className="w-3 h-3 mr-1" />
+                          {plan.trialDays} day free trial
+                        </Badge>
+                      </div>
+                    )}
                   </div>
                 </CardHeader>
 

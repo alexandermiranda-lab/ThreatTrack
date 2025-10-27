@@ -46,6 +46,7 @@ import {
   Zap,
   TrendingUp,
   Shield,
+  Sparkles,
 } from "lucide-react";
 import type { SubscriptionPlan } from "@shared/schema";
 
