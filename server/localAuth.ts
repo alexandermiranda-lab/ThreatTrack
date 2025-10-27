@@ -170,8 +170,22 @@ export function setupLocalAuth(app: Express) {
         const now = new Date();
         const periodEnd = new Date(now);
         
+        // Trial tracking
+        let trialEndsAt = null;
+        let isTrialActive = false;
+        let trialFeaturesApplied = null;
+        
         // Only apply trial if the plan has a trial period configured (> 0)
         if (selectedPlan.trialDays && selectedPlan.trialDays > 0) {
+          // Set trial end date
+          trialEndsAt = new Date(now);
+          trialEndsAt.setDate(trialEndsAt.getDate() + selectedPlan.trialDays);
+          isTrialActive = true;
+          
+          // Store snapshot of trial features
+          trialFeaturesApplied = selectedPlan.trialFeatures || null;
+          
+          // Current period ends with trial
           periodEnd.setDate(periodEnd.getDate() + selectedPlan.trialDays);
         } else {
           // No trial - set period end to 1 month for monthly billing
@@ -186,6 +200,9 @@ export function setupLocalAuth(app: Express) {
           currentPeriodStart: now,
           currentPeriodEnd: periodEnd,
           cancelAtPeriodEnd: false,
+          trialEndsAt,
+          isTrialActive,
+          trialFeaturesApplied,
         });
 
         // Initialize video usage tracking
