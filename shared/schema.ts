@@ -104,6 +104,7 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   priorityProcessing: boolean("priority_processing").notNull().default(false), // faster video processing
   isActive: boolean("is_active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
+  trialDays: integer("trial_days"), // null = no trial, 7/15/30 = trial period in days
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
