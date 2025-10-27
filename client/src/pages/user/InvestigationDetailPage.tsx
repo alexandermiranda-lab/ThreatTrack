@@ -59,6 +59,10 @@ import {
   PauseCircle,
   CheckCircleIcon,
   XCircle,
+  Network,
+  TrendingUp,
+  Activity,
+  Zap,
 } from "lucide-react";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -127,6 +131,29 @@ type InvestigationTemplate = {
   updatedAt: string;
 };
 
+type CrossAnalysisCorrelation = {
+  id: string;
+  investigationId?: string | null;
+  licensePlate?: string | null;
+  vehicleDescription: string;
+  confidenceScore: number;
+  matchType: string;
+  analysisIds: string[];
+  vehicleIds: string[];
+  appearances: number;
+  firstSeenAt?: string | null;
+  lastSeenAt?: string | null;
+  timeSpan?: number | null;
+  locations: string[];
+  estimatedRoute?: string | null;
+  threatEscalation: boolean;
+  maxThreatLevel?: string | null;
+  threatPattern?: string | null;
+  correlationNotes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export default function InvestigationDetailPage() {
   const [, params] = useRoute("/user/investigations/:id");
   const investigationId = params?.id;
@@ -187,6 +214,31 @@ export default function InvestigationDetailPage() {
 
   const { data: templates = [] } = useQuery<InvestigationTemplate[]>({
     queryKey: ["/api/investigation-templates"],
+  });
+
+  const { data: correlations = [] } = useQuery<CrossAnalysisCorrelation[]>({
+    queryKey: ["/api/investigations", investigationId, "correlations"],
+    enabled: !!investigationId,
+  });
+
+  const runCorrelationMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest(`/api/investigations/${investigationId}/correlate`, "POST", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/investigations", investigationId, "correlations"] });
+      toast({
+        title: "Success",
+        description: "Correlation analysis completed successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to run correlation analysis",
+        variant: "destructive",
+      });
+    },
   });
 
   const updateMutation = useMutation({
@@ -600,10 +652,14 @@ export default function InvestigationDetailPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4" data-testid="investigation-tabs">
-        <TabsList className="grid w-full grid-cols-5" data-testid="tabs-list">
+        <TabsList className="grid w-full grid-cols-6" data-testid="tabs-list">
           <TabsTrigger value="overview" data-testid="tab-overview">
             <Eye className="w-4 h-4 mr-2" />
             Overview
+          </TabsTrigger>
+          <TabsTrigger value="correlations" data-testid="tab-correlations">
+            <Network className="w-4 h-4 mr-2" />
+            Correlations ({correlations.length})
           </TabsTrigger>
           <TabsTrigger value="evidence" data-testid="tab-evidence">
             <Layers className="w-4 h-4 mr-2" />
@@ -993,6 +1049,206 @@ export default function InvestigationDetailPage() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Correlations Tab */}
+        <TabsContent value="correlations" className="space-y-4">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-lg font-semibold">Cross-Analysis Correlations</h3>
+              <p className="text-sm text-muted-foreground">
+                Detect vehicles appearing across multiple analyses
+              </p>
+            </div>
+            <Button
+              onClick={() => runCorrelationMutation.mutate()}
+              disabled={runCorrelationMutation.isPending || !investigation?.analyses || investigation.analyses.length < 2}
+              data-testid="button-run-correlation"
+            >
+              <Zap className="w-4 h-4 mr-2" />
+              {runCorrelationMutation.isPending ? "Analyzing..." : "Run Correlation Analysis"}
+            </Button>
+          </div>
+
+          {!investigation?.analyses || investigation.analyses.length < 2 ? (
+            <Card>
+              <CardContent className="p-12 text-center">
+                <Network className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">At Least 2 Analyses Required</h3>
+                <p className="text-muted-foreground">
+                  Add at least 2 video analyses to this investigation to run correlation analysis.
+                </p>
+              </CardContent>
+            </Card>
+          ) : correlations.length === 0 ? (
+            <Card>
+              <CardContent className="p-12 text-center">
+                <Activity className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No Correlations Yet</h3>
+                <p className="text-muted-foreground mb-4">
+                  Click "Run Correlation Analysis" to detect vehicles appearing across multiple analyses.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {/* Summary Stats */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2">
+                      <Network className="w-5 h-5 text-blue-500" />
+                      <div>
+                        <p className="text-sm text-muted-foreground">Total Matches</p>
+                        <p className="text-2xl font-bold" data-testid="stat-total-correlations">{correlations.length}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2">
+                      <Car className="w-5 h-5 text-green-500" />
+                      <div>
+                        <p className="text-sm text-muted-foreground">Exact Plate Matches</p>
+                        <p className="text-2xl font-bold" data-testid="stat-exact-matches">
+                          {correlations.filter(c => c.matchType === 'exact_plate').length}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5 text-orange-500" />
+                      <div>
+                        <p className="text-sm text-muted-foreground">Threat Escalations</p>
+                        <p className="text-2xl font-bold" data-testid="stat-threat-escalations">
+                          {correlations.filter(c => c.threatEscalation).length}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5 text-red-500" />
+                      <div>
+                        <p className="text-sm text-muted-foreground">High Frequency</p>
+                        <p className="text-2xl font-bold" data-testid="stat-high-frequency">
+                          {correlations.filter(c => c.appearances >= 3).length}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Correlation List */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Detected Correlations</CardTitle>
+                  <CardDescription>Vehicles found across multiple analyses</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {correlations.map((correlation) => (
+                      <Card key={correlation.id} className="hover-elevate" data-testid={`correlation-card-${correlation.id}`}>
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 space-y-3">
+                              {/* Header */}
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {correlation.licensePlate && (
+                                  <Badge variant="default" className="text-base font-mono" data-testid="badge-plate">
+                                    {correlation.licensePlate}
+                                  </Badge>
+                                )}
+                                <Badge
+                                  variant={correlation.matchType === 'exact_plate' ? 'default' : 'secondary'}
+                                  data-testid="badge-match-type"
+                                >
+                                  {correlation.matchType.replace('_', ' ')}
+                                </Badge>
+                                {correlation.threatEscalation && (
+                                  <Badge variant="destructive" data-testid="badge-threat-escalation">
+                                    <TrendingUp className="w-3 h-3 mr-1" />
+                                    Escalating Threat
+                                  </Badge>
+                                )}
+                                <Badge variant="outline" data-testid="badge-appearances">
+                                  {correlation.appearances} appearances across {(correlation.analysisIds as string[]).length} analyses
+                                </Badge>
+                              </div>
+
+                              {/* Vehicle Description */}
+                              <p className="text-sm" data-testid="text-vehicle-description">
+                                <span className="font-medium">Vehicle:</span> {correlation.vehicleDescription}
+                              </p>
+
+                              {/* Details Grid */}
+                              <div className="grid grid-cols-2 gap-4 text-sm">
+                                {correlation.maxThreatLevel && (
+                                  <div>
+                                    <span className="text-muted-foreground">Max Threat:</span>{" "}
+                                    <Badge variant="outline" className="ml-1" data-testid="badge-max-threat">
+                                      {correlation.maxThreatLevel}
+                                    </Badge>
+                                  </div>
+                                )}
+                                {correlation.threatPattern && (
+                                  <div>
+                                    <span className="text-muted-foreground">Pattern:</span>{" "}
+                                    <span className="capitalize" data-testid="text-threat-pattern">{correlation.threatPattern}</span>
+                                  </div>
+                                )}
+                                {correlation.locations && correlation.locations.length > 0 && (
+                                  <div className="col-span-2">
+                                    <span className="text-muted-foreground">Locations:</span>{" "}
+                                    <span data-testid="text-locations">{correlation.locations.join(', ')}</span>
+                                  </div>
+                                )}
+                                {correlation.estimatedRoute && (
+                                  <div className="col-span-2">
+                                    <span className="text-muted-foreground">Route:</span>{" "}
+                                    <span data-testid="text-route">{correlation.estimatedRoute}</span>
+                                  </div>
+                                )}
+                                {correlation.timeSpan !== null && correlation.timeSpan !== undefined && (
+                                  <div>
+                                    <span className="text-muted-foreground">Time Span:</span>{" "}
+                                    <span data-testid="text-timespan">
+                                      {Math.floor(correlation.timeSpan / 3600)}h {Math.floor((correlation.timeSpan % 3600) / 60)}m
+                                    </span>
+                                  </div>
+                                )}
+                                <div>
+                                  <span className="text-muted-foreground">Confidence:</span>{" "}
+                                  <span data-testid="text-confidence">{(correlation.confidenceScore * 100).toFixed(0)}%</span>
+                                </div>
+                              </div>
+
+                              {/* Notes */}
+                              {correlation.correlationNotes && (
+                                <div className="p-3 bg-muted rounded-lg">
+                                  <p className="text-sm" data-testid="text-notes">{correlation.correlationNotes}</p>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
         </TabsContent>
 
         {/* Evidence Tab */}
