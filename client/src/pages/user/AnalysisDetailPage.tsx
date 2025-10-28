@@ -207,16 +207,9 @@ export default function AnalysisDetailPage() {
     return [...versionHistory].sort((a, b) => (a.analysisVersion || 1) - (b.analysisVersion || 1));
   }, [versionHistory]);
 
-  // Pre-populate community share dialog with existing data
-  const handleOpenCommunityShareDialog = () => {
-    if (analysis?.sharedToCommunity && analysis.communityShareTitle) {
-      setCommunityShareTitle(analysis.communityShareTitle || "");
-      setCommunityShareDescription(analysis.communityShareDescription || "");
-    } else {
-      setCommunityShareTitle("");
-      setCommunityShareDescription("");
-    }
-    setCommunityShareDialogOpen(true);
+  // Navigate to the granular sharing page
+  const handleNavigateToSharePage = () => {
+    setLocation(`/analyses/${id}/share`);
   };
 
   // Create analyst review request mutation
@@ -543,7 +536,7 @@ export default function AnalysisDetailPage() {
                 )}
                 {analysis.isFinalized && !analysis.sharedToCommunity && (
                   <Button
-                    onClick={handleOpenCommunityShareDialog}
+                    onClick={handleNavigateToSharePage}
                     variant="default"
                     className="gap-2"
                     data-testid="button-share-community"
@@ -554,7 +547,7 @@ export default function AnalysisDetailPage() {
                 )}
                 {analysis.isFinalized && analysis.sharedToCommunity && (
                   <Button
-                    onClick={handleOpenCommunityShareDialog}
+                    onClick={handleNavigateToSharePage}
                     variant="outline"
                     className="gap-2"
                     data-testid="button-edit-community-share"
@@ -1224,7 +1217,7 @@ export default function AnalysisDetailPage() {
                       </Alert>
                       <div className="flex gap-2">
                         <Button 
-                          onClick={handleOpenCommunityShareDialog} 
+                          onClick={handleNavigateToSharePage} 
                           variant="outline"
                           className="flex-1 gap-2"
                           data-testid="button-edit-community-share"
@@ -1250,7 +1243,7 @@ export default function AnalysisDetailPage() {
                         Share your finalized analysis with the community to help others learn from your findings and contribute to collective threat intelligence.
                       </p>
                       <Button 
-                        onClick={handleOpenCommunityShareDialog}
+                        onClick={handleNavigateToSharePage}
                         className="w-full gap-2"
                         data-testid="button-share-to-community"
                       >

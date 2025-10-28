@@ -334,7 +334,9 @@ export interface IStorage {
   updateCommunityMetrics(metrics: Partial<InsertCommunityMetrics>): Promise<void>;
 
   // Community Sharing
-  shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string): Promise<CommunityAnalysisShare>;
+  shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string, shareOptions?: any): Promise<CommunityAnalysisShare>;
+  getCommunityAnalysisShare(analysisId: string): Promise<CommunityAnalysisShare | undefined>;
+  updateCommunityAnalysisShare(analysisId: string, title?: string, description?: string, shareOptions?: any): Promise<CommunityAnalysisShare>;
   unshareAnalysisFromCommunity(analysisId: string): Promise<void>;
   getCommunityAnalyses(options: { search?: string; sort?: string; featured?: boolean; excludeUserId?: string }): Promise<(CommunityAnalysisShare & { analysis: AnalysisWithVehicles; sharedByUser: User })[]>;
   getCommunityAnalysisDetails(analysisId: string): Promise<(CommunityAnalysisShare & { analysis: AnalysisWithVehicles; sharedByUser: User }) | undefined>;
@@ -2010,25 +2012,67 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Community Sharing
-  async shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string): Promise<CommunityAnalysisShare> {
-    // Update analysis to mark as shared
+  async shareAnalysisToCommunity(analysisId: string, userId: string, title?: string, description?: string, shareOptions?: any): Promise<CommunityAnalysisShare> {
+    // Update analysis to mark as shared - build update object conditionally
+    const analysisUpdate: any = {
+      sharedToCommunity: true,
+    };
+    if (title !== undefined) analysisUpdate.communityShareTitle = title;
+    if (description !== undefined) analysisUpdate.communityShareDescription = description;
+    
     await db
       .update(videoAnalyses)
-      .set({
-        sharedToCommunity: true,
-        communityShareTitle: title,
-        communityShareDescription: description,
-      })
+      .set(analysisUpdate)
       .where(eq(videoAnalyses.id, analysisId));
 
-    // Create community share record
+    // Create or update community share record
     const [share] = await db
       .insert(communityAnalysisShares)
       .values({
         analysisId,
         sharedBy: userId,
+        shareOptions: shareOptions,
+      })
+      .onConflictDoUpdate({
+        target: communityAnalysisShares.analysisId,
+        set: {
+          shareOptions: shareOptions,
+        },
       })
       .returning();
+    return share;
+  }
+
+  async getCommunityAnalysisShare(analysisId: string): Promise<CommunityAnalysisShare | undefined> {
+    const [share] = await db
+      .select()
+      .from(communityAnalysisShares)
+      .where(eq(communityAnalysisShares.analysisId, analysisId));
+    return share;
+  }
+
+  async updateCommunityAnalysisShare(analysisId: string, title?: string, description?: string, shareOptions?: any): Promise<CommunityAnalysisShare> {
+    // Update analysis fields - build update object conditionally
+    const analysisUpdate: any = {};
+    if (title !== undefined) analysisUpdate.communityShareTitle = title;
+    if (description !== undefined) analysisUpdate.communityShareDescription = description;
+    
+    if (Object.keys(analysisUpdate).length > 0) {
+      await db
+        .update(videoAnalyses)
+        .set(analysisUpdate)
+        .where(eq(videoAnalyses.id, analysisId));
+    }
+
+    // Update community share record
+    const [share] = await db
+      .update(communityAnalysisShares)
+      .set({
+        shareOptions: shareOptions,
+      })
+      .where(eq(communityAnalysisShares.analysisId, analysisId))
+      .returning();
+    
     return share;
   }
 
@@ -2099,14 +2143,107 @@ export class DatabaseStorage implements IStorage {
 
     if (!result) return undefined;
 
-    const vehicles = await this.getVehiclesByAnalysisId(analysisId);
+    // Get shareOptions to determine what data to include
+    const shareOptions = result.community_analysis_shares!.shareOptions as any || {
+      shareVehicleDetections: true,
+      shareThreatAssessment: true,
+      shareLicensePlates: true,
+      shareRouteContext: true,
+      shareAIAnalysis: true,
+      shareMetadataTags: true,
+      shareAnalystReviews: false,
+      shareVideoPreview: false,
+    };
+
+    // Get vehicles if vehicle detections are shared
+    let vehicles: any[] = [];
+    if (shareOptions.shareVehicleDetections) {
+      vehicles = await this.getVehiclesByAnalysisId(analysisId);
+      
+      // If license plates shouldn't be shared, remove them from vehicles
+      if (!shareOptions.shareLicensePlates) {
+        vehicles = vehicles.map((v: any) => ({
+          ...v,
+          licensePlate: null,
+          plateConfidence: null,
+          licensePlates: [],
+        }));
+      }
+    }
+
+    // Build filtered analysis object
+    const analysis: any = result.video_analyses!;
+    const filteredAnalysis: any = {
+      id: analysis.id,
+      filename: analysis.filename,
+      userId: analysis.userId,
+      uploadedAt: analysis.uploadedAt,
+      completedAt: analysis.completedAt,
+      status: analysis.status,
+      sharedToCommunity: analysis.sharedToCommunity,
+      communityShareTitle: analysis.communityShareTitle,
+      communityShareDescription: analysis.communityShareDescription,
+      isFinalized: analysis.isFinalized,
+      vehicles,
+    };
+
+    // Conditionally include data based on shareOptions
+    if (shareOptions.shareThreatAssessment) {
+      filteredAnalysis.overallThreatLevel = analysis.overallThreatLevel;
+      filteredAnalysis.keyFindings = analysis.keyFindings;
+      filteredAnalysis.recommendations = analysis.recommendations;
+      filteredAnalysis.detectedThreats = analysis.detectedThreats;
+    } else {
+      filteredAnalysis.overallThreatLevel = null;
+      filteredAnalysis.keyFindings = null;
+      filteredAnalysis.recommendations = null;
+      filteredAnalysis.detectedThreats = null;
+    }
+
+    if (shareOptions.shareRouteContext) {
+      filteredAnalysis.geolocation = analysis.geolocation;
+      filteredAnalysis.recordingDateTime = analysis.recordingDateTime;
+      filteredAnalysis.cameraSource = analysis.cameraSource;
+      filteredAnalysis.weatherConditions = analysis.weatherConditions;
+      filteredAnalysis.trafficConditions = analysis.trafficConditions;
+      filteredAnalysis.locationDescription = analysis.locationDescription;
+      filteredAnalysis.contextNotes = analysis.contextNotes;
+    } else {
+      filteredAnalysis.geolocation = null;
+      filteredAnalysis.recordingDateTime = null;
+      filteredAnalysis.cameraSource = null;
+      filteredAnalysis.weatherConditions = null;
+      filteredAnalysis.trafficConditions = null;
+      filteredAnalysis.locationDescription = null;
+      filteredAnalysis.contextNotes = null;
+    }
+
+    if (shareOptions.shareAIAnalysis) {
+      filteredAnalysis.aiAnalysisReport = analysis.aiAnalysisReport;
+      filteredAnalysis.detectedPatterns = analysis.detectedPatterns;
+    } else {
+      filteredAnalysis.aiAnalysisReport = null;
+      filteredAnalysis.detectedPatterns = null;
+    }
+
+    if (shareOptions.shareMetadataTags) {
+      filteredAnalysis.customTags = analysis.customTags;
+    } else {
+      filteredAnalysis.customTags = null;
+    }
+
+    if (shareOptions.shareVideoPreview) {
+      filteredAnalysis.videoUrl = analysis.videoUrl;
+    } else {
+      filteredAnalysis.videoUrl = null;
+    }
+
+    // Note: shareAnalystReviews filtering would need to be handled in separate query
+    // as analyst reviews are in a different table
 
     return {
       ...result.community_analysis_shares!,
-      analysis: {
-        ...result.video_analyses!,
-        vehicles,
-      } as AnalysisWithVehicles,
+      analysis: filteredAnalysis as AnalysisWithVehicles,
       sharedByUser: result.users!,
     };
   }

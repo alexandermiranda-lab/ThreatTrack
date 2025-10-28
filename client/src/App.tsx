@@ -18,6 +18,7 @@ import AnalystDashboard from "@/pages/AnalystDashboard";
 import UploadPage from "@/pages/user/UploadPage";
 import AnalysesPage from "@/pages/user/AnalysesPage";
 import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
+import AnalysisSharePage from "@/pages/user/AnalysisSharePage";
 import ThreatsPage from "@/pages/user/ThreatsPage";
 import CommunityHub from "@/pages/user/CommunityHub";
 import CommunitySettingsPage from "@/pages/user/CommunitySettingsPage";
@@ -26,6 +27,7 @@ import CommunityPortalPage from "@/pages/user/CommunityPortalPage";
 import PublicCommunityPortal from "@/pages/public/PublicCommunityPortal";
 import InvestigationsPage from "@/pages/user/InvestigationsPage";
 import InvestigationDetailPage from "@/pages/user/InvestigationDetailPage";
+import InvestigationSharePage from "@/pages/user/InvestigationSharePage";
 import SubscriptionPage from "@/pages/user/SubscriptionPage";
 import SettingsPage from "@/pages/user/SettingsPage";
 import SecureSharesPage from "@/pages/user/SecureSharesPage";
@@ -73,6 +75,9 @@ function Router() {
       <Route path="/analyses">
         <UserLayout><AnalysesPage /></UserLayout>
       </Route>
+      <Route path="/analyses/:id/share">
+        <UserLayout><AnalysisSharePage /></UserLayout>
+      </Route>
       <Route path="/analyses/:id">
         <UserLayout><AnalysisDetailPage /></UserLayout>
       </Route>
@@ -110,6 +115,9 @@ function Router() {
       <Route path="/community/portal" component={PublicCommunityPortal} />
       <Route path="/user/investigations">
         <UserLayout><InvestigationsPage /></UserLayout>
+      </Route>
+      <Route path="/user/investigations/:id/share">
+        <UserLayout><InvestigationSharePage /></UserLayout>
       </Route>
       <Route path="/user/investigations/:id">
         <UserLayout><InvestigationDetailPage /></UserLayout>

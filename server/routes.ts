@@ -2728,6 +2728,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const shareSchema = z.object({
         title: z.string().min(1).max(200).optional(),
         description: z.string().max(2000).optional(),
+        shareOptions: z.object({
+          shareVehicleDetections: z.boolean(),
+          shareThreatAssessment: z.boolean(),
+          shareLicensePlates: z.boolean(),
+          shareRouteContext: z.boolean(),
+          shareAIAnalysis: z.boolean(),
+          shareMetadataTags: z.boolean(),
+          shareAnalystReviews: z.boolean(),
+          shareVideoPreview: z.boolean(),
+        }).optional(),
       });
       
       const validation = shareSchema.safeParse(req.body);
@@ -2735,7 +2745,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid request data", details: validation.error });
       }
       
-      const { title, description } = validation.data;
+      const { title, description, shareOptions } = validation.data;
 
       // Get current user ID
       let currentUserId: string;
@@ -2761,11 +2771,141 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Only finalized analyses can be shared to community" });
       }
 
-      const share = await storage.shareAnalysisToCommunity(analysisId, currentUserId, title, description);
+      // Ensure shareOptions has defaults
+      const finalShareOptions = shareOptions || {
+        shareVehicleDetections: true,
+        shareThreatAssessment: true,
+        shareLicensePlates: true,
+        shareRouteContext: true,
+        shareAIAnalysis: true,
+        shareMetadataTags: true,
+        shareAnalystReviews: false,
+        shareVideoPreview: false,
+      };
+
+      const share = await storage.shareAnalysisToCommunity(analysisId, currentUserId, title, description, finalShareOptions);
       res.status(201).json(share);
     } catch (error) {
       console.error("Error sharing analysis:", error);
       res.status(500).json({ error: "Failed to share analysis" });
+    }
+  });
+
+  // Get analysis share status (for owner to check current configuration)
+  app.get("/api/community/share/:analysisId/status", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const share = await storage.getCommunityAnalysisShare(analysisId);
+      if (!share) {
+        return res.json({ exists: false });
+      }
+
+      res.json({
+        exists: true,
+        title: analysis.communityShareTitle,
+        description: analysis.communityShareDescription,
+        shareOptions: share.shareOptions || {
+          shareVehicleDetections: true,
+          shareThreatAssessment: true,
+          shareLicensePlates: true,
+          shareRouteContext: true,
+          shareAIAnalysis: true,
+          shareMetadataTags: true,
+          shareAnalystReviews: false,
+          shareVideoPreview: false,
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching share status:", error);
+      res.status(500).json({ error: "Failed to fetch share status" });
+    }
+  });
+
+  // Update analysis community share
+  app.put("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { analysisId } = req.params;
+      
+      // Validate request body
+      const shareSchema = z.object({
+        title: z.string().min(1).max(200).optional(),
+        description: z.string().max(2000).optional(),
+        shareOptions: z.object({
+          shareVehicleDetections: z.boolean(),
+          shareThreatAssessment: z.boolean(),
+          shareLicensePlates: z.boolean(),
+          shareRouteContext: z.boolean(),
+          shareAIAnalysis: z.boolean(),
+          shareMetadataTags: z.boolean(),
+          shareAnalystReviews: z.boolean(),
+          shareVideoPreview: z.boolean(),
+        }).optional(),
+      });
+      
+      const validation = shareSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request data", details: validation.error });
+      }
+      
+      const { title, description, shareOptions } = validation.data;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify analysis exists and user owns it
+      const analysis = await storage.getVideoAnalysis(analysisId);
+      if (!analysis) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      if (analysis.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Get existing share to merge with defaults if shareOptions not provided
+      const existingShare = await storage.getCommunityAnalysisShare(analysisId);
+      const finalShareOptions = shareOptions || (existingShare?.shareOptions as any) || {
+        shareVehicleDetections: true,
+        shareThreatAssessment: true,
+        shareLicensePlates: true,
+        shareRouteContext: true,
+        shareAIAnalysis: true,
+        shareMetadataTags: true,
+        shareAnalystReviews: false,
+        shareVideoPreview: false,
+      };
+
+      const share = await storage.updateCommunityAnalysisShare(analysisId, title, description, finalShareOptions);
+      res.json(share);
+    } catch (error) {
+      console.error("Error updating share:", error);
+      res.status(500).json({ error: "Failed to update share" });
     }
   });
 

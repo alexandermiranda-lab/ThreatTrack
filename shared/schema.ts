@@ -394,6 +394,19 @@ export const communityAnalysisShares = pgTable("community_analysis_shares", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   analysisId: varchar("analysis_id").notNull().unique().references(() => videoAnalyses.id, { onDelete: 'cascade' }),
   sharedBy: varchar("shared_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // Granular sharing options - what parts of the analysis to share
+  shareOptions: jsonb("share_options").default(sql`'{
+    "shareVehicleDetections": true,
+    "shareThreatAssessment": true,
+    "shareLicensePlates": true,
+    "shareRouteContext": true,
+    "shareAIAnalysis": true,
+    "shareMetadataTags": true,
+    "shareAnalystReviews": false,
+    "shareVideoPreview": false
+  }'::jsonb`),
+  title: text("title"), // optional custom title for community share
+  description: text("description"), // optional description for community share
   viewCount: integer("view_count").notNull().default(0),
   referenceCount: integer("reference_count").notNull().default(0), // how many times data was pulled
   upvotes: integer("upvotes").notNull().default(0), // community upvotes
@@ -560,6 +573,34 @@ export const investigations = pgTable("investigations", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   closedAt: timestamp("closed_at"),
+});
+
+// Community investigation shares - tracks community engagement for shared investigations
+export const communityInvestigationShares = pgTable("community_investigation_shares", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  investigationId: varchar("investigation_id").notNull().unique().references(() => investigations.id, { onDelete: 'cascade' }),
+  sharedBy: varchar("shared_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // Granular sharing options - what parts of the investigation to share
+  shareOptions: jsonb("share_options").default(sql`'{
+    "shareInvestigationDetails": true,
+    "shareAssociatedAnalyses": true,
+    "shareCorrelations": true,
+    "shareCustomThreats": true,
+    "shareTimeline": true,
+    "shareEvidence": false,
+    "shareFindings": false,
+    "shareNotes": false
+  }'::jsonb`),
+  title: text("title"), // optional custom title for community share
+  description: text("description"), // optional description for community share
+  viewCount: integer("view_count").notNull().default(0),
+  referenceCount: integer("reference_count").notNull().default(0),
+  upvotes: integer("upvotes").notNull().default(0),
+  downvotes: integer("downvotes").notNull().default(0),
+  isFeatured: boolean("is_featured").notNull().default(false),
+  featuredAt: timestamp("featured_at"),
+  sharedAt: timestamp("shared_at").notNull().defaultNow(),
+  lastViewedAt: timestamp("last_viewed_at"),
 });
 
 // Investigation Analyses - many-to-many relationship between investigations and video analyses
