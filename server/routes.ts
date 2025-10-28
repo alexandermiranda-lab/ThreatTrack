@@ -3322,7 +3322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================================
 
   // Create new analysis version (re-analyze)
-  app.post("/api/analyses/:id/reanalyze", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/analyses/:id/reanalyze", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
       const { id: parentAnalysisId } = req.params;
 
@@ -3394,7 +3394,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Finalize analysis
-  app.post("/api/analyses/:id/finalize", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/analyses/:id/finalize", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
       const { id } = req.params;
 
@@ -4602,7 +4602,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Upload video file directly and create analysis
-  app.post("/api/video-upload", upload.single('video'), isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/video-upload", upload.single('video'), isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
@@ -4731,7 +4731,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Regenerate AI analysis report for an existing analysis
-  app.post("/api/video-analyses/:id/regenerate-ai-report", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/video-analyses/:id/regenerate-ai-report", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
       const { id } = req.params;
       const userId = req.user.id || req.user.claims?.sub;
@@ -4773,7 +4773,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate PDF report for a video analysis
-  app.get("/api/video-analyses/:id/report", isAuthenticatedCombined, async (req: any, res) => {
+  app.get("/api/video-analyses/:id/report", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
       const analysis = await storage.getVideoAnalysisWithVehicles(req.params.id);
       

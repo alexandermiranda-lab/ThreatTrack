@@ -20,6 +20,13 @@ Core features include video upload (MP4, AVI, MOV, MKV, WebM, up to 750MB), inte
 
 Commercial SaaS features encompass user authentication (Replit Auth and local auth), role-based access control (Super Admin, Administrator, Threat Analyst, User), subscription management with tiered pricing (Starter, Professional, Enterprise) and usage-based video limits, and premium feature flags. The system supports trial-specific features with automatic transition to base subscription features upon trial expiration. Enterprise security includes TOTP-based 2FA with backup codes, secure password management, and secure file sharing with OTP protection and AES-256-GCM encryption.
 
+The platform implements a **Two-Tier Account System** with community-only and full accounts:
+- **Community Accounts**: Free accounts (`accountType: 'community'`) created via `/register-community` with access to community features only (portal, posts, discussions). No subscription required. Community membership auto-approved on registration.
+- **Full Accounts**: Paid accounts (`accountType: 'full'`) with active subscriptions, providing access to all video analysis features plus community features.
+- **Account Upgrade**: Community users can seamlessly upgrade to full accounts via `/api/account/upgrade` endpoint, preserving all community data (memberships, posts, comments).
+- **Access Control**: `requireFullAccount` middleware applied to all video analysis endpoints (`/api/video-validate`, `/api/video-upload`, `/api/video-analyses/:id/regenerate-ai-report`, `/api/video-analyses/:id/report`, `/api/analyses/:id/reanalyze`, `/api/analyses/:id/finalize`) to block community accounts.
+- **Registration Flow**: Public landing page (`/`) offers two paths: "Join Community" (free) and "Start Free Trial" (paid plans).
+
 ### System Design Choices
 The database schema includes tables for users, subscription plans, video analyses, detected vehicles, license plates, secure file shares, and user preferences. API endpoints are categorized for public access, authenticated users, security, file sharing, video metadata, user preferences, video streaming, vehicle labeling, admin functions, and threat management. Authentication leverages Replit Auth (OpenID Connect) for session-based login.
 
