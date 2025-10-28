@@ -743,6 +743,210 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // PASSWORD RESET ROUTES
+  // ============================================================================
+
+  // Admin: Reset user password (generate temporary password)
+  app.post("/api/admin/users/:userId/reset-password", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
+    try {
+      const { userId } = req.params;
+      const adminId = req.user.id || req.user.claims?.sub;
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Generate a temporary password (8-16 random characters)
+      const crypto = await import('crypto');
+      const tempPassword = crypto.randomBytes(12).toString('base64').slice(0, 16);
+
+      // Hash the temporary password
+      const bcrypt = await import('bcryptjs');
+      const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+      // Update user's password
+      await storage.updateUser(userId, { passwordHash: hashedPassword });
+
+      // Log the activity
+      await logActivity({
+        userId: adminId,
+        action: "user.password_reset_by_admin",
+        entityType: "user",
+        entityId: userId,
+        changes: {
+          before: { hasPassword: !!user.passwordHash },
+          after: { hasPassword: true, temporaryPassword: true }
+        },
+        req,
+      });
+
+      res.json({ 
+        message: "Password reset successfully",
+        temporaryPassword: tempPassword,
+        email: user.email
+      });
+    } catch (error) {
+      console.error("Error resetting user password:", error);
+      res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
+  // User: Request password reset (public endpoint)
+  app.post("/api/auth/request-password-reset", async (req, res) => {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      // Find user by email
+      const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+      // Always return success to prevent email enumeration
+      if (!user) {
+        return res.json({ message: "If an account exists with this email, a password reset link has been sent" });
+      }
+
+      // Generate secure token
+      const crypto = await import('crypto');
+      const token = crypto.randomBytes(32).toString('hex');
+
+      // Create reset token (expires in 1 hour)
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 1);
+
+      await storage.createPasswordResetToken({
+        userId: user.id,
+        token,
+        expiresAt,
+        used: false,
+      });
+
+      // Log the activity
+      await logActivity({
+        userId: user.id,
+        action: "user.password_reset_requested",
+        entityType: "user",
+        entityId: user.id,
+        changes: null,
+        req,
+      });
+
+      // In a real application, you would send an email here
+      // For now, we'll return the token in the response (development only)
+      // TODO: Integrate email service to send reset link
+      
+      res.json({ 
+        message: "If an account exists with this email, a password reset link has been sent",
+        // DEVELOPMENT ONLY - Remove in production
+        resetToken: token,
+        resetUrl: `/reset-password?token=${token}`
+      });
+    } catch (error) {
+      console.error("Error requesting password reset:", error);
+      res.status(500).json({ error: "Failed to process password reset request" });
+    }
+  });
+
+  // User: Validate reset token
+  app.get("/api/auth/validate-reset-token/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+
+      const resetToken = await storage.getPasswordResetToken(token);
+
+      if (!resetToken) {
+        return res.status(404).json({ error: "Invalid or expired reset token" });
+      }
+
+      if (resetToken.used) {
+        return res.status(400).json({ error: "This reset token has already been used" });
+      }
+
+      if (new Date() > resetToken.expiresAt) {
+        return res.status(400).json({ error: "This reset token has expired" });
+      }
+
+      const user = await storage.getUser(resetToken.userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      res.json({ 
+        valid: true,
+        email: user.email
+      });
+    } catch (error) {
+      console.error("Error validating reset token:", error);
+      res.status(500).json({ error: "Failed to validate reset token" });
+    }
+  });
+
+  // User: Reset password with token
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { token, newPassword } = req.body;
+
+      if (!token || !newPassword) {
+        return res.status(400).json({ error: "Token and new password are required" });
+      }
+
+      if (newPassword.length < 8) {
+        return res.status(400).json({ error: "Password must be at least 8 characters" });
+      }
+
+      const resetToken = await storage.getPasswordResetToken(token);
+
+      if (!resetToken) {
+        return res.status(404).json({ error: "Invalid or expired reset token" });
+      }
+
+      if (resetToken.used) {
+        return res.status(400).json({ error: "This reset token has already been used" });
+      }
+
+      if (new Date() > resetToken.expiresAt) {
+        return res.status(400).json({ error: "This reset token has expired" });
+      }
+
+      const user = await storage.getUser(resetToken.userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Hash new password
+      const bcrypt = await import('bcryptjs');
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+      // Update password
+      await storage.updateUser(user.id, { passwordHash: hashedPassword });
+
+      // Mark token as used
+      await storage.markPasswordResetTokenAsUsed(token);
+
+      // Log the activity
+      await logActivity({
+        userId: user.id,
+        action: "user.password_reset_completed",
+        entityType: "user",
+        entityId: user.id,
+        changes: {
+          before: { hasPassword: !!user.passwordHash },
+          after: { hasPassword: true }
+        },
+        req,
+      });
+
+      res.json({ message: "Password reset successfully" });
+    } catch (error) {
+      console.error("Error resetting password:", error);
+      res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
+  // ============================================================================
   // SECURE FILE SHARING ROUTES
   // ============================================================================
 
