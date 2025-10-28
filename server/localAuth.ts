@@ -329,9 +329,8 @@ export function setupLocalAuth(app: Express) {
         userId: newUser.id,
         status: "approved",
         role: "observer",
-        requestedAt: now,
         joinedAt: now,
-        lastConsentAt: now,
+        isActive: true,
       });
 
       // Log the user in immediately

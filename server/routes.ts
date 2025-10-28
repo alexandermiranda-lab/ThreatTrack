@@ -208,6 +208,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   };
 
+  // Full account check middleware - restricts community accounts from video analysis features
+  const requireFullAccount = async (req: any, res: any, next: any) => {
+    try {
+      // Get user ID
+      let userId: string | undefined;
+      if (req.user?.claims?.sub) {
+        userId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        userId = req.user.id;
+      }
+
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Get user from database
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Check if account type is 'full'
+      if (user.accountType === 'community') {
+        return res.status(403).json({ 
+          error: "This feature requires a full account. Please upgrade your plan to access video analysis features.",
+          requiresUpgrade: true,
+          accountType: 'community'
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("Error checking account type:", error);
+      res.status(500).json({ error: "Failed to verify account type" });
+    }
+  };
+
   // ============================================================================
   // SUBSCRIPTION PLAN ROUTES (Public)
   // ============================================================================
@@ -234,6 +272,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching subscription plan:", error);
       res.status(500).json({ error: "Failed to fetch subscription plan" });
+    }
+  });
+
+  // Upgrade community account to full account with subscription
+  app.post("/api/account/upgrade", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const { planId } = req.body;
+
+      if (!planId) {
+        return res.status(400).json({ error: "Plan ID is required" });
+      }
+
+      // Get user
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Check if already a full account
+      if (user.accountType === 'full') {
+        return res.status(400).json({ error: "Account is already a full account" });
+      }
+
+      // Get plan
+      const { subscriptionPlans, userSubscriptions, videoUsage } = await import("@shared/schema");
+      const [plan] = await db
+        .select()
+        .from(subscriptionPlans)
+        .where(eq(subscriptionPlans.id, planId))
+        .limit(1);
+
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+
+      // Update user account type to 'full'
+      await db
+        .update(users)
+        .set({ accountType: 'full' })
+        .where(eq(users.id, userId));
+
+      // Create subscription
+      const now = new Date();
+      const periodEnd = new Date(now);
+      let trialEndsAt = null;
+      let isTrialActive = false;
+      let trialFeaturesApplied = null;
+
+      if (plan.trialDays && plan.trialDays > 0) {
+        trialEndsAt = new Date(now);
+        trialEndsAt.setDate(trialEndsAt.getDate() + plan.trialDays);
+        isTrialActive = true;
+        trialFeaturesApplied = plan.trialFeatures || null;
+        periodEnd.setDate(periodEnd.getDate() + plan.trialDays);
+      } else {
+        periodEnd.setMonth(periodEnd.getMonth() + 1);
+      }
+
+      await db.insert(userSubscriptions).values({
+        userId: userId,
+        planId: plan.id,
+        status: "active",
+        billingCycle: "monthly",
+        currentPeriodStart: now,
+        currentPeriodEnd: periodEnd,
+        cancelAtPeriodEnd: false,
+        trialEndsAt,
+        isTrialActive,
+        trialFeaturesApplied,
+      });
+
+      // Initialize video usage tracking
+      await db.insert(videoUsage).values({
+        userId: userId,
+        periodStart: now,
+        periodEnd: periodEnd,
+        videoCount: 0,
+      });
+
+      res.json({ 
+        message: "Account upgraded successfully",
+        accountType: "full",
+        plan: {
+          id: plan.id,
+          name: plan.name,
+          displayName: plan.displayName,
+        }
+      });
+    } catch (error) {
+      console.error("Error upgrading account:", error);
+      res.status(500).json({ error: "Failed to upgrade account" });
     }
   });
 
@@ -4398,7 +4528,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Validate video and detect codec before processing
-  app.post("/api/video-validate", upload.single('video'), isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/video-validate", upload.single('video'), isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
