@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import logoUrl from "@assets/generated_images/DIA-inspired_counter-surveillance_logo_5d9992d9.png";
+import logoUrl from "@assets/generated_images/Intelligence_eagle_logo_transparent_461f3fb1.png";
 
 export function Header() {
   const { isAuthenticated } = useAuth();
