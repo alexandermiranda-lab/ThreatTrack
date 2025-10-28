@@ -1,6 +1,5 @@
 import { Link } from "wouter";
 import { Shield, Mail, Phone, MapPin } from "lucide-react";
-import logoUrl from "@assets/generated_images/DIA-inspired_counter-surveillance_logo_5d9992d9.png";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -12,7 +11,9 @@ export function Footer() {
           {/* Brand Column */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <img src={logoUrl} alt="VehicleThreat Intelligence" className="h-10 w-10" />
+              <div className="h-10 w-10 flex items-center justify-center">
+                <Shield className="h-8 w-8 text-foreground" strokeWidth={1.5} />
+              </div>
               <div className="flex flex-col">
                 <span className="font-bold text-base">VehicleThreat</span>
                 <span className="text-xs text-muted-foreground">Intelligence Platform</span>
