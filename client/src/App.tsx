@@ -13,6 +13,8 @@ import Contact from "@/pages/contact";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import RegisterCommunity from "@/pages/RegisterCommunity";
+import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
+import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import PublicLanding from "@/pages/PublicLanding";
 import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin";
@@ -48,6 +50,8 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/register/community" component={RegisterCommunity} />
+      <Route path="/forgot-password" component={ForgotPasswordPage} />
+      <Route path="/reset-password/:token" component={ResetPasswordPage} />
       <Route path="/features" component={Features} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
