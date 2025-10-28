@@ -2832,6 +2832,334 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================================
+  // COMMUNITY INVESTIGATION SHARING ROUTES
+  // ============================================================================
+
+  // Share investigation to community
+  app.post("/api/community/investigations/share/:investigationId", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
+    try {
+      const { investigationId } = req.params;
+      
+      // Validate request body
+      const shareSchema = z.object({
+        title: z.string().min(1).max(200).optional(),
+        description: z.string().max(2000).optional(),
+        shareOptions: z.object({
+          shareInvestigationDetails: z.boolean().optional(),
+          shareAssociatedAnalyses: z.boolean().optional(),
+          shareCorrelations: z.boolean().optional(),
+          shareCustomThreats: z.boolean().optional(),
+          shareTimeline: z.boolean().optional(),
+          shareEvidence: z.boolean().optional(),
+          shareFindings: z.boolean().optional(),
+          shareNotes: z.boolean().optional(),
+        }).optional(),
+      });
+      
+      const validation = shareSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request data", details: validation.error });
+      }
+      
+      const { title, description, shareOptions } = validation.data;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Check if investigation is closed
+      if (investigation.status !== 'closed') {
+        return res.status(400).json({ error: "Only closed investigations can be shared to community" });
+      }
+
+      // Ensure shareOptions has defaults
+      const finalShareOptions = shareOptions || {
+        shareInvestigationDetails: true,
+        shareAssociatedAnalyses: true,
+        shareCorrelations: true,
+        shareCustomThreats: true,
+        shareTimeline: true,
+        shareEvidence: false,
+        shareFindings: false,
+        shareNotes: false,
+      };
+
+      // Import schema and create share
+      const { communityInvestigationShares } = await import("@shared/schema");
+      
+      // Check if already shared
+      const existingShare = await db.query.communityInvestigationShares.findFirst({
+        where: eq(communityInvestigationShares.investigationId, investigationId),
+      });
+
+      if (existingShare) {
+        return res.status(400).json({ error: "Investigation is already shared to community. Use PUT to update." });
+      }
+
+      // Create share
+      const [share] = await db.insert(communityInvestigationShares).values({
+        investigationId,
+        sharedBy: currentUserId,
+        shareOptions: finalShareOptions,
+        title,
+        description,
+      }).returning();
+
+      res.status(201).json(share);
+    } catch (error) {
+      console.error("Error sharing investigation:", error);
+      res.status(500).json({ error: "Failed to share investigation" });
+    }
+  });
+
+  // Get investigation share status
+  app.get("/api/community/investigations/share/:investigationId/status", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
+    try {
+      const { investigationId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const { communityInvestigationShares } = await import("@shared/schema");
+      const share = await db.query.communityInvestigationShares.findFirst({
+        where: eq(communityInvestigationShares.investigationId, investigationId),
+      });
+
+      if (!share) {
+        return res.json({ exists: false });
+      }
+
+      res.json({
+        exists: true,
+        title: share.title,
+        description: share.description,
+        shareOptions: share.shareOptions,
+        viewCount: share.viewCount,
+        upvotes: share.upvotes,
+        downvotes: share.downvotes,
+        sharedAt: share.sharedAt,
+      });
+    } catch (error) {
+      console.error("Error fetching share status:", error);
+      res.status(500).json({ error: "Failed to fetch share status" });
+    }
+  });
+
+  // Update investigation community share
+  app.put("/api/community/investigations/share/:investigationId", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
+    try {
+      const { investigationId } = req.params;
+      
+      const shareSchema = z.object({
+        title: z.string().min(1).max(200).optional(),
+        description: z.string().max(2000).optional(),
+        shareOptions: z.object({
+          shareInvestigationDetails: z.boolean().optional(),
+          shareAssociatedAnalyses: z.boolean().optional(),
+          shareCorrelations: z.boolean().optional(),
+          shareCustomThreats: z.boolean().optional(),
+          shareTimeline: z.boolean().optional(),
+          shareEvidence: z.boolean().optional(),
+          shareFindings: z.boolean().optional(),
+          shareNotes: z.boolean().optional(),
+        }).optional(),
+      });
+      
+      const validation = shareSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request data", details: validation.error });
+      }
+      
+      const { title, description, shareOptions } = validation.data;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const { communityInvestigationShares } = await import("@shared/schema");
+      const existingShare = await db.query.communityInvestigationShares.findFirst({
+        where: eq(communityInvestigationShares.investigationId, investigationId),
+      });
+
+      if (!existingShare) {
+        return res.status(404).json({ error: "Investigation is not shared to community. Use POST to create share." });
+      }
+
+      // Build update object
+      const updateData: any = {};
+      if (title !== undefined) updateData.title = title;
+      if (description !== undefined) updateData.description = description;
+      if (shareOptions !== undefined) updateData.shareOptions = shareOptions;
+
+      await db
+        .update(communityInvestigationShares)
+        .set(updateData)
+        .where(eq(communityInvestigationShares.investigationId, investigationId));
+
+      const updatedShare = await db.query.communityInvestigationShares.findFirst({
+        where: eq(communityInvestigationShares.investigationId, investigationId),
+      });
+
+      res.json(updatedShare);
+    } catch (error) {
+      console.error("Error updating investigation share:", error);
+      res.status(500).json({ error: "Failed to update investigation share" });
+    }
+  });
+
+  // Unshare investigation from community
+  app.delete("/api/community/investigations/share/:investigationId", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
+    try {
+      const { investigationId } = req.params;
+
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Verify investigation exists and user owns it
+      const investigation = await storage.getInvestigation(investigationId);
+      if (!investigation) {
+        return res.status(404).json({ error: "Investigation not found" });
+      }
+      if (investigation.userId !== currentUserId) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const { communityInvestigationShares } = await import("@shared/schema");
+      await db
+        .delete(communityInvestigationShares)
+        .where(eq(communityInvestigationShares.investigationId, investigationId));
+
+      res.json({ message: "Investigation unshared from community" });
+    } catch (error) {
+      console.error("Error unsharing investigation:", error);
+      res.status(500).json({ error: "Failed to unshare investigation" });
+    }
+  });
+
+  // Get all community shared investigations (browse)
+  app.get("/api/community/investigations", isAuthenticatedCombined, requireApprovedMembership, async (req, res) => {
+    try {
+      const { communityInvestigationShares, investigations, users: usersTable } = await import("@shared/schema");
+      
+      const sharedInvestigations = await db
+        .select({
+          share: communityInvestigationShares,
+          investigation: investigations,
+          sharedBy: {
+            id: usersTable.id,
+            firstName: usersTable.firstName,
+            lastName: usersTable.lastName,
+          },
+        })
+        .from(communityInvestigationShares)
+        .innerJoin(investigations, eq(communityInvestigationShares.investigationId, investigations.id))
+        .innerJoin(usersTable, eq(communityInvestigationShares.sharedBy, usersTable.id))
+        .orderBy(sql`${communityInvestigationShares.sharedAt} DESC`);
+
+      res.json(sharedInvestigations);
+    } catch (error) {
+      console.error("Error fetching community investigations:", error);
+      res.status(500).json({ error: "Failed to fetch community investigations" });
+    }
+  });
+
+  // Get specific community investigation details
+  app.get("/api/community/investigations/:id", isAuthenticatedCombined, requireApprovedMembership, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const { communityInvestigationShares, investigations, users: usersTable } = await import("@shared/schema");
+      
+      const result = await db
+        .select({
+          share: communityInvestigationShares,
+          investigation: investigations,
+          sharedBy: {
+            id: usersTable.id,
+            firstName: usersTable.firstName,
+            lastName: usersTable.lastName,
+          },
+        })
+        .from(communityInvestigationShares)
+        .innerJoin(investigations, eq(communityInvestigationShares.investigationId, investigations.id))
+        .innerJoin(usersTable, eq(communityInvestigationShares.sharedBy, usersTable.id))
+        .where(eq(investigations.id, id))
+        .limit(1);
+
+      if (result.length === 0) {
+        return res.status(404).json({ error: "Community investigation not found" });
+      }
+
+      // Track view
+      await db
+        .update(communityInvestigationShares)
+        .set({ 
+          viewCount: sql`${communityInvestigationShares.viewCount} + 1`,
+          lastViewedAt: new Date(),
+        })
+        .where(eq(communityInvestigationShares.investigationId, id));
+
+      res.json(result[0]);
+    } catch (error) {
+      console.error("Error fetching community investigation:", error);
+      res.status(500).json({ error: "Failed to fetch community investigation" });
+    }
+  });
+
+  // ============================================================================
   // COMMUNITY SHARING ROUTES
   // ============================================================================
 
