@@ -3334,18 +3334,21 @@ export class DatabaseStorage implements IStorage {
 
       const analysisIds = sharedAnalyses.map(s => s.analysisId);
 
-      // Count total vehicles from shared analyses
+      // Count total vehicles from shared analyses using inArray
       const vehiclesResult = await db
         .select({ count: sql<number>`count(*)` })
         .from(detectedVehicles)
-        .where(sql`${detectedVehicles.analysisId} = ANY(ARRAY[${sql.raw(analysisIds.map(() => '?').join(','))}])`);
+        .where(inArray(detectedVehicles.analysisId, analysisIds));
       
       // Count threats (vehicles with validation status indicating threats)
       const threatsResult = await db
         .select({ count: sql<number>`count(*)` })
         .from(detectedVehicles)
         .where(
-          sql`${detectedVehicles.analysisId} = ANY(ARRAY[${sql.raw(analysisIds.map(() => '?').join(','))}]) AND ${detectedVehicles.userValidationStatus} IN ('confirmed_threat', 'likely_threat')`
+          and(
+            inArray(detectedVehicles.analysisId, analysisIds),
+            inArray(detectedVehicles.userValidationStatus, ['confirmed_threat', 'likely_threat'])
+          )
         );
 
       return {

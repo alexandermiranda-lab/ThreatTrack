@@ -3550,10 +3550,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const membership = await storage.getCommunityMembership(currentUserId);
       if (!membership) {
-        return res.json({ status: 'not_member', membership: null });
+        return res.json({ isMember: false, status: 'not_member', membership: null });
       }
 
-      res.json({ status: membership.status, membership });
+      res.json({ 
+        isMember: true,
+        status: membership.status, 
+        membership 
+      });
     } catch (error) {
       console.error("Error fetching membership status:", error);
       res.status(500).json({ error: "Failed to fetch membership status" });

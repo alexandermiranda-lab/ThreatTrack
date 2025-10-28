@@ -10,7 +10,7 @@ type MembershipStatus = {
 };
 
 export function useCommunityAccess() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
 
   const { data: membership, isLoading, error } = useQuery<MembershipStatus>({
     queryKey: ['/api/community/membership/status']
@@ -18,12 +18,15 @@ export function useCommunityAccess() {
 
   useEffect(() => {
     if (!isLoading && membership) {
+      // Only redirect if we're not already on the join page
+      const isOnJoinPage = location.startsWith('/community/join');
+      
       // If not a member or membership is pending/denied, redirect to join page
-      if (!membership.isMember || membership.status !== 'approved') {
+      if (!isOnJoinPage && (!membership.isMember || membership.status !== 'approved')) {
         setLocation('/community/join');
       }
     }
-  }, [isLoading, membership, setLocation]);
+  }, [isLoading, membership, location, setLocation]);
 
   return {
     isLoading,
