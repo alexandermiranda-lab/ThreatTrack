@@ -19,6 +19,7 @@ import {
   threatRegistryAppearances,
   analystReviewRequests,
   userAnalysisShares,
+  passwordResetTokens,
   type User,
   type UpsertUser,
   type SubscriptionPlan,
@@ -131,9 +132,11 @@ import {
   auditLogs,
   type AuditLog,
   type InsertAuditLog,
+  type PasswordResetToken,
+  type InsertPasswordResetToken,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte, inArray, sql as drizzleSql, sql, or, asc, like } from "drizzle-orm";
+import { eq, desc, and, gte, lte, lt, inArray, sql as drizzleSql, sql, or, asc, like } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -3526,6 +3529,43 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .orderBy(desc(auditLogs.timestamp));
+  }
+
+  // Password Reset Token methods
+  async createPasswordResetToken(data: InsertPasswordResetToken): Promise<PasswordResetToken> {
+    const [token] = await db
+      .insert(passwordResetTokens)
+      .values(data)
+      .returning();
+    return token;
+  }
+
+  async getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined> {
+    const [result] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.token, token))
+      .limit(1);
+    return result;
+  }
+
+  async markPasswordResetTokenAsUsed(token: string): Promise<void> {
+    await db
+      .update(passwordResetTokens)
+      .set({ used: true, usedAt: new Date() })
+      .where(eq(passwordResetTokens.token, token));
+  }
+
+  async deletePasswordResetTokensForUser(userId: string): Promise<void> {
+    await db
+      .delete(passwordResetTokens)
+      .where(eq(passwordResetTokens.userId, userId));
+  }
+
+  async cleanupExpiredPasswordResetTokens(): Promise<void> {
+    await db
+      .delete(passwordResetTokens)
+      .where(lt(passwordResetTokens.expiresAt, new Date()));
   }
 }
 
