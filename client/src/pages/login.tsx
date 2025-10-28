@@ -119,7 +119,7 @@ export default function Login() {
             <p>
               Don't have an account?{" "}
               <button
-                onClick={() => setLocation("/register")}
+                onClick={() => setLocation("/pricing")}
                 type="button"
                 className="text-blue-600 hover:text-blue-700 hover:underline font-medium"
                 data-testid="link-register"
