@@ -23,12 +23,14 @@ import ActivityLogsPage from "@/pages/admin/ActivityLogsPage";
 import ReportsPage from "@/pages/admin/ReportsPage";
 import DatabasePage from "@/pages/admin/DatabasePage";
 import AdminDocumentationPage from "@/pages/admin/AdminDocumentationPage";
+import CommunityMembershipPage from "@/pages/admin/CommunityMembershipPage";
 
 const routeTitles: Record<string, { title: string; parent?: string }> = {
   "/admin": { title: "Dashboard" },
   "/admin/users": { title: "Users", parent: "User Management" },
   "/admin/subscriptions": { title: "Subscriptions", parent: "User Management" },
   "/admin/plans": { title: "Subscription Plans", parent: "User Management" },
+  "/admin/community-membership": { title: "Community Membership", parent: "Community" },
   "/admin/threat-types": { title: "Threat Types", parent: "Intelligence & Threats" },
   "/admin/threat-tuning": { title: "Threat Tuning", parent: "Intelligence & Threats" },
   "/admin/features": { title: "Intelligence Features", parent: "Intelligence & Threats" },
@@ -143,6 +145,7 @@ export default function AdminDashboard() {
               <Route path="/admin/users" component={UsersPage} />
               <Route path="/admin/subscriptions" component={SubscriptionsPage} />
               <Route path="/admin/plans" component={PlansPage} />
+              <Route path="/admin/community-membership" component={CommunityMembershipPage} />
               <Route path="/admin/analyses" component={VideoAnalysesPage} />
               <Route path="/admin/user-plan-overrides" component={UserPlanOverridesPage} />
               <Route path="/admin/threat-types" component={ThreatTypesPage} />

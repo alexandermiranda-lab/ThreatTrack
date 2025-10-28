@@ -75,6 +75,17 @@ const navigationItems = [
     ],
   },
   {
+    title: "Community",
+    items: [
+      {
+        title: "Membership Requests",
+        url: "/admin/community-membership",
+        icon: Users,
+        description: "Review and approve community join requests",
+      },
+    ],
+  },
+  {
     title: "Intelligence & Threats",
     items: [
       {
