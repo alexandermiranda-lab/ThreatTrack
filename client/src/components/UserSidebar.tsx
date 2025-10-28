@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
+import { LogoIcon } from "@/components/LogoIcon";
 
 const staticNavigationItems = [
   {
@@ -158,7 +159,7 @@ export function UserSidebar() {
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 flex items-center justify-center">
-            <Shield className="w-6 h-6 text-sidebar-foreground" strokeWidth={1.5} />
+            <LogoIcon className="w-6 h-6 text-sidebar-foreground" />
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold text-sidebar-foreground truncate">

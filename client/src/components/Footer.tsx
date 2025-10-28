@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import { Shield, Mail, Phone, MapPin } from "lucide-react";
+import { Mail, Phone, MapPin } from "lucide-react";
+import { LogoIcon } from "@/components/LogoIcon";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -12,7 +13,7 @@ export function Footer() {
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 flex items-center justify-center">
-                <Shield className="h-8 w-8 text-foreground" strokeWidth={1.5} />
+                <LogoIcon className="h-8 w-8 text-foreground" />
               </div>
               <div className="flex flex-col">
                 <span className="font-bold text-base">VehicleThreat</span>

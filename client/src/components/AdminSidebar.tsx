@@ -32,6 +32,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/useAuth";
+import { LogoIcon } from "@/components/LogoIcon";
 
 const navigationItems = [
   {
@@ -170,7 +171,7 @@ export function AdminSidebar() {
       <SidebarHeader className="border-b px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 flex items-center justify-center">
-            <Shield className="w-6 h-6 text-sidebar-foreground" strokeWidth={1.5} />
+            <LogoIcon className="w-6 h-6 text-sidebar-foreground" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold truncate">Admin Portal</p>

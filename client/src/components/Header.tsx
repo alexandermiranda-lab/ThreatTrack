@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, Shield } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { LogoIcon } from "@/components/LogoIcon";
 
 export function Header() {
   const { isAuthenticated } = useAuth();
@@ -33,7 +34,7 @@ export function Header() {
             <Link href="/">
               <div className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3 cursor-pointer" data-testid="link-logo">
                 <div className="h-10 w-10 flex items-center justify-center">
-                  <Shield className="h-8 w-8 text-foreground" strokeWidth={1.5} />
+                  <LogoIcon className="h-8 w-8 text-foreground" />
                 </div>
                 <div className="flex flex-col">
                   <span className="font-bold text-lg leading-tight">VehicleThreat</span>
@@ -86,7 +87,7 @@ export function Header() {
             <div className="flex flex-col gap-6 mt-6">
               <div className="flex items-center gap-3 pb-4 border-b">
                 <div className="h-10 w-10 flex items-center justify-center">
-                  <Shield className="h-8 w-8 text-foreground" strokeWidth={1.5} />
+                  <LogoIcon className="h-8 w-8 text-foreground" />
                 </div>
                 <div className="flex flex-col">
                   <span className="font-bold text-base">VehicleThreat</span>
