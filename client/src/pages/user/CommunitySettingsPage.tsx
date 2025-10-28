@@ -21,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useCommunityAccess } from "@/hooks/useCommunityAccess";
 
 type CommunityMembership = {
   id: string;
@@ -60,21 +61,25 @@ export default function CommunitySettingsPage() {
   const [showEnrollDialog, setShowEnrollDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
 
+  // Check community membership access
+  const { isLoading: accessLoading, canAccess } = useCommunityAccess();
+
   // Fetch membership
   const { data: membership, isLoading: membershipLoading } = useQuery<CommunityMembership>({
     queryKey: ["/api/community/membership"],
+    enabled: canAccess,
   });
 
   // Fetch preferences
   const { data: preferences, isLoading: preferencesLoading } = useQuery<CommunityPreferences>({
     queryKey: ["/api/community/preferences"],
-    enabled: !!membership?.isActive,
+    enabled: canAccess && !!membership?.isActive,
   });
 
   // Fetch consent history
   const { data: consentHistory = [], isLoading: historyLoading } = useQuery<ConsentAudit[]>({
     queryKey: ["/api/community/consent-history"],
-    enabled: !!membership?.isActive,
+    enabled: canAccess && !!membership?.isActive,
   });
 
   // Enroll mutation
@@ -148,7 +153,7 @@ export default function CommunitySettingsPage() {
     updatePreferencesMutation.mutate({ [key]: value });
   };
 
-  const isLoading = membershipLoading || preferencesLoading || historyLoading;
+  const isLoading = accessLoading || membershipLoading || preferencesLoading || historyLoading;
   const isMember = membership?.isActive;
 
   const getRoleBadgeVariant = (role: string) => {
@@ -163,6 +168,20 @@ export default function CommunitySettingsPage() {
         return "outline";
     }
   };
+
+  // Show loading state while checking access
+  if (accessLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-3">
+          <div className="flex justify-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          </div>
+          <p className="text-sm text-muted-foreground">Checking community access...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container max-width-4xl mx-auto p-6 space-y-6">

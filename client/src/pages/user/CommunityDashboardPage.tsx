@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Users, TrendingUp, Award, Activity, CheckCircle2, AlertCircle, Eye } from "lucide-react";
 import { Link } from "wouter";
+import { useCommunityAccess } from "@/hooks/useCommunityAccess";
 
 type CommunityMembership = {
   id: string;
@@ -49,21 +50,25 @@ type ValidationQueueItem = {
 };
 
 export default function CommunityDashboardPage() {
+  // Check community membership access
+  const { isLoading: accessLoading, canAccess } = useCommunityAccess();
+
   // Fetch membership
   const { data: membership, isLoading: membershipLoading } = useQuery<CommunityMembership>({
     queryKey: ["/api/community/membership"],
+    enabled: canAccess,
   });
 
   // Fetch community metrics
   const { data: metrics, isLoading: metricsLoading } = useQuery<CommunityMetrics>({
     queryKey: ["/api/community/metrics"],
-    enabled: !!membership?.isActive,
+    enabled: canAccess && !!membership?.isActive,
   });
 
   // Mock user contributions (would be fetched from backend)
   const { data: contributions } = useQuery<UserContribution>({
     queryKey: ["/api/community/user-contributions"],
-    enabled: !!membership?.isActive,
+    enabled: canAccess && !!membership?.isActive,
     // Mock data for now
     queryFn: async () => ({
       analysesShared: 0,
@@ -76,12 +81,12 @@ export default function CommunityDashboardPage() {
   // Mock validation queue (would be fetched from backend)
   const { data: validationQueue = [] } = useQuery<ValidationQueueItem[]>({
     queryKey: ["/api/community/validation-queue"],
-    enabled: !!membership?.isActive,
+    enabled: canAccess && !!membership?.isActive,
     // Mock data for now
     queryFn: async () => [],
   });
 
-  const isLoading = membershipLoading || metricsLoading;
+  const isLoading = accessLoading || membershipLoading || metricsLoading;
   const isMember = membership?.isActive;
 
   const getRoleBadgeVariant = (role: string) => {
@@ -96,6 +101,20 @@ export default function CommunityDashboardPage() {
         return "outline";
     }
   };
+
+  // Show loading state while checking access
+  if (accessLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-3">
+          <div className="flex justify-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          </div>
+          <p className="text-sm text-muted-foreground">Checking community access...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container max-width-6xl mx-auto p-6 space-y-6">
