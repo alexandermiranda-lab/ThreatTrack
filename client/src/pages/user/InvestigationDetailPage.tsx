@@ -263,7 +263,7 @@ export default function InvestigationDetailPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `correlation-report-${investigation?.title || 'investigation'}-${Date.now()}.pdf`;
+      a.download = `correlation-report-${investigation?.name || 'investigation'}-${Date.now()}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

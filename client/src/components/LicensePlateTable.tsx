@@ -48,7 +48,7 @@ export function LicensePlateTable({ vehicles }: LicensePlateTableProps) {
           frequencyMap.set(plate.plateNumber, {
             plateNumber: plate.plateNumber,
             count: 1,
-            state: plate.state,
+            state: plate.state || undefined,
             avgConfidence: plate.confidence,
             firstSeen: vehicle.timestamp,
             lastSeen: vehicle.timestamp,
