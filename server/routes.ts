@@ -20,6 +20,7 @@ import { twoFactorAuthService } from "./twoFactorAuth";
 import { secureFileShareService } from "./secureFileShare";
 import { analyzeCorrelations, generateCorrelationReport } from "./correlationEngine";
 import bcrypt from "bcryptjs";
+import { logActivity, ActivityActions, EntityTypes, createChangeSnapshot } from "./activityLogger";
 import { db } from "./db";
 import { sql, eq, desc, and, lte } from "drizzle-orm";
 import { users, userSubscriptions, videoAnalyses, detectedVehicles, threatRegistry, auditLogs } from "@shared/schema";
@@ -508,6 +509,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newPasswordHash = await bcrypt.hash(newPassword, 10);
       await storage.updateUserPassword(userId, newPasswordHash);
 
+      // Log password change
+      await logActivity({
+        userId,
+        action: ActivityActions.CHANGE_PASSWORD,
+        entityType: EntityTypes.USER,
+        entityId: userId,
+        changes: {
+          passwordChanged: true,
+          timestamp: new Date().toISOString(),
+        },
+        req,
+      });
+
       res.json({ message: "Password changed successfully" });
     } catch (error) {
       console.error("Error changing password:", error);
@@ -594,6 +608,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Enable 2FA
       await storage.update2FASecret(userId, status.secret, true, status.backupCodes || []);
 
+      // Log 2FA enablement
+      await logActivity({
+        userId,
+        action: ActivityActions.ENABLE_2FA,
+        entityType: EntityTypes.USER,
+        entityId: userId,
+        changes: {
+          twoFactorEnabled: true,
+          verificationMethod: 'totp',
+        },
+        req,
+      });
+
       res.json({ message: "2FA enabled successfully" });
     } catch (error) {
       console.error("Error enabling 2FA:", error);
@@ -634,6 +661,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Disable 2FA
       await storage.update2FASecret(userId, null, false);
+
+      // Log 2FA disablement
+      await logActivity({
+        userId,
+        action: ActivityActions.DISABLE_2FA,
+        entityType: EntityTypes.USER,
+        entityId: userId,
+        changes: {
+          twoFactorEnabled: false,
+          verificationMethod: user.passwordHash ? 'password' : 'token',
+        },
+        req,
+      });
 
       res.json({ message: "2FA disabled successfully" });
     } catch (error) {

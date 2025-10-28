@@ -5,6 +5,7 @@ import { db } from "./db";
 import { users } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import type { Express } from "express";
+import { logActivity, ActivityActions, EntityTypes } from "./activityLogger";
 
 export function setupLocalAuth(app: Express) {
   // Configure passport local strategy
@@ -74,6 +75,14 @@ export function setupLocalAuth(app: Express) {
         return res.status(500).json({ error: "Authentication error" });
       }
       if (!user) {
+        // Log failed login attempt
+        await logActivity({
+          userId: null,
+          action: ActivityActions.LOGIN_FAILED,
+          entityType: EntityTypes.USER,
+          changes: { email: req.body.email, reason: info?.message || "Invalid credentials" },
+          req,
+        });
         return res.status(401).json({ error: info?.message || "Invalid credentials" });
       }
 
@@ -113,10 +122,25 @@ export function setupLocalAuth(app: Express) {
         console.error("Error checking trial expiration:", trialCheckError);
       }
 
-      req.logIn(user, (err) => {
+      req.logIn(user, async (err) => {
         if (err) {
           return res.status(500).json({ error: "Login failed" });
         }
+        
+        // Log successful login
+        await logActivity({
+          userId: user.id,
+          action: ActivityActions.LOGIN,
+          entityType: EntityTypes.USER,
+          entityId: user.id,
+          changes: { 
+            email: user.email, 
+            role: user.role,
+            loginMethod: 'local',
+          },
+          req,
+        });
+        
         return res.json({ 
           message: "Login successful",
           user: {
@@ -262,11 +286,43 @@ export function setupLocalAuth(app: Express) {
         isActive: true,
       });
 
+      // Log the registration activity
+      await logActivity({
+        userId: newUser.id,
+        action: ActivityActions.REGISTER,
+        entityType: EntityTypes.USER,
+        entityId: newUser.id,
+        changes: {
+          email: newUser.email,
+          role: newUser.role,
+          accountType: 'full',
+          planId: selectedPlan?.id,
+          planName: selectedPlan?.name,
+          registrationMethod: 'local',
+        },
+        req,
+      });
+
       // Log the user in immediately
-      req.logIn(newUser, (err) => {
+      req.logIn(newUser, async (err) => {
         if (err) {
           return res.status(500).json({ error: "Registration successful but login failed" });
         }
+        
+        // Log successful auto-login after registration
+        await logActivity({
+          userId: newUser.id,
+          action: ActivityActions.LOGIN,
+          entityType: EntityTypes.USER,
+          entityId: newUser.id,
+          changes: { 
+            email: newUser.email, 
+            role: newUser.role,
+            loginMethod: 'auto_after_registration',
+          },
+          req,
+        });
+        
         return res.status(201).json({
           message: "Registration successful",
           user: {
@@ -345,11 +401,42 @@ export function setupLocalAuth(app: Express) {
         isActive: true,
       });
 
+      // Log the registration activity
+      await logActivity({
+        userId: newUser.id,
+        action: ActivityActions.REGISTER,
+        entityType: EntityTypes.USER,
+        entityId: newUser.id,
+        changes: {
+          email: newUser.email,
+          role: newUser.role,
+          accountType: 'community',
+          registrationMethod: 'local',
+        },
+        req,
+      });
+
       // Log the user in immediately
-      req.logIn(newUser, (err) => {
+      req.logIn(newUser, async (err) => {
         if (err) {
           return res.status(500).json({ error: "Registration successful but login failed" });
         }
+        
+        // Log successful auto-login after registration
+        await logActivity({
+          userId: newUser.id,
+          action: ActivityActions.LOGIN,
+          entityType: EntityTypes.USER,
+          entityId: newUser.id,
+          changes: { 
+            email: newUser.email, 
+            role: newUser.role,
+            loginMethod: 'auto_after_community_registration',
+            accountType: 'community',
+          },
+          req,
+        });
+        
         return res.status(201).json({
           message: "Community registration successful",
           user: {
@@ -370,11 +457,29 @@ export function setupLocalAuth(app: Express) {
   });
 
   // Local logout endpoint
-  app.post("/api/auth/local/logout", (req, res) => {
-    req.logout((err) => {
+  app.post("/api/auth/local/logout", async (req: any, res) => {
+    const user = req.user as any;
+    const userId = user?.id;
+    
+    req.logout(async (err) => {
       if (err) {
         return res.status(500).json({ error: "Logout failed" });
       }
+      
+      // Log the logout activity
+      if (userId) {
+        await logActivity({
+          userId,
+          action: ActivityActions.LOGOUT,
+          entityType: EntityTypes.USER,
+          entityId: userId,
+          changes: {
+            logoutMethod: 'local',
+          },
+          req,
+        });
+      }
+      
       res.json({ message: "Logout successful" });
     });
   });
