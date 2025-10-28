@@ -483,41 +483,41 @@ export default function AnalysisDetailPage() {
     <div className="w-full py-6 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-4">
+        <div className="space-y-4">
+          {/* Title and Metadata */}
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <FileVideo className="w-6 h-6 text-primary" />
+            </div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-10 h-10 rounded bg-primary/10 flex items-center justify-center">
-                  <FileVideo className="w-5 h-5 text-primary" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h1 className="text-2xl font-bold truncate" data-testid="text-analysis-title">
-                    {analysis.filename}
-                  </h1>
-                  <div className="flex items-center gap-3 mt-1 flex-wrap">
-                    <Badge variant={analysis.status === "completed" ? "default" : "secondary"}>
-                      {analysis.status}
-                    </Badge>
-                    {analysis.isDraft && !analysis.isFinalized && (
-                      <Badge variant="outline" className="gap-1">
-                        <Lock className="w-3 h-3" />
-                        Draft
-                      </Badge>
-                    )}
-                    {analysis.isFinalized && (
-                      <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Finalized
-                      </Badge>
-                    )}
-                    <span className="text-sm text-muted-foreground">
-                      {format(new Date(analysis.uploadedAt), "MMM d, yyyy 'at' h:mm a")}
-                    </span>
-                  </div>
-                </div>
+              <h1 className="text-3xl font-bold mb-2" data-testid="text-analysis-title">
+                {analysis.filename}
+              </h1>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Badge variant={analysis.status === "completed" ? "default" : "secondary"} className="text-sm">
+                  {analysis.status}
+                </Badge>
+                {analysis.isDraft && !analysis.isFinalized && (
+                  <Badge variant="outline" className="gap-1 text-sm">
+                    <Lock className="w-3 h-3" />
+                    Draft
+                  </Badge>
+                )}
+                {analysis.isFinalized && (
+                  <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700 text-sm">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Finalized
+                  </Badge>
+                )}
+                <span className="text-sm text-muted-foreground">
+                  {format(new Date(analysis.uploadedAt), "MMM d, yyyy 'at' h:mm a")}
+                </span>
               </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between border-t pt-4">
               {/* Primary Action Buttons */}
               <div className="flex gap-2 flex-wrap">
                 {analysis.status === "completed" && !analysis.isFinalized && (
@@ -631,12 +631,12 @@ export default function AnalysisDetailPage() {
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
-              </AlertDialog>
+                </AlertDialog>
               </div>
             </div>
           </div>
 
-          {/* Quick Stats */}
+        {/* Quick Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Card>
               <CardContent className="p-4">
@@ -691,7 +691,6 @@ export default function AnalysisDetailPage() {
               </CardContent>
             </Card>
           </div>
-        </div>
 
         {/* Route Context Information */}
         {(analysis.routeStartLocation || analysis.routeEndLocation || analysis.routeStartTime || 
