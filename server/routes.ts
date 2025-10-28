@@ -2706,7 +2706,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================================
 
   // Get community analyses (public shared analyses)
-  app.get("/api/community/analyses", isAuthenticatedCombined, async (req: any, res) => {
+  app.get("/api/community/analyses", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string | undefined;
@@ -2732,7 +2732,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get community analysis details
-  app.get("/api/community/analyses/:id", isAuthenticatedCombined, async (req, res) => {
+  app.get("/api/community/analyses/:id", isAuthenticatedCombined, requireApprovedMembership, async (req, res) => {
     try {
       const { id } = req.params;
       const analysis = await storage.getCommunityAnalysisDetails(id);
@@ -2752,7 +2752,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Share analysis to community
-  app.post("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/share/:analysisId", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       const { analysisId } = req.params;
       
@@ -2824,7 +2824,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get analysis share status (for owner to check current configuration)
-  app.get("/api/community/share/:analysisId/status", isAuthenticatedCombined, async (req: any, res) => {
+  app.get("/api/community/share/:analysisId/status", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       const { analysisId } = req.params;
 
@@ -2942,7 +2942,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Unshare analysis from community
-  app.delete("/api/community/share/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+  app.delete("/api/community/share/:analysisId", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       const { analysisId } = req.params;
 
@@ -2974,7 +2974,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Vote on community analysis
-  app.post("/api/community/vote/:analysisId", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/vote/:analysisId", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       const { analysisId } = req.params;
       const { vote } = req.body; // 'up' or 'down'
@@ -3002,7 +3002,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create analysis reference
-  app.post("/api/community/reference", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/reference", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       const { sourceAnalysisId, referencedAnalysisId, referenceNotes } = req.body;
 
@@ -3520,7 +3520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create post (authenticated users)
-  app.post("/api/community/posts", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/posts", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3550,7 +3550,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update post (author or moderator)
-  app.patch("/api/community/posts/:id", isAuthenticatedCombined, async (req: any, res) => {
+  app.patch("/api/community/posts/:id", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       const { id } = req.params;
       
@@ -3654,7 +3654,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create comment (authenticated users)
-  app.post("/api/community/comments", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/comments", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3684,7 +3684,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Toggle reaction (upvote/downvote)
-  app.post("/api/community/reactions", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/reactions", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3711,7 +3711,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Flag content for moderation
-  app.post("/api/community/flags", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/flags", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3813,7 +3813,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Leave community - opt-out from community participation
-  app.post("/api/community/leave", isAuthenticatedCombined, async (req: any, res) => {
+  app.post("/api/community/leave", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3852,7 +3852,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get community membership status
-  app.get("/api/community/membership", isAuthenticatedCombined, async (req: any, res) => {
+  app.get("/api/community/membership", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3873,7 +3873,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update community membership role
-  app.patch("/api/community/membership", isAuthenticatedCombined, async (req: any, res) => {
+  app.patch("/api/community/membership", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3911,7 +3911,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get community preferences
-  app.get("/api/community/preferences", isAuthenticatedCombined, async (req: any, res) => {
+  app.get("/api/community/preferences", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3932,7 +3932,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update community preferences
-  app.patch("/api/community/preferences", isAuthenticatedCombined, async (req: any, res) => {
+  app.patch("/api/community/preferences", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3970,7 +3970,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get consent audit history
-  app.get("/api/community/consent-history", isAuthenticatedCombined, async (req: any, res) => {
+  app.get("/api/community/consent-history", isAuthenticatedCombined, requireApprovedMembership, async (req: any, res) => {
     try {
       // Get current user ID
       let currentUserId: string;
@@ -3991,7 +3991,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get community metrics (dashboard)
-  app.get("/api/community/metrics", isAuthenticatedCombined, async (req, res) => {
+  app.get("/api/community/metrics", isAuthenticatedCombined, requireApprovedMembership, async (req, res) => {
     try {
       const metrics = await storage.getCommunityMetrics();
       res.json(metrics || null);
