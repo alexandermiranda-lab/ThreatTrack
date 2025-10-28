@@ -19,6 +19,10 @@ export const sessions = pgTable(
 export const userRoleEnum = ["super_admin", "admin", "moderator", "threat_analyst", "user"] as const;
 export type UserRole = typeof userRoleEnum[number];
 
+// Account types enum
+export const accountTypeEnum = ["community", "full"] as const;
+export type AccountType = typeof accountTypeEnum[number];
+
 // User storage table (supports both Replit Auth and local authentication)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey(),
@@ -29,6 +33,7 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url"),
   role: text("role").notNull().default("user"), // 'super_admin', 'administrator', 'threat_analyst', 'user'
   isAdmin: boolean("is_admin").notNull().default(false), // kept for backward compatibility
+  accountType: varchar("account_type", { length: 20 }).notNull().default("full"), // 'community' or 'full' - determines feature access
   twoFactorSecret: varchar("two_factor_secret"), // TOTP secret for 2FA, null if not enabled
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false), // whether 2FA is active
   twoFactorBackupCodes: jsonb("two_factor_backup_codes"), // array of backup codes for 2FA recovery
