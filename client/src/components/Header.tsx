@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import logoUrl from "@assets/generated_images/Intelligence_eagle_logo_transparent_461f3fb1.png";
 
 export function Header() {
   const { isAuthenticated } = useAuth();
@@ -33,7 +32,9 @@ export function Header() {
           <div className="flex-shrink-0">
             <Link href="/">
               <div className="flex items-center gap-3 hover-elevate active-elevate-2 px-3 py-2 rounded-md -ml-3 cursor-pointer" data-testid="link-logo">
-                <img src={logoUrl} alt="Counter-Surveillance Platform" className="h-10 w-10" />
+                <div className="h-10 w-10 flex items-center justify-center">
+                  <Shield className="h-8 w-8 text-foreground" strokeWidth={1.5} />
+                </div>
                 <div className="flex flex-col">
                   <span className="font-bold text-lg leading-tight">VehicleThreat</span>
                   <span className="text-xs text-muted-foreground leading-tight">Intelligence Platform</span>
@@ -84,7 +85,9 @@ export function Header() {
             <SheetContent side="right" className="w-[300px]">
             <div className="flex flex-col gap-6 mt-6">
               <div className="flex items-center gap-3 pb-4 border-b">
-                <img src={logoUrl} alt="Logo" className="h-10 w-10" />
+                <div className="h-10 w-10 flex items-center justify-center">
+                  <Shield className="h-8 w-8 text-foreground" strokeWidth={1.5} />
+                </div>
                 <div className="flex flex-col">
                   <span className="font-bold text-base">VehicleThreat</span>
                   <span className="text-xs text-muted-foreground">Intelligence Platform</span>

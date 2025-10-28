@@ -157,8 +157,8 @@ export function UserSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center ring-1 ring-primary/20">
-            <Shield className="w-5 h-5 text-primary" />
+          <div className="w-10 h-10 flex items-center justify-center">
+            <Shield className="w-6 h-6 text-sidebar-foreground" strokeWidth={1.5} />
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold text-sidebar-foreground truncate">

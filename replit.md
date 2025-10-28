@@ -13,6 +13,8 @@ Ask before making major changes.
 ### UI/UX Decisions
 The front end is built with React and TypeScript, using Wouter for routing and TanStack Query for state management. Shadcn UI, based on Radix UI and Tailwind CSS, provides a dark-mode optimized interface. Recharts is used for data visualization. The design system features a dark mode palette with Inter and JetBrains Mono typography, consistently using "Intelligence Analysis" for professional branding.
 
+**Logo Implementation**: The platform uses Lucide Shield SVG icons for all logos (Header, UserSidebar, AdminSidebar, favicon) instead of raster images. This decision was made after AI-generated PNG logos persistently exhibited light-colored anti-aliasing artifacts around edges that appeared as visible dots against dark backgrounds. SVG icons provide zero artifacts, theme-adaptive coloring via semantic tokens, perfect scalability, true transparency, and crisp rendering at all sizes.
+
 ### Technical Implementations
 The backend uses Node.js with Express, connecting to a PostgreSQL database (Neon) via Drizzle ORM. Video processing utilizes FFmpeg for frame extraction and GPT-4 Vision (via Replit AI Integrations) for AI analysis, including vehicle detection, OCR, and confidence scoring. GPT-4o powers the AI Analysis Agent for comprehensive threat assessment reports.
 
