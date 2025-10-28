@@ -797,14 +797,24 @@ export const investigationTactics = pgTable("investigation_tactics", {
 export const communityRoleEnum = ["observer", "contributor", "validator"] as const;
 export type CommunityRole = typeof communityRoleEnum[number];
 
+export const membershipStatusEnum = ["pending", "approved", "denied"] as const;
+export type MembershipStatus = typeof membershipStatusEnum[number];
+
 export const communityMemberships = pgTable("community_memberships", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
   role: text("role").notNull().default('observer'), // 'observer', 'contributor', 'validator'
   
+  // Join request status
+  status: text("status").notNull().default('pending'), // 'pending', 'approved', 'denied'
+  requestedAt: timestamp("requested_at").notNull().defaultNow(), // when user requested to join
+  reviewedAt: timestamp("reviewed_at"), // when admin reviewed the request
+  reviewedBy: varchar("reviewed_by").references(() => users.id, { onDelete: 'set null' }), // admin who reviewed
+  reviewNotes: text("review_notes"), // admin notes on approval/denial
+  
   // Opt-in status
   isActive: boolean("is_active").notNull().default(true),
-  joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  joinedAt: timestamp("joined_at"), // set when approved, null for pending/denied
   leftAt: timestamp("left_at"), // null if active, set when user opts out
   
   // Contribution stats (denormalized for performance)

@@ -3011,12 +3011,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get analysis references
   app.get("/api/analyses/:id/references", isAuthenticatedCombined, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { id} = req.params;
       const references = await storage.getAnalysisReferences(id);
       res.json(references);
     } catch (error) {
       console.error("Error fetching references:", error);
       res.status(500).json({ error: "Failed to fetch references" });
+    }
+  });
+
+  // ============================================================================
+  // COMMUNITY MEMBERSHIP ROUTES
+  // ============================================================================
+
+  // Request to join community
+  app.post("/api/community/membership", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const membership = await storage.requestCommunityMembership(currentUserId);
+      res.status(201).json(membership);
+    } catch (error) {
+      console.error("Error requesting community membership:", error);
+      res.status(500).json({ error: "Failed to request community membership" });
+    }
+  });
+
+  // Get current user's community membership status
+  app.get("/api/community/membership/status", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      // Get current user ID
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const membership = await storage.getCommunityMembership(currentUserId);
+      if (!membership) {
+        return res.json({ status: 'not_member', membership: null });
+      }
+
+      res.json({ status: membership.status, membership });
+    } catch (error) {
+      console.error("Error fetching membership status:", error);
+      res.status(500).json({ error: "Failed to fetch membership status" });
+    }
+  });
+
+  // Get pending membership requests (Admin only)
+  app.get("/api/admin/community/membership-requests", isAuthenticatedCombined, requirePermission("community:moderate"), async (req, res) => {
+    try {
+      const requests = await storage.getPendingMembershipRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching membership requests:", error);
+      res.status(500).json({ error: "Failed to fetch membership requests" });
+    }
+  });
+
+  // Review membership request (Admin only)
+  app.patch("/api/admin/community/membership/:id", isAuthenticatedCombined, requirePermission("community:moderate"), async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { status, notes } = req.body;
+
+      // Get current user ID (reviewer)
+      let currentUserId: string;
+      if (req.user?.claims?.sub) {
+        currentUserId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        currentUserId = req.user.id;
+      } else {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      if (!['approved', 'denied'].includes(status)) {
+        return res.status(400).json({ error: "Invalid status. Must be 'approved' or 'denied'" });
+      }
+
+      const updated = await storage.reviewMembershipRequest(id, currentUserId, status, notes);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error reviewing membership request:", error);
+      res.status(500).json({ error: "Failed to review membership request" });
     }
   });
 

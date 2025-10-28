@@ -3357,6 +3357,89 @@ export class DatabaseStorage implements IStorage {
       return { totalVehicles: 0, totalThreats: 0 };
     }
   }
+
+  // Community Membership Management
+  async requestCommunityMembership(userId: string): Promise<any> {
+    // Check if membership already exists
+    const existing = await this.getCommunityMembership(userId);
+    if (existing) {
+      // If already approved, return existing
+      if (existing.status === 'approved') {
+        return existing;
+      }
+      // If denied or pending, update to pending and reset request timestamp
+      const [updated] = await db
+        .update(communityMemberships)
+        .set({
+          status: 'pending',
+          requestedAt: new Date(),
+          reviewedAt: null,
+          reviewedBy: null,
+          reviewNotes: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(communityMemberships.userId, userId))
+        .returning();
+      return updated;
+    }
+
+    // Create new membership request
+    const [membership] = await db
+      .insert(communityMemberships)
+      .values({
+        userId,
+        status: 'pending',
+        role: 'observer',
+      })
+      .returning();
+    
+    return membership;
+  }
+
+  async getCommunityMembership(userId: string): Promise<any> {
+    const [membership] = await db
+      .select()
+      .from(communityMemberships)
+      .where(eq(communityMemberships.userId, userId));
+    return membership;
+  }
+
+  async getPendingMembershipRequests(): Promise<any[]> {
+    const requests = await db
+      .select()
+      .from(communityMemberships)
+      .leftJoin(users, eq(communityMemberships.userId, users.id))
+      .where(eq(communityMemberships.status, 'pending'))
+      .orderBy(communityMemberships.requestedAt);
+    
+    return requests.map(r => ({
+      ...r.community_memberships!,
+      user: r.users,
+    }));
+  }
+
+  async reviewMembershipRequest(membershipId: string, reviewedBy: string, status: 'approved' | 'denied', notes?: string): Promise<any> {
+    const updateData: any = {
+      status,
+      reviewedAt: new Date(),
+      reviewedBy,
+      reviewNotes: notes,
+      updatedAt: new Date(),
+    };
+
+    // If approved, set joinedAt
+    if (status === 'approved') {
+      updateData.joinedAt = new Date();
+    }
+
+    const [updated] = await db
+      .update(communityMemberships)
+      .set(updateData)
+      .where(eq(communityMemberships.id, membershipId))
+      .returning();
+    
+    return updated;
+  }
 }
 
 export const storage = new DatabaseStorage();
