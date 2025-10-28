@@ -1125,6 +1125,65 @@ export default function AnalysisDetailPage() {
                 </CardContent>
               </Card>
             )}
+
+            {/* File Information */}
+            <Card>
+              <CardHeader>
+                <CardTitle>File Information</CardTitle>
+                <CardDescription>Technical details and integrity verification</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-start gap-3">
+                  <FileVideo className="w-4 h-4 text-muted-foreground mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium">Filename</p>
+                    <p className="text-sm text-muted-foreground break-all" data-testid="text-filename">{analysis.filename}</p>
+                  </div>
+                </div>
+                {analysis.fileSizeBytes && (
+                  <div className="flex items-start gap-3">
+                    <FileText className="w-4 h-4 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium">File Size</p>
+                      <p className="text-sm text-muted-foreground" data-testid="text-file-size">
+                        {(analysis.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB ({analysis.fileSizeBytes.toLocaleString()} bytes)
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {analysis.fileHash && (
+                  <div className="flex items-start gap-3">
+                    <Grid3x3 className="w-4 h-4 text-muted-foreground mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">File Hash (SHA-256)</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <code className="text-xs text-muted-foreground font-mono bg-muted px-2 py-1 rounded break-all" data-testid="text-file-hash">
+                          {analysis.fileHash}
+                        </code>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Copy file hash"
+                          onClick={() => {
+                            navigator.clipboard.writeText(analysis.fileHash || '');
+                            toast({
+                              title: "Copied",
+                              description: "File hash copied to clipboard",
+                            });
+                          }}
+                          data-testid="button-copy-hash"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        This cryptographic hash verifies file integrity and enables duplicate detection
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Vehicles Tab */}

@@ -143,11 +143,13 @@ export class PDFReportGenerator {
     const duration = analysis.duration ? `${Math.round(analysis.duration)} seconds` : 'Unknown';
     const uploadDate = new Date(analysis.uploadedAt).toLocaleString();
     const completedDate = analysis.completedAt ? new Date(analysis.completedAt).toLocaleString() : 'In Progress';
+    const fileSize = analysis.fileSizeBytes ? `${(analysis.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB` : 'Unknown';
     
     this.doc
       .fontSize(11)
       .fillColor('#374151')
       .text(`Video File: ${analysis.filename}`, { continued: false })
+      .text(`File Size: ${fileSize}`)
       .text(`Upload Date: ${uploadDate}`)
       .text(`Completed: ${completedDate}`)
       .text(`Video Duration: ${duration}`)
@@ -155,6 +157,24 @@ export class PDFReportGenerator {
       .text(`Total Vehicles Detected: ${analysis.vehicles.length}`)
       .text(`Unique License Plates: ${this.countUniquePlates(analysis.vehicles)}`)
       .text(`Status: ${analysis.status.toUpperCase()}`);
+    
+    // Add file hash for integrity verification
+    if (analysis.fileHash) {
+      this.doc.moveDown(0.5);
+      this.doc
+        .font('Helvetica-Bold')
+        .text('File Integrity Hash (SHA-256):', { continued: false })
+        .font('Helvetica')
+        .fontSize(9)
+        .text(analysis.fileHash, { continued: false })
+        .fontSize(11);
+      this.doc
+        .fontSize(9)
+        .fillColor('#6B7280')
+        .text('This hash verifies file integrity and enables duplicate detection', { continued: false })
+        .fontSize(11)
+        .fillColor('#374151');
+    }
   }
 
   private addVideoMetadata(analysis: AnalysisWithVehicles) {
