@@ -12,6 +12,8 @@ import About from "@/pages/about";
 import Contact from "@/pages/contact";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import RegisterCommunity from "@/pages/RegisterCommunity";
+import PublicLanding from "@/pages/PublicLanding";
 import Dashboard from "@/pages/dashboard";
 import AdminDashboard from "@/pages/admin";
 import AnalystDashboard from "@/pages/AnalystDashboard";
@@ -42,8 +44,10 @@ function Router() {
   return (
     <Switch>
       {/* Public routes */}
+      <Route path="/welcome" component={PublicLanding} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/register/community" component={RegisterCommunity} />
       <Route path="/features" component={Features} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
