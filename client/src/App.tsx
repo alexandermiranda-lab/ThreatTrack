@@ -21,6 +21,7 @@ import AnalysisDetailPage from "@/pages/user/AnalysisDetailPage";
 import AnalysisSharePage from "@/pages/user/AnalysisSharePage";
 import ThreatsPage from "@/pages/user/ThreatsPage";
 import CommunityHub from "@/pages/user/CommunityHub";
+import CommunityJoinPage from "@/pages/user/CommunityJoinPage";
 import CommunitySettingsPage from "@/pages/user/CommunitySettingsPage";
 import CommunityDashboardPage from "@/pages/user/CommunityDashboardPage";
 import CommunityPortalPage from "@/pages/user/CommunityPortalPage";
@@ -83,6 +84,13 @@ function Router() {
       </Route>
       <Route path="/threats">
         <UserLayout><ThreatsPage /></UserLayout>
+      </Route>
+      <Route path="/community/join">
+        {!isLoading && isAuthenticated ? (
+          <UserLayout><CommunityJoinPage /></UserLayout>
+        ) : (
+          <Login />
+        )}
       </Route>
       <Route path="/community">
         {!isLoading && isAuthenticated ? (

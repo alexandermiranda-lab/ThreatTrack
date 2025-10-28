@@ -3071,7 +3071,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get pending membership requests (Admin only)
-  app.get("/api/admin/community/membership-requests", isAuthenticatedCombined, requirePermission("community:moderate"), async (req, res) => {
+  app.get("/api/admin/community/membership-requests", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
       const requests = await storage.getPendingMembershipRequests();
       res.json(requests);
@@ -3082,7 +3082,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Review membership request (Admin only)
-  app.patch("/api/admin/community/membership/:id", isAuthenticatedCombined, requirePermission("community:moderate"), async (req: any, res) => {
+  app.patch("/api/admin/community/membership/:id", isAuthenticatedCombined, isAdminCombined, async (req: any, res) => {
     try {
       const { id } = req.params;
       const { status, notes } = req.body;
