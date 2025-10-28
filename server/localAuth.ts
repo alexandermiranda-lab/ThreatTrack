@@ -250,6 +250,18 @@ export function setupLocalAuth(app: Express) {
         });
       }
 
+      // Auto-approve community membership for full accounts
+      const { communityMemberships } = await import("@shared/schema");
+      const membershipNow = new Date();
+      
+      await db.insert(communityMemberships).values({
+        userId: newUser.id,
+        status: "approved",
+        role: "observer",
+        joinedAt: membershipNow,
+        isActive: true,
+      });
+
       // Log the user in immediately
       req.logIn(newUser, (err) => {
         if (err) {

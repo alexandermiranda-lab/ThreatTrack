@@ -49,6 +49,10 @@ app.use((req, res, next) => {
   await seedInvestigationTemplates();
   await seedCommunityCategories();
   
+  // Migrate existing full accounts to have community memberships
+  const { migrateCommunityMemberships } = await import("./migrateCommunityMemberships");
+  await migrateCommunityMemberships();
+  
   // Import and run video recovery to handle stuck videos from server crashes
   const { recoverStuckVideos } = await import("./videoRecovery");
   await recoverStuckVideos();
