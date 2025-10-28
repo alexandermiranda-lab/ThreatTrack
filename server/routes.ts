@@ -5203,7 +5203,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error("Error validating video:", error);
-      res.status(500).json({ error: "Failed to validate video" });
+      // Ensure we always return JSON, never HTML
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to validate video", details: error instanceof Error ? error.message : String(error) });
+      }
     }
   });
 
@@ -5252,6 +5255,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Calculate file hash for duplicate detection
+      const { calculateBufferHash } = await import('./videoHasher');
+      const fileHash = calculateBufferHash(req.file.buffer);
+      const fileSizeBytes = req.file.size;
+
+      // Check for duplicates by hash
+      const duplicatesByHash = await storage.findVideosByHash(fileHash);
+      
+      // Check for duplicates by filename (user's own videos only)
+      const duplicatesByFilename = await storage.findVideosByFilename(req.file.originalname, userId);
+
+      // Build duplicate warnings
+      const duplicateWarnings = [];
+      if (duplicatesByHash.length > 0) {
+        const userOwnDuplicate = duplicatesByHash.find(v => v.userId === userId);
+        if (userOwnDuplicate) {
+          duplicateWarnings.push({
+            type: 'exact_duplicate',
+            message: `This exact file (${req.file.originalname}) was uploaded before on ${new Date(userOwnDuplicate.uploadedAt).toLocaleDateString()}`,
+            analysisId: userOwnDuplicate.id
+          });
+        } else {
+          duplicateWarnings.push({
+            type: 'possible_duplicate',
+            message: 'This video file may have been uploaded by another user (identical file hash detected)'
+          });
+        }
+      } else if (duplicatesByFilename.length > 0) {
+        // Same filename but different content (different hash)
+        duplicateWarnings.push({
+          type: 'filename_match',
+          message: `You have uploaded ${duplicatesByFilename.length} video(s) with the name "${req.file.originalname}" before (different file content)`
+        });
+      }
+
       // Upload file to object storage
       const objectPath = await objectStorageService.uploadFile(
         req.file.buffer,
@@ -5269,11 +5307,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.body.finalDestination) routeContext.finalDestination = req.body.finalDestination;
       if (req.body.userThreatConfidence) routeContext.userThreatConfidence = req.body.userThreatConfidence;
 
-      // Create video analysis with route context
+      // Create video analysis with route context, hash, and file size
       const analysis = await storage.createVideoAnalysis({
         userId,
         filename: req.file.originalname,
         videoUrl: objectPath,
+        fileHash,
+        fileSizeBytes,
         status: "processing",
         progress: 0,
         ...routeContext,
@@ -5301,10 +5341,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
-      res.status(201).json(analysis);
+      // Return analysis with duplicate warnings and file hash
+      res.status(201).json({
+        ...analysis,
+        duplicateWarnings: duplicateWarnings.length > 0 ? duplicateWarnings : undefined,
+        fileHash,  // Include hash in response for user transparency
+      });
     } catch (error) {
       console.error("Error uploading video:", error);
-      res.status(500).json({ error: "Failed to upload video" });
+      // Ensure we always return JSON, never HTML
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to upload video", details: error instanceof Error ? error.message : String(error) });
+      }
     }
   });
 

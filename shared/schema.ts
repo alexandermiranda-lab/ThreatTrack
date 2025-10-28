@@ -164,6 +164,8 @@ export const videoAnalyses = pgTable("video_analyses", {
   userId: varchar("user_id").references(() => users.id, { onDelete: 'set null' }), // null for guest/demo uploads
   filename: text("filename").notNull(),
   videoUrl: text("video_url").notNull(),
+  fileHash: varchar("file_hash", { length: 64 }), // SHA-256 hash of video file for duplicate detection
+  fileSizeBytes: integer("file_size_bytes"), // file size in bytes
   status: text("status").notNull(), // 'processing', 'completed', 'failed'
   progress: integer("progress").notNull().default(0), // 0-100
   duration: real("duration"), // video duration in seconds

@@ -189,6 +189,10 @@ export interface IStorage {
   completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void>;
   updateVideoAnalysisAIReport(id: string, aiReport: string): Promise<void>;
   deleteVideoAnalysis(id: string): Promise<void>;
+  
+  // Video Duplicate Detection
+  findVideosByHash(fileHash: string): Promise<VideoAnalysis[]>;
+  findVideosByFilename(filename: string, userId?: string): Promise<VideoAnalysis[]>;
 
   // Detected Vehicles
   createDetectedVehicle(vehicle: InsertDetectedVehicle): Promise<DetectedVehicle>;
@@ -891,6 +895,38 @@ export class DatabaseStorage implements IStorage {
 
   async deleteVideoAnalysis(id: string): Promise<void> {
     await db.delete(videoAnalyses).where(eq(videoAnalyses.id, id));
+  }
+
+  // Video Duplicate Detection
+  async findVideosByHash(fileHash: string): Promise<VideoAnalysis[]> {
+    return await db
+      .select()
+      .from(videoAnalyses)
+      .where(eq(videoAnalyses.fileHash, fileHash))
+      .orderBy(desc(videoAnalyses.uploadedAt));
+  }
+
+  async findVideosByFilename(filename: string, userId?: string): Promise<VideoAnalysis[]> {
+    if (userId) {
+      // Find videos with same filename uploaded by specific user
+      return await db
+        .select()
+        .from(videoAnalyses)
+        .where(
+          and(
+            eq(videoAnalyses.filename, filename),
+            eq(videoAnalyses.userId, userId)
+          )
+        )
+        .orderBy(desc(videoAnalyses.uploadedAt));
+    } else {
+      // Find videos with same filename across all users
+      return await db
+        .select()
+        .from(videoAnalyses)
+        .where(eq(videoAnalyses.filename, filename))
+        .orderBy(desc(videoAnalyses.uploadedAt));
+    }
   }
 
   async getVehicleById(id: string): Promise<DetectedVehicle | undefined> {
