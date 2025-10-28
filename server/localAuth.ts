@@ -461,7 +461,7 @@ export function setupLocalAuth(app: Express) {
     const user = req.user as any;
     const userId = user?.id;
     
-    req.logout(async (err) => {
+    req.logout(async (err: any) => {
       if (err) {
         return res.status(500).json({ error: "Logout failed" });
       }

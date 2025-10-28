@@ -4751,22 +4751,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get audit logs (admin only)
   app.get("/api/admin/audit-logs", isAuthenticatedCombined, isAdminCombined, async (req, res) => {
     try {
-      const logs = await db.select({
-        id: auditLogs.id,
-        userId: auditLogs.userId,
-        userEmail: users.email,
-        action: auditLogs.action,
-        resourceType: auditLogs.entityType,
-        resourceId: auditLogs.entityId,
-        metadata: auditLogs.changes,
-        ipAddress: auditLogs.ipAddress,
-        userAgent: auditLogs.userAgent,
-        createdAt: auditLogs.timestamp,
-      })
-      .from(auditLogs)
-      .leftJoin(users, eq(auditLogs.userId, users.id))
-      .orderBy(desc(auditLogs.timestamp))
-      .limit(500);
+      // Parse query parameters for filtering
+      const {
+        userId,
+        action,
+        entityType,
+        startDate,
+        endDate,
+        limit = 500,
+        offset = 0
+      } = req.query;
+
+      // Build filters
+      const filters: any = {};
+      if (userId) filters.userId = userId as string;
+      if (action) filters.action = action as string;
+      if (entityType) filters.entityType = entityType as string;
+      if (startDate) filters.startDate = new Date(startDate as string);
+      if (endDate) filters.endDate = new Date(endDate as string);
+      filters.limit = parseInt(limit as string) || 500;
+      filters.offset = parseInt(offset as string) || 0;
+
+      // Use storage method with filters
+      const allLogs = await storage.getAuditLogs(filters);
+      
+      // Transform to match frontend expectations
+      const logs = await Promise.all(
+        allLogs.map(async (log) => {
+          let userEmail = null;
+          if (log.userId) {
+            const user = await storage.getUser(log.userId);
+            userEmail = user?.email || null;
+          }
+          return {
+            id: log.id,
+            userId: log.userId,
+            userEmail,
+            action: log.action,
+            resourceType: log.entityType, // Map entityType to resourceType for frontend
+            resourceId: log.entityId,
+            metadata: log.changes,
+            ipAddress: log.ipAddress,
+            userAgent: log.userAgent,
+            createdAt: log.timestamp,
+          };
+        })
+      );
       
       res.json(logs);
     } catch (error) {
