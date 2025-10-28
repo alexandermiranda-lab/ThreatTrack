@@ -176,6 +176,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(403).json({ error: "Forbidden - Threat Analyst or Admin access required" });
   };
 
+  // Community membership check middleware
+  const requireApprovedMembership = async (req: any, res: any, next: any) => {
+    try {
+      // Get user ID
+      let userId: string | undefined;
+      if (req.user?.claims?.sub) {
+        userId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        userId = req.user.id;
+      }
+
+      if (!userId) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Check community membership
+      const membership = await storage.getCommunityMembership(userId);
+      
+      if (!membership || membership.status !== 'approved') {
+        return res.status(403).json({ 
+          error: "Forbidden - Approved community membership required",
+          requiresMembership: true 
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("Error checking community membership:", error);
+      res.status(500).json({ error: "Failed to verify community membership" });
+    }
+  };
+
   // ============================================================================
   // SUBSCRIPTION PLAN ROUTES (Public)
   // ============================================================================
