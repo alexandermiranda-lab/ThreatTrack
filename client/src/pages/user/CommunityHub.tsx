@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
+import { useCommunityAccess } from "@/hooks/useCommunityAccess";
 
 interface CommunityAnalysis {
   id: string;
@@ -60,19 +61,25 @@ export default function CommunityHub() {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
 
+  // Check community membership access
+  const { isLoading: membershipLoading, canAccess } = useCommunityAccess();
+
   // Fetch community stats
   const { data: stats } = useQuery<CommunityStats>({
     queryKey: ["/api/community/stats"],
+    enabled: canAccess, // Only fetch if user has access
   });
 
   // Fetch shared analyses
   const { data: sharedAnalyses = [], isLoading: analysesLoading } = useQuery<CommunityAnalysis[]>({
     queryKey: ["/api/community/analyses"],
+    enabled: canAccess, // Only fetch if user has access
   });
 
   // Fetch recent discussions (from community portal)
   const { data: recentDiscussions = [] } = useQuery<any[]>({
     queryKey: ["/api/community/posts"],
+    enabled: canAccess, // Only fetch if user has access
   });
 
   const filteredAnalyses = sharedAnalyses.filter(item => {
@@ -84,6 +91,20 @@ export default function CommunityHub() {
       item.analysis.communityShareDescription?.toLowerCase().includes(searchLower)
     );
   });
+
+  // Show loading state while checking membership
+  if (membershipLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-3">
+          <div className="flex justify-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          </div>
+          <p className="text-sm text-muted-foreground">Checking community access...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
