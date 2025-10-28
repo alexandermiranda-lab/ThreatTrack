@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,11 +20,58 @@ import {
   Sparkles,
   Network,
   AlertCircle,
+  Clock,
+  Info,
 } from "lucide-react";
 
 export default function DocumentationPage() {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
+
+  // Handle URL hash navigation
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.slice(1); // Remove the # character
+      
+      // Map hash to tab value
+      const tabMapping: Record<string, string> = {
+        'overview': 'overview',
+        'getting-started': 'getting-started',
+        'video-analysis': 'video-analysis',
+        'ai-analysis': 'ai-analysis',
+        'investigations': 'investigations',
+        'correlations': 'correlations',
+        'community': 'community',
+        'threats': 'threats',
+        'security': 'security',
+      };
+
+      if (hash && tabMapping[hash]) {
+        setActiveTab(tabMapping[hash]);
+        
+        // Scroll to processing-times section if we're on video-analysis
+        if (hash === 'video-analysis') {
+          setTimeout(() => {
+            const processingTimesElement = document.getElementById('processing-times');
+            if (processingTimesElement) {
+              processingTimesElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }, 100);
+        }
+      }
+    };
+
+    // Handle hash on initial load
+    handleHashChange();
+
+    // Listen for hash changes
+    window.addEventListener('hashchange', handleHashChange);
+    
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
 
   // Check if user has active subscription
   const hasActiveSubscription = user?.subscription?.status === "active";
@@ -63,7 +110,7 @@ export default function DocumentationPage() {
         />
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-4 lg:grid-cols-9">
           <TabsTrigger value="overview" data-testid="tab-overview">
             <Book className="w-4 h-4 mr-2" />
@@ -381,6 +428,107 @@ export default function DocumentationPage() {
                       <li>• Add vehicles to threat registry for monitoring</li>
                     </ul>
                   </div>
+                </div>
+              </div>
+
+              <div id="processing-times">
+                <h3 className="text-lg font-semibold mb-3">Processing Times</h3>
+                <Alert className="mb-4">
+                  <Clock className="h-4 w-4" />
+                  <AlertDescription>
+                    Video processing time typically ranges from <strong>1-2x the video duration</strong>. 
+                    For example, a 5-minute video will take approximately 5-10 minutes to fully process.
+                  </AlertDescription>
+                </Alert>
+                
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="font-semibold text-sm mb-2">Average Processing Times by Video Size</h4>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm border rounded-lg">
+                        <thead className="bg-muted/50">
+                          <tr>
+                            <th className="text-left p-3 border-b">File Size</th>
+                            <th className="text-left p-3 border-b">Typical Duration</th>
+                            <th className="text-left p-3 border-b">Estimated Processing Time</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b">
+                            <td className="p-3">100 MB</td>
+                            <td className="p-3">~1 minute</td>
+                            <td className="p-3 text-muted-foreground">1-2.5 minutes</td>
+                          </tr>
+                          <tr className="border-b">
+                            <td className="p-3">250 MB</td>
+                            <td className="p-3">~2.5 minutes</td>
+                            <td className="p-3 text-muted-foreground">2-6 minutes</td>
+                          </tr>
+                          <tr className="border-b">
+                            <td className="p-3">500 MB</td>
+                            <td className="p-3">~5 minutes</td>
+                            <td className="p-3 text-muted-foreground">3-11 minutes</td>
+                          </tr>
+                          <tr>
+                            <td className="p-3">750 MB (max)</td>
+                            <td className="p-3">~7.5 minutes</td>
+                            <td className="p-3 text-muted-foreground">5-16 minutes</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="font-semibold text-sm mb-2">What Affects Processing Speed?</h4>
+                    <ul className="space-y-2 text-sm">
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <div>
+                          <span className="font-medium">Video Resolution:</span>
+                          <span className="text-muted-foreground ml-1">
+                            720p processes ~30% faster than 1080p; 480p is ~50% faster
+                          </span>
+                        </div>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <div>
+                          <span className="font-medium">Frame Density:</span>
+                          <span className="text-muted-foreground ml-1">
+                            Videos with more activity require more AI analysis time
+                          </span>
+                        </div>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <div>
+                          <span className="font-medium">Server Load:</span>
+                          <span className="text-muted-foreground ml-1">
+                            Processing may take longer during peak usage times
+                          </span>
+                        </div>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <div>
+                          <span className="font-medium">AI Complexity:</span>
+                          <span className="text-muted-foreground ml-1">
+                            Frame extraction is fast; GPT-4 Vision analysis takes most of the time
+                          </span>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertDescription>
+                      <strong>Tip:</strong> You can safely navigate away from the analysis page while processing. 
+                      We'll keep your analysis running in the background, and you can check progress anytime 
+                      from the Intelligence Analysis page.
+                    </AlertDescription>
+                  </Alert>
                 </div>
               </div>
 

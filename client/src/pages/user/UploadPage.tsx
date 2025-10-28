@@ -147,6 +147,17 @@ export default function UploadPage() {
               </Alert>
             )}
 
+            <Alert data-testid="alert-processing-time-info">
+              <Clock className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Processing Time:</strong> Video analysis typically takes 1-2x the video duration. 
+                A 5-minute video will take approximately 5-10 minutes to process.{" "}
+                <Link href="/documentation#video-analysis" className="underline hover:text-primary" data-testid="link-processing-times">
+                  Learn more about processing times →
+                </Link>
+              </AlertDescription>
+            </Alert>
+
             <Card>
               <CardHeader>
                 <CardTitle>Select Video File</CardTitle>
