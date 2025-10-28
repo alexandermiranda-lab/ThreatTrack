@@ -57,7 +57,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
-import { Shield, Search, UserCog, UserPlus, Pencil, Trash2 } from "lucide-react";
+import { Shield, Search, UserCog, UserPlus, Pencil, Trash2, Key } from "lucide-react";
 import type { User } from "@shared/schema";
 import { format } from "date-fns";
 
@@ -92,6 +92,8 @@ export default function UsersPage() {
   const [editDetailsDialogOpen, setEditDetailsDialogOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [resetPasswordDialogOpen, setResetPasswordDialogOpen] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState<string>("");
 
   // Create user form
   const createForm = useForm<CreateUserFormData>({
@@ -249,6 +251,34 @@ export default function UsersPage() {
     },
   });
 
+  const resetPasswordMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await fetch(`/api/admin/users/${userId}/reset-password`, {
+        method: "POST",
+      });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to reset password");
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setTemporaryPassword(data.temporaryPassword);
+      setResetPasswordDialogOpen(true);
+      toast({
+        title: "Success",
+        description: "Password reset successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const filteredUsers = users.filter((user) => {
     const search = searchQuery.toLowerCase();
     return (
@@ -277,6 +307,11 @@ export default function UsersPage() {
   const handleDeleteUser = (user: User) => {
     setSelectedUser(user);
     setDeleteDialogOpen(true);
+  };
+
+  const handleResetPassword = (user: User) => {
+    setSelectedUser(user);
+    resetPasswordMutation.mutate(user.id);
   };
 
   const onCreateSubmit = (data: CreateUserFormData) => {
@@ -416,6 +451,14 @@ export default function UsersPage() {
                             data-testid={`button-edit-role-${user.id}`}
                           >
                             <UserCog className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleResetPassword(user)}
+                            data-testid={`button-reset-password-${user.id}`}
+                          >
+                            <Key className="w-4 h-4" />
                           </Button>
                           <Button
                             size="sm"
@@ -749,6 +792,61 @@ export default function UsersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Password Reset Success Dialog */}
+      <Dialog open={resetPasswordDialogOpen} onOpenChange={(open) => {
+        setResetPasswordDialogOpen(open);
+        if (!open) {
+          setSelectedUser(null);
+          setTemporaryPassword("");
+        }
+      }}>
+        <DialogContent data-testid="dialog-password-reset">
+          <DialogHeader>
+            <DialogTitle>Password Reset Successfully</DialogTitle>
+            <DialogDescription>
+              A temporary password has been generated for{" "}
+              <strong>{selectedUser?.email}</strong>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="bg-muted p-4 rounded-md">
+              <p className="text-sm text-muted-foreground mb-2">Temporary Password:</p>
+              <p className="font-mono text-lg font-bold" data-testid="text-temp-password">
+                {temporaryPassword}
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Please provide this temporary password to the user securely. They should change it after logging in.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                navigator.clipboard.writeText(temporaryPassword);
+                toast({
+                  title: "Copied",
+                  description: "Temporary password copied to clipboard",
+                });
+              }}
+              data-testid="button-copy-password"
+            >
+              Copy Password
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setResetPasswordDialogOpen(false);
+                setSelectedUser(null);
+                setTemporaryPassword("");
+              }}
+              data-testid="button-close-password-dialog"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
