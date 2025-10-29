@@ -95,6 +95,9 @@ export default function AnalysisDetailPage() {
   const [investigationDescription, setInvestigationDescription] = useState("");
   const [investigationPriority, setInvestigationPriority] = useState<"low" | "medium" | "high" | "critical">("medium");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [duplicateSearchDialogOpen, setDuplicateSearchDialogOpen] = useState(false);
+  const [duplicateSearchResults, setDuplicateSearchResults] = useState<any>(null);
+  const [searchingDuplicates, setSearchingDuplicates] = useState(false);
 
   // Fetch analysis with vehicles
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
@@ -130,6 +133,30 @@ export default function AnalysisDetailPage() {
   const handleDownloadPDF = () => {
     if (!id) return;
     window.open(`/api/video-analyses/${id}/report`, '_blank');
+  };
+
+  const handleSearchDuplicates = async () => {
+    if (!analysis?.fileHash) return;
+    
+    setSearchingDuplicates(true);
+    setDuplicateSearchDialogOpen(true);
+    
+    try {
+      const response = await fetch(`/api/video-analyses/duplicates/${analysis.fileHash}`);
+      if (!response.ok) throw new Error("Failed to search for duplicates");
+      
+      const data = await response.json();
+      setDuplicateSearchResults(data);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to search for duplicate videos",
+        variant: "destructive",
+      });
+      setDuplicateSearchDialogOpen(false);
+    } finally {
+      setSearchingDuplicates(false);
+    }
   };
 
   const createShareMutation = useMutation({
@@ -1225,15 +1252,17 @@ export default function AnalysisDetailPage() {
                     </div>
                   </div>
 
-                  {/* Search for Duplicates Button - Placeholder */}
+                  {/* Search for Duplicates Button */}
                   <div className="pt-2">
                     <Button
                       variant="outline"
                       className="w-full"
+                      onClick={handleSearchDuplicates}
+                      disabled={searchingDuplicates}
                       data-testid="button-search-duplicates"
                     >
                       <Search className="w-4 h-4 mr-2" />
-                      Search for Duplicates
+                      {searchingDuplicates ? "Searching..." : "Search for Duplicates"}
                     </Button>
                   </div>
                 </CardContent>
@@ -1925,6 +1954,141 @@ export default function AnalysisDetailPage() {
                 data-testid="button-confirm-create-investigation"
               >
                 {createInvestigationMutation.isPending ? "Creating..." : "Create Investigation"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Duplicate Search Dialog */}
+        <Dialog open={duplicateSearchDialogOpen} onOpenChange={setDuplicateSearchDialogOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Shield className="w-5 h-5 text-primary" />
+                Duplicate Video Search Results
+              </DialogTitle>
+              <DialogDescription>
+                Videos with identical file hash (SHA-256): {analysis.fileHash?.substring(0, 16)}...
+              </DialogDescription>
+            </DialogHeader>
+            
+            {searchingDuplicates ? (
+              <div className="py-12 text-center">
+                <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Searching for duplicate videos...</p>
+              </div>
+            ) : duplicateSearchResults ? (
+              <div className="space-y-4 py-4 max-h-[500px] overflow-y-auto">
+                {/* Summary */}
+                <Alert className="border-primary/20">
+                  <Info className="h-4 w-4" />
+                  <AlertTitle>Search Summary</AlertTitle>
+                  <AlertDescription>
+                    {duplicateSearchResults.message}
+                  </AlertDescription>
+                </Alert>
+
+                {/* Your Videos */}
+                {duplicateSearchResults.ownVideos && duplicateSearchResults.ownVideos.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-semibold">Your Uploads ({duplicateSearchResults.ownVideos.length})</h3>
+                    </div>
+                    <div className="space-y-2">
+                      {duplicateSearchResults.ownVideos.map((video: any) => (
+                        <Card 
+                          key={video.id} 
+                          className={`hover-elevate cursor-pointer ${video.id === id ? 'border-primary/50 bg-primary/5' : ''}`}
+                          onClick={() => {
+                            if (video.id !== id) {
+                              setLocation(`/user/analyses/${video.id}`);
+                              setDuplicateSearchDialogOpen(false);
+                            }
+                          }}
+                          data-testid={`duplicate-video-${video.id}`}
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-start gap-3">
+                              <FileVideo className="w-5 h-5 text-muted-foreground mt-0.5" />
+                              <div className="flex-1 min-w-0 space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium text-sm break-all">{video.filename}</p>
+                                  {video.id === id && (
+                                    <Badge variant="default" className="text-xs">Current</Badge>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                                  <span className="flex items-center gap-1">
+                                    <Calendar className="w-3 h-3" />
+                                    {format(new Date(video.uploadedAt), "MMM d, yyyy")}
+                                  </span>
+                                  {video.fileSizeBytes && (
+                                    <span className="flex items-center gap-1">
+                                      <FileText className="w-3 h-3" />
+                                      {(video.fileSizeBytes / (1024 * 1024)).toFixed(2)} MB
+                                    </span>
+                                  )}
+                                  <Badge 
+                                    variant={video.status === "completed" ? "default" : "secondary"}
+                                    className="text-xs"
+                                  >
+                                    {video.status}
+                                  </Badge>
+                                </div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Other Users' Videos */}
+                {duplicateSearchResults.otherVideosCount > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="font-semibold">Other Users</h3>
+                    <Card className="border-muted">
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-3">
+                          <Users className="w-5 h-5 text-muted-foreground mt-0.5" />
+                          <div className="flex-1 space-y-1">
+                            <p className="font-medium text-sm">
+                              {duplicateSearchResults.otherVideosCount} identical {duplicateSearchResults.otherVideosCount === 1 ? 'video' : 'videos'}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              This exact file has been uploaded by {duplicateSearchResults.otherVideosCount} other {duplicateSearchResults.otherVideosCount === 1 ? 'user' : 'users'}. User identities are kept private for security.
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                {/* No Duplicates Found */}
+                {duplicateSearchResults.totalMatches === 1 && (
+                  <div className="py-8 text-center">
+                    <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
+                    <p className="font-medium">Unique Video</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      This is the only instance of this video file
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setDuplicateSearchDialogOpen(false);
+                  setDuplicateSearchResults(null);
+                }}
+                data-testid="button-close-duplicate-search"
+              >
+                Close
               </Button>
             </DialogFooter>
           </DialogContent>
