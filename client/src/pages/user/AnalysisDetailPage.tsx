@@ -68,6 +68,8 @@ import {
   Users,
   Edit,
   AlertCircle,
+  Info,
+  Check,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
 import { format } from "date-fns";
@@ -1132,7 +1134,7 @@ export default function AnalysisDetailPage() {
                 <CardTitle>File Information</CardTitle>
                 <CardDescription>Technical details and integrity verification</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-4">
                 <div className="flex items-start gap-3">
                   <FileVideo className="w-4 h-4 text-muted-foreground mt-0.5" />
                   <div className="flex-1 min-w-0">
@@ -1151,39 +1153,92 @@ export default function AnalysisDetailPage() {
                     </div>
                   </div>
                 )}
-                {analysis.fileHash && (
-                  <div className="flex items-start gap-3">
-                    <Grid3x3 className="w-4 h-4 text-muted-foreground mt-0.5" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">File Hash (SHA-256)</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <code className="text-xs text-muted-foreground font-mono bg-muted px-2 py-1 rounded break-all" data-testid="text-file-hash">
-                          {analysis.fileHash}
-                        </code>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Copy file hash"
-                          onClick={() => {
-                            navigator.clipboard.writeText(analysis.fileHash || '');
-                            toast({
-                              title: "Copied",
-                              description: "File hash copied to clipboard",
-                            });
-                          }}
-                          data-testid="button-copy-hash"
-                        >
-                          <Copy className="w-3 h-3" />
-                        </Button>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        This cryptographic hash verifies file integrity and enables duplicate detection
-                      </p>
-                    </div>
-                  </div>
-                )}
               </CardContent>
             </Card>
+
+            {/* Enhanced File Hash Card - More Prominent */}
+            {analysis.fileHash && (
+              <Card className="border-primary/20">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-primary" />
+                    <div className="flex-1">
+                      <CardTitle className="text-base">File Integrity Hash</CardTitle>
+                      <CardDescription>SHA-256 cryptographic fingerprint for verification and duplicate detection</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Hash Display */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium">SHA-256 Hash</p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2"
+                        onClick={() => {
+                          navigator.clipboard.writeText(analysis.fileHash || '');
+                          toast({
+                            title: "Copied",
+                            description: "File hash copied to clipboard",
+                          });
+                        }}
+                        data-testid="button-copy-hash"
+                      >
+                        <Copy className="w-3 h-3 mr-1" />
+                        Copy
+                      </Button>
+                    </div>
+                    <code className="block text-xs font-mono bg-muted p-3 rounded-md border break-all" data-testid="text-file-hash">
+                      {analysis.fileHash}
+                    </code>
+                  </div>
+
+                  {/* Information Section */}
+                  <div className="bg-muted/50 p-3 rounded-md space-y-2 border">
+                    <div className="flex items-start gap-2">
+                      <Info className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                      <div className="space-y-1 text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground">What is this hash?</p>
+                        <p>This SHA-256 hash is a unique 64-character cryptographic fingerprint of your video file. Think of it as a digital signature that uniquely identifies this exact file.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Usage Information */}
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">How is it used?</p>
+                    <div className="grid gap-2">
+                      <div className="flex items-start gap-2 text-xs">
+                        <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <p className="text-muted-foreground"><span className="font-medium text-foreground">File Integrity:</span> Verify the file hasn't been corrupted or tampered with</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-xs">
+                        <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <p className="text-muted-foreground"><span className="font-medium text-foreground">Duplicate Detection:</span> Automatically identify identical videos across all users</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-xs">
+                        <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <p className="text-muted-foreground"><span className="font-medium text-foreground">Privacy-Preserving:</span> Detect duplicates without revealing who uploaded them</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Search for Duplicates Button - Placeholder */}
+                  <div className="pt-2">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      data-testid="button-search-duplicates"
+                    >
+                      <Search className="w-4 h-4 mr-2" />
+                      Search for Duplicates
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* Vehicles Tab */}
