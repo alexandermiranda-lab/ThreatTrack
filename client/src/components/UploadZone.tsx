@@ -54,11 +54,20 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to validate video');
+      try {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to validate video');
+      } catch (parseError) {
+        // If error response isn't JSON, use status text
+        throw new Error(`Failed to validate video: ${response.statusText || 'Unknown error'}`);
+      }
     }
 
-    return response.json();
+    try {
+      return await response.json();
+    } catch (parseError) {
+      throw new Error('Server returned invalid response format');
+    }
   };
 
   const uploadVideo = async (file: File) => {
@@ -94,11 +103,28 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       xhr.open('POST', '/api/video-upload');
       
       xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(JSON.parse(xhr.responseText));
-        } else {
-          const errorData = JSON.parse(xhr.responseText);
-          reject(new Error(errorData.error || `Upload failed: ${xhr.statusText}`));
+        try {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            // Try to parse JSON response
+            try {
+              const data = JSON.parse(xhr.responseText);
+              resolve(data);
+            } catch (parseError) {
+              // If response isn't JSON, reject with a clear error
+              reject(new Error('Server returned invalid response format'));
+            }
+          } else {
+            // Try to parse error response
+            try {
+              const errorData = JSON.parse(xhr.responseText);
+              reject(new Error(errorData.error || `Upload failed: ${xhr.statusText}`));
+            } catch (parseError) {
+              // If error response isn't JSON, use status text
+              reject(new Error(`Upload failed: ${xhr.statusText || 'Unknown error'}`));
+            }
+          }
+        } catch (err) {
+          reject(new Error('Upload processing error'));
         }
       };
       
