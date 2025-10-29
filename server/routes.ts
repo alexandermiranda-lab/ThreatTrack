@@ -5356,6 +5356,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Search for duplicate videos by file hash (authenticated users)
+  app.get("/api/video-analyses/duplicates/:hash", isAuthenticatedCombined, async (req: any, res) => {
+    try {
+      const { hash } = req.params;
+      const userId = req.user.id || req.user.claims?.sub;
+      
+      // Validate hash format (SHA-256 is 64 hex characters)
+      if (!hash || hash.length !== 64 || !/^[a-f0-9]{64}$/i.test(hash)) {
+        return res.status(400).json({ error: "Invalid hash format. Expected 64-character SHA-256 hex string." });
+      }
+
+      // Find all videos with this hash
+      const duplicates = await storage.findVideosByHash(hash);
+      
+      // Privacy-preserving response: separate own videos from others
+      const ownVideos = duplicates.filter(v => v.userId === userId);
+      const otherVideos = duplicates.filter(v => v.userId !== userId);
+      
+      res.json({
+        hash,
+        totalMatches: duplicates.length,
+        ownVideos: ownVideos.map(v => ({
+          id: v.id,
+          filename: v.filename,
+          uploadedAt: v.uploadedAt,
+          status: v.status,
+          duration: v.duration,
+          fileHash: v.fileHash,
+          fileSizeBytes: v.fileSizeBytes,
+        })),
+        otherVideosCount: otherVideos.length, // Just the count, no details (privacy)
+        message: otherVideos.length > 0 
+          ? `Found ${otherVideos.length} identical video(s) uploaded by other user(s)`
+          : ownVideos.length > 1
+            ? "You have uploaded this exact video multiple times"
+            : ownVideos.length === 1
+              ? "This is the only instance of this video"
+              : "No videos found with this hash"
+      });
+    } catch (error) {
+      console.error("Error searching for duplicate videos:", error);
+      res.status(500).json({ error: "Failed to search for duplicates" });
+    }
+  });
+
   // Get all video analyses (for current user)
   app.get("/api/video-analyses", isAuthenticatedCombined, async (req: any, res) => {
     try {
