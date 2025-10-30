@@ -200,12 +200,33 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       setError(null);
       setValidating(true);
 
-      // Step 1: Validate and detect codec
-      const info = await validateVideo(file);
+      // Skip validation for files > 20MB due to HTTP upload limits
+      // Large files will be validated during processing after direct-to-storage upload
+      const VALIDATION_SIZE_LIMIT = 20 * 1024 * 1024; // 20MB
       
-      // Store file and codec info for later
-      setPendingFile(file);
-      setCodecInfo(info);
+      if (file.size <= VALIDATION_SIZE_LIMIT) {
+        // Step 1: Validate and detect codec for small files
+        const info = await validateVideo(file);
+        
+        // Store file and codec info for later
+        setPendingFile(file);
+        setCodecInfo(info);
+      } else {
+        // For large files, create a basic info object without validation
+        setPendingFile(file);
+        setCodecInfo({
+          codec: "unknown",
+          codecLongName: "Will be detected during processing",
+          resolution: "Unknown",
+          duration: 0,
+          frameRate: 0,
+          browserCompatible: true,
+          estimatedProcessingTime: "Will be calculated during processing",
+          playbackWarning: null,
+          filename: file.name,
+          size: file.size,
+        });
+      }
       
       // Show confirmation dialog
       setShowConfirmDialog(true);
