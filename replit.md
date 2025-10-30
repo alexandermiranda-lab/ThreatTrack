@@ -42,6 +42,7 @@ Key architectural decisions include:
 - **Documentation System**: Separate user-facing and admin-facing documentation.
 - **Activity Logging System**: Comprehensive audit trail capturing user actions, stored in `audit_logs` table with Admin UI for viewing and filtering.
 - **File Hash & Duplicate Detection System**: SHA-256 file hashing for unique video identification, enabling duplicate detection across the platform while maintaining user privacy.
+- **Video Processing Performance Logging**: Comprehensive timing and performance tracking system for video analysis pipeline. Includes detailed step-by-step timing logs, dynamic ETA calculations based on actual performance, per-frame analysis metrics (AI calls, thumbnail uploads, DB operations), and a final performance summary showing duration and percentage breakdown of each processing stage. This system enables production performance monitoring and bottleneck identification.
 
 ## Deployment Requirements
 
