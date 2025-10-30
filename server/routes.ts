@@ -73,7 +73,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if authenticated via Replit Auth first (OIDC)
       if (req.user?.claims?.sub) {
         const userId = req.user.claims.sub;
-        console.log(`Fetching OIDC user with ID: ${userId}`);
         const user = await storage.getUserWithSubscription(userId);
         if (!user) {
           console.error(`OIDC user not found in database: ${userId}`);
@@ -134,7 +133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const user = req.user;
     
     // Check local auth user (has role directly on req.user)
-    if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.isAdmin)) {
+    if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.role === 'admin' || user.isAdmin)) {
       return next();
     }
     
@@ -142,7 +141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (user?.claims?.sub) {
       try {
         const dbUser = await storage.getUser(user.claims.sub);
-        if (dbUser && (dbUser.role === 'super_admin' || dbUser.role === 'administrator')) {
+        if (dbUser && (dbUser.role === 'super_admin' || dbUser.role === 'administrator' || dbUser.role === 'admin')) {
           return next();
         }
       } catch (error) {
@@ -158,7 +157,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const user = req.user;
     
     // Check local auth user
-    if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.role === 'threat_analyst' || user.isAdmin)) {
+    if (user?.role && (user.role === 'super_admin' || user.role === 'administrator' || user.role === 'admin' || user.role === 'threat_analyst' || user.isAdmin)) {
       return next();
     }
     
@@ -166,7 +165,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (req.user?.claims?.sub) {
       try {
         const dbUser = await storage.getUser(req.user.claims.sub);
-        if (dbUser && (dbUser.role === 'super_admin' || dbUser.role === 'administrator' || dbUser.role === 'threat_analyst' || dbUser.isAdmin)) {
+        if (dbUser && (dbUser.role === 'super_admin' || dbUser.role === 'administrator' || dbUser.role === 'admin' || dbUser.role === 'threat_analyst' || dbUser.isAdmin)) {
           return next();
         }
       } catch (error) {

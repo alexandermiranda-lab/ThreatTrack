@@ -539,7 +539,7 @@ export class DatabaseStorage implements IStorage {
         firstName: userData.firstName,
         lastName: userData.lastName,
         role: userData.role || 'user',
-        isAdmin: userData.role === 'super_admin' || userData.role === 'administrator',
+        isAdmin: userData.role === 'super_admin' || userData.role === 'administrator' || userData.role === 'admin',
         profileImageUrl: userData.profileImageUrl || null,
         provider: 'local',
         emailVerified: true,
@@ -573,7 +573,7 @@ export class DatabaseStorage implements IStorage {
     return {
       ...user,
       // Compute isAdmin based on role for proper frontend access control
-      isAdmin: user.role === 'super_admin' || user.role === 'administrator',
+      isAdmin: user.role === 'super_admin' || user.role === 'administrator' || user.role === 'admin',
       subscription: subscription || null,
       videoUsage: videoUsage || null,
       planOverride: planOverride || null,
