@@ -3,7 +3,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
-import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { ObjectStorageService, ObjectNotFoundError, objectStorageClient } from "./objectStorage";
 import { storage } from "./storage";
 import { insertVideoAnalysisSchema, insertSubscriptionPlanSchema, insertUserSubscriptionSchema, insertUserPlanOverrideSchema, insertAnalystReviewRequestSchema, updateAnalystReviewRequestSchema, insertInvestigationSchema, updateInvestigationSchema, insertInvestigationAnalysisSchema, insertCommunityCategorySchema, insertCommunityPostSchema, insertCommunityCommentSchema, insertCommunityFlagSchema, type VehicleWithPlates } from "@shared/schema";
 import { processVideo } from "./videoProcessor";
