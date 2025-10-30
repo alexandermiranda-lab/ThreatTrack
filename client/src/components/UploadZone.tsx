@@ -87,6 +87,24 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
   };
 
   const uploadVideo = async (file: File) => {
+    // Try direct-to-storage upload for files > 20MB
+    // Fall back to traditional upload if it fails
+    const DIRECT_UPLOAD_THRESHOLD = 20 * 1024 * 1024; // 20MB
+    
+    if (file.size > DIRECT_UPLOAD_THRESHOLD) {
+      try {
+        return await uploadViaDirectStorage(file);
+      } catch (directError: any) {
+        console.warn('Direct upload failed, falling back to traditional upload:', directError);
+        // Fall through to traditional upload
+      }
+    }
+    
+    // Traditional upload method (works for files <= server limit)
+    return await uploadViaHttp(file);
+  };
+
+  const uploadViaDirectStorage = async (file: File) => {
     // Step 1: Initialize upload and get signed URL
     const initResponse = await fetch('/api/video-upload/init', {
       method: 'POST',
@@ -179,6 +197,65 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
     }
 
     return await finalizeResponse.json();
+  };
+
+  const uploadViaHttp = async (file: File) => {
+    // Traditional HTTP upload (original method)
+    const formData = new FormData();
+    formData.append('video', file);
+    
+    // Include route context if provided
+    if (routeContext) {
+      if (routeContext.routeStartTime) {
+        formData.append('routeStartTime', new Date(routeContext.routeStartTime).toISOString());
+      }
+      if (routeContext.routeStartLocation) formData.append('routeStartLocation', routeContext.routeStartLocation);
+      if (routeContext.routeEndLocation) formData.append('routeEndLocation', routeContext.routeEndLocation);
+      if (routeContext.routeDuration) formData.append('routeDuration', routeContext.routeDuration);
+      if (routeContext.vehicleOccupants) formData.append('vehicleOccupants', routeContext.vehicleOccupants);
+      if (routeContext.finalDestination) formData.append('finalDestination', routeContext.finalDestination);
+      if (routeContext.userThreatConfidence) formData.append('userThreatConfidence', routeContext.userThreatConfidence);
+    }
+
+    const xhr = new XMLHttpRequest();
+
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable) {
+        const percentComplete = Math.round((e.loaded / e.total) * 100);
+        setProgress(percentComplete);
+      }
+    });
+
+    const response = await new Promise<any>((resolve, reject) => {
+      xhr.open('POST', '/api/video-upload');
+      
+      xhr.onload = () => {
+        try {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              resolve(data);
+            } catch (parseError) {
+              reject(new Error('Server returned invalid response format'));
+            }
+          } else {
+            try {
+              const errorData = JSON.parse(xhr.responseText);
+              reject(new Error(errorData.error || `Upload failed: ${xhr.statusText}`));
+            } catch (parseError) {
+              reject(new Error(`Upload failed: ${xhr.statusText || 'Unknown error'}`));
+            }
+          }
+        } catch (err) {
+          reject(new Error('Upload processing error'));
+        }
+      };
+      
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(formData);
+    });
+
+    return response;
   };
 
   const handleFile = async (file: File) => {
