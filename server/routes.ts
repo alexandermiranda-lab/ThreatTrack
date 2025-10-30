@@ -5282,7 +5282,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const calculatedHash = await calculateFileHash(tmpVideoPath);
           await storage.updateVideoAnalysisHash(analysis.id, calculatedHash);
 
-          const { processVideoWithAI } = await import('./videoProcessor');
+          const { processVideoWithAI } = await import('./realVideoProcessor');
           await processVideoWithAI(analysis.id, tmpVideoPath);
 
           // Clean up temporary file
