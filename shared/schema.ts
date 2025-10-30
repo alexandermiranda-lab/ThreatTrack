@@ -1881,10 +1881,12 @@ export type AnalysisWithVehicles = VideoAnalysis & {
   vehicles: VehicleWithPlates[];
 };
 
-export type UserWithSubscription = User & {
+export type UserWithSubscription = Omit<User, 'passwordHash'> & {
   subscription: (UserSubscription & { plan: SubscriptionPlan }) | null;
   videoUsage: VideoUsage | null;
   planOverride: UserPlanOverride | null;
+  hasPassword?: boolean; // Whether user has a password set (for local auth)
+  passwordHash?: never; // Explicitly exclude passwordHash for security
 };
 
 export type SubscriptionWithPlan = UserSubscription & {

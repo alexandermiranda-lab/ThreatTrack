@@ -570,14 +570,19 @@ export class DatabaseStorage implements IStorage {
     const videoUsage = await this.getCurrentVideoUsage(userId);
     const planOverride = await this.getUserPlanOverride(userId);
 
+    // Don't send passwordHash to frontend for security reasons
+    const { passwordHash, ...userWithoutHash } = user;
+
     return {
-      ...user,
+      ...userWithoutHash,
       // Compute isAdmin based on role for proper frontend access control
       isAdmin: user.role === 'super_admin' || user.role === 'administrator' || user.role === 'admin',
+      // Indicate if user has a password (for enabling password change button)
+      hasPassword: !!passwordHash,
       subscription: subscription || null,
       videoUsage: videoUsage || null,
       planOverride: planOverride || null,
-    };
+    } as UserWithSubscription;
   }
 
   // Subscription Plans

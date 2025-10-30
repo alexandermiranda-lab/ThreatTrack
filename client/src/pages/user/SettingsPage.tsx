@@ -398,7 +398,7 @@ export default function SettingsPage() {
     "user": "User",
   } as const;
 
-  const hasPassword = !!user.passwordHash;
+  const hasPassword = !!user?.hasPassword;
   const is2FAEnabled = twoFactorStatus?.enabled || false;
 
   return (
