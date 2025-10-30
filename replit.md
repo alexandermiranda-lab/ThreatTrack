@@ -24,13 +24,13 @@ The platform implements a Two-Tier Account System (Community and Full accounts) 
 The database schema supports users, subscriptions, video analyses, detected vehicles, license plates, secure file shares, and user preferences. API endpoints are categorized for various functionalities, including public access, authenticated users, security, file sharing, video, admin, and threat management. Authentication uses Replit Auth for session-based login.
 
 Key architectural decisions include:
-- **Direct-to-Storage Upload System**: Utilizes Google Cloud Storage signed URLs for client-to-GCS direct uploads, bypassing HTTP upload limits and supporting files up to 10GB.
+- **Direct-to-Storage Upload System**: Utilizes Replit's sidecar signing service (`http://127.0.0.1:1106/object-storage/signed-object-url`) for generating signed URLs, enabling client-to-GCS direct uploads that bypass HTTP upload limits and support files up to 10GB. Automatically activated for files > 20MB with fallback to traditional HTTP upload. Tested and verified with 465MB files in development.
 - **Video Processing Recovery**: Automatic system for retrying failed video processing.
 - **Detection Accuracy System**: Comprehensive validation and quality control for vehicle detections.
 - **Threat Type Tuning System**: Super Admin configurable detection parameters for threat types.
 - **Trial Feature Management System**: Comprehensive system for managing trial-specific and base subscription features, including automatic transition upon trial expiration.
-- **Admin Panel**: A Super Admin Dashboard (`/admin`) for comprehensive site management (Users, Subscriptions, Plans, Threat Types, Intelligence Features, Video Analyses, Activity Logs, Reports, DB Monitoring).
-- **Role-Based Permission System**: Granular RBAC across four roles for API and UI access control.
+- **Admin Panel**: A Super Admin Dashboard (`/admin`) for comprehensive site management (Users, Subscriptions, Plans, Threat Types, Intelligence Features, Video Analyses, Activity Logs, Reports, DB Monitoring). Admin access computed from user role: 'super_admin' and 'administrator' roles both grant full admin panel access.
+- **Role-Based Permission System**: Granular RBAC across four roles for API and UI access control. Frontend `isAdmin` field is computed server-side based on role ('super_admin' or 'administrator') to ensure consistent authorization.
 - **Analyst Review Request System**: Allows users to request professional threat analyst review.
 - **Custom Investigation System**: Enables users to create and track specific threats across multiple video analyses.
 - **Unified Threat Intelligence Page**: Aggregates threat data by license plate with dynamic threat levels.
@@ -42,6 +42,21 @@ Key architectural decisions include:
 - **Documentation System**: Separate user-facing and admin-facing documentation.
 - **Activity Logging System**: Comprehensive audit trail capturing user actions, stored in `audit_logs` table with Admin UI for viewing and filtering.
 - **File Hash & Duplicate Detection System**: SHA-256 file hashing for unique video identification, enabling duplicate detection across the platform while maintaining user privacy.
+
+## Deployment Requirements
+
+### Production Environment
+**CRITICAL**: This application requires a **Reserved VM** deployment, NOT Autoscale.
+
+**Why Reserved VM is Required:**
+- Video processing runs as a background task that can take several minutes to complete
+- Autoscale deployments terminate long-running background processes, causing video analysis to hang at 0%
+- Reserved VM provides persistent processes that allow background video processing to complete successfully
+
+**Development vs Production:**
+- **Development**: Works perfectly with direct-to-storage uploads (tested with 465MB files)
+- **Production (Autoscale)**: Uploads succeed, but video processing fails due to process termination
+- **Production (Reserved VM)**: Full functionality with complete video processing support
 
 ## External Dependencies
 - **Replit Object Storage**: For video files, thumbnails, and secure file sharing.
