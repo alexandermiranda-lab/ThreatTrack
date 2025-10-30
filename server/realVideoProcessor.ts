@@ -7,23 +7,95 @@ import { drawBoundingBox } from "./imageAnnotator";
 import path from 'path';
 
 /**
+ * Performance tracker for timing video processing steps
+ */
+class PerformanceTracker {
+  private startTime: number;
+  private stepTimes: Map<string, number> = new Map();
+  private lastStepTime: number;
+  
+  constructor(private analysisId: string) {
+    this.startTime = Date.now();
+    this.lastStepTime = this.startTime;
+  }
+  
+  startStep(stepName: string) {
+    this.lastStepTime = Date.now();
+    console.log(`[${this.analysisId}] 🔵 Starting: ${stepName}`);
+  }
+  
+  endStep(stepName: string, details?: any) {
+    const now = Date.now();
+    const stepDuration = now - this.lastStepTime;
+    const totalElapsed = now - this.startTime;
+    this.stepTimes.set(stepName, stepDuration);
+    
+    const detailsStr = details ? ` | ${JSON.stringify(details)}` : '';
+    console.log(`[${this.analysisId}] ✅ Completed: ${stepName} | Duration: ${this.formatDuration(stepDuration)} | Total Elapsed: ${this.formatDuration(totalElapsed)}${detailsStr}`);
+    
+    this.lastStepTime = now;
+    return stepDuration;
+  }
+  
+  logProgress(message: string, details?: any) {
+    const totalElapsed = Date.now() - this.startTime;
+    const detailsStr = details ? ` | ${JSON.stringify(details)}` : '';
+    console.log(`[${this.analysisId}] ⏱️  ${message} | Elapsed: ${this.formatDuration(totalElapsed)}${detailsStr}`);
+  }
+  
+  getTotalElapsed(): number {
+    return Date.now() - this.startTime;
+  }
+  
+  formatDuration(ms: number): string {
+    if (ms < 1000) return `${ms}ms`;
+    const seconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    if (minutes > 0) {
+      return `${minutes}m ${remainingSeconds}s`;
+    }
+    return `${seconds}s`;
+  }
+  
+  logSummary() {
+    const totalElapsed = this.getTotalElapsed();
+    console.log(`[${this.analysisId}] 📊 Performance Summary:`);
+    console.log(`[${this.analysisId}]   Total Duration: ${this.formatDuration(totalElapsed)}`);
+    Array.from(this.stepTimes.entries()).forEach(([step, duration]) => {
+      const percentage = ((duration / totalElapsed) * 100).toFixed(1);
+      console.log(`[${this.analysisId}]   - ${step}: ${this.formatDuration(duration)} (${percentage}%)`);
+    });
+  }
+}
+
+/**
  * Process a video file using real AI vision analysis
  * Extracts frames, analyzes each with GPT-4 Vision, and stores results
  */
 export async function processVideoWithAI(analysisId: string, videoPath: string) {
+  const tracker = new PerformanceTracker(analysisId);
+  
   try {
-    console.log(`[${analysisId}] Starting AI-powered video analysis`);
+    console.log(`[${analysisId}] 🚀 Starting AI-powered video analysis`);
+    console.log(`[${analysisId}] Video Path: ${videoPath}`);
+    console.log(`[${analysisId}] Environment: ${process.env.NODE_ENV || 'development'}`);
     
     // Update status to processing
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 5);
 
     // Get video metadata
-    console.log(`[${analysisId}] Extracting video metadata...`);
+    tracker.startStep("Extract Video Metadata");
     const metadata = await getVideoMetadata(videoPath);
-    console.log(`[${analysisId}] Video metadata:`, metadata);
+    tracker.endStep("Extract Video Metadata", { 
+      duration: metadata.duration,
+      width: metadata.width,
+      height: metadata.height,
+      fps: metadata.frameRate
+    });
 
     // Extract frames from video
-    console.log(`[${analysisId}] Extracting frames from video...`);
+    tracker.startStep("Extract Frames");
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 15);
     
     const frames = await extractFrames(videoPath, {
@@ -31,7 +103,7 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       maxFrames: 30, // Maximum 30 frames (1 minute of footage at 2s intervals)
     });
     
-    console.log(`[${analysisId}] Extracted ${frames.length} frames`);
+    tracker.endStep("Extract Frames", { frameCount: frames.length });
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 25);
 
     if (frames.length === 0) {
@@ -41,15 +113,38 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     // Analyze each frame with AI
     let totalDetections = 0;
     const frameProgressIncrement = 60 / frames.length; // 60% progress for frame analysis
+    let totalFrameTime = 0;
+    let totalAITime = 0;
+    let totalUploadTime = 0;
+    let totalDBTime = 0;
 
+    tracker.startStep("Analyze All Frames");
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
-      console.log(`[${analysisId}] Analyzing frame ${i + 1}/${frames.length} at ${frame.timestamp}s...`);
+      const frameStartTime = Date.now();
+      
+      // Calculate estimated time remaining based on average time per frame
+      let estimatedRemaining = '';
+      if (i > 0) {
+        const avgTimePerFrame = totalFrameTime / i;
+        const remainingFrames = frames.length - i;
+        const estimatedMs = avgTimePerFrame * remainingFrames;
+        estimatedRemaining = ` | ETA: ${tracker.formatDuration(estimatedMs)}`;
+      }
+      
+      tracker.logProgress(`Analyzing frame ${i + 1}/${frames.length} at ${frame.timestamp}s${estimatedRemaining}`);
 
       try {
         // Analyze frame with GPT-4 Vision
+        const aiStartTime = Date.now();
         const detections = await analyzeFrameForVehicles(frame.imageBuffer);
-        console.log(`[${analysisId}] Found ${detections.length} vehicles in frame ${i + 1}`);
+        const aiDuration = Date.now() - aiStartTime;
+        totalAITime += aiDuration;
+        
+        tracker.logProgress(`Frame ${i + 1} AI analysis complete`, { 
+          detections: detections.length,
+          aiDuration: tracker.formatDuration(aiDuration)
+        });
 
         // Store each detected vehicle
         for (const detection of detections) {
@@ -78,8 +173,11 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
           );
 
           // Upload annotated thumbnail to object storage
+          const uploadStartTime = Date.now();
           const thumbnailFilename = `thumbnails/${analysisId}-frame${frame.frameNumber}-${Date.now()}.jpg`;
           const thumbnailUrl = await uploadObject(thumbnailFilename, annotatedFrame, 'image/jpeg');
+          const uploadDuration = Date.now() - uploadStartTime;
+          totalUploadTime += uploadDuration;
 
           const vehicleData: InsertDetectedVehicle = {
             analysisId,
@@ -93,7 +191,10 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
             boundingBox,
           };
 
+          const dbStartTime = Date.now();
           const vehicle = await storage.createDetectedVehicle(vehicleData);
+          const dbDuration = Date.now() - dbStartTime;
+          totalDBTime += dbDuration;
           totalDetections++;
 
           // Store license plate if detected
@@ -106,11 +207,22 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
             };
 
             await storage.createLicensePlate(plateData);
-            console.log(`[${analysisId}] Detected plate: ${plateData.plateNumber}`);
+            tracker.logProgress(`Detected plate: ${plateData.plateNumber}`);
           }
         }
+        
+        // Track total frame processing time
+        const frameDuration = Date.now() - frameStartTime;
+        totalFrameTime += frameDuration;
+        
+        tracker.logProgress(`Frame ${i + 1} complete`, {
+          frameDuration: tracker.formatDuration(frameDuration),
+          avgPerFrame: tracker.formatDuration(totalFrameTime / (i + 1))
+        });
       } catch (frameError) {
-        console.error(`[${analysisId}] Error analyzing frame ${i + 1}:`, frameError);
+        console.error(`[${analysisId}] ❌ Error analyzing frame ${i + 1}:`, frameError);
+        const frameDuration = Date.now() - frameStartTime;
+        totalFrameTime += frameDuration;
         // Continue with next frame
       }
 
@@ -118,19 +230,28 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       const progress = Math.min(95, 25 + Math.floor((i + 1) * frameProgressIncrement));
       await storage.updateVideoAnalysisStatus(analysisId, "processing", progress);
     }
+    
+    tracker.endStep("Analyze All Frames", {
+      totalFrames: frames.length,
+      totalDetections,
+      avgAITime: tracker.formatDuration(totalAITime / frames.length),
+      avgUploadTime: tracker.formatDuration(totalUploadTime / Math.max(1, totalDetections)),
+      avgDBTime: tracker.formatDuration(totalDBTime / Math.max(1, totalDetections))
+    });
 
     // Clean up temporary frame files
-    console.log(`[${analysisId}] Cleaning up temporary files...`);
+    tracker.startStep("Cleanup Temporary Files");
     await cleanupFrames(frames);
+    tracker.endStep("Cleanup Temporary Files");
 
     // Complete the analysis
+    tracker.startStep("Complete Analysis");
     const totalFrames = Math.floor(metadata.duration * metadata.frameRate);
     await storage.completeVideoAnalysis(analysisId, totalFrames, metadata.duration);
-
-    console.log(`[${analysisId}] Video analysis completed. Total detections: ${totalDetections}`);
+    tracker.endStep("Complete Analysis", { totalDetections });
 
     // Generate AI analysis report
-    console.log(`[${analysisId}] Generating AI analysis report...`);
+    tracker.startStep("Generate AI Report");
     try {
       const completedAnalysis = await storage.getVideoAnalysisWithVehicles(analysisId);
       if (completedAnalysis && completedAnalysis.vehicles.length > 0) {
@@ -138,16 +259,26 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
         const aiAnalysisAgent = new AIAnalysisAgent();
         const aiReport = await aiAnalysisAgent.generateComprehensiveReport(completedAnalysis);
         await storage.updateVideoAnalysisAIReport(analysisId, aiReport);
-        console.log(`[${analysisId}] AI analysis report generated successfully`);
+        tracker.endStep("Generate AI Report", { 
+          reportLength: aiReport.length,
+          vehicleCount: completedAnalysis.vehicles.length 
+        });
       } else {
-        console.log(`[${analysisId}] Skipping AI report generation - no vehicles detected`);
+        tracker.endStep("Generate AI Report", { skipped: true, reason: "no vehicles detected" });
       }
     } catch (aiError) {
-      console.error(`[${analysisId}] Error generating AI report:`, aiError);
+      console.error(`[${analysisId}] ❌ Error generating AI report:`, aiError);
+      tracker.endStep("Generate AI Report", { error: true });
       // Don't fail the entire analysis if AI report generation fails
     }
+    
+    // Log final performance summary
+    console.log(`[${analysisId}] ✅ Video analysis completed successfully!`);
+    tracker.logSummary();
+    
   } catch (error) {
-    console.error(`[${analysisId}] Error processing video:`, error);
+    const totalElapsed = tracker.getTotalElapsed();
+    console.error(`[${analysisId}] ❌ Error processing video after ${tracker.formatDuration(totalElapsed)}:`, error);
     await storage.updateVideoAnalysisStatus(analysisId, "failed", 0);
     throw error;
   }
