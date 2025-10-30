@@ -54,12 +54,28 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
     });
 
     if (!response.ok) {
+      let errorMessage = 'Failed to validate video';
       try {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to validate video');
+        errorMessage = errorData.error || errorMessage;
+        
+        // Log additional error details for debugging
+        console.error('Video validation error:', {
+          status: response.status,
+          error: errorData.error,
+          requiresUpgrade: errorData.requiresUpgrade,
+          accountType: errorData.accountType
+        });
+        
+        throw new Error(errorMessage);
       } catch (parseError) {
-        // If error response isn't JSON, use status text
-        throw new Error(`Failed to validate video: ${response.statusText || 'Unknown error'}`);
+        // If error response isn't JSON, use status info
+        console.error('Video validation failed with non-JSON response:', {
+          status: response.status,
+          statusText: response.statusText,
+          parseError: parseError instanceof Error ? parseError.message : String(parseError)
+        });
+        throw new Error(`${errorMessage}: ${response.statusText || `Error ${response.status}`}`);
       }
     }
 
