@@ -8,8 +8,9 @@ import { seedInvestigationTemplates } from "./seedInvestigationTemplates";
 import { seedCommunityCategories } from "./seedCommunityCategories";
 
 const app = express();
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// Increase payload size limits to support large video uploads (750MB)
+app.use(express.json({ limit: '800mb' }));
+app.use(express.urlencoded({ extended: false, limit: '800mb' }));
 
 app.use((req, res, next) => {
   const start = Date.now();
