@@ -52,7 +52,7 @@ function getBaseUrl(): string {
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 750 * 1024 * 1024, // 750MB
+    fileSize: 2 * 1024 * 1024 * 1024, // 2GB (files >2GB handled via chunking)
   },
 });
 

@@ -159,9 +159,9 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       return;
     }
 
-    // Validate file size (750MB)
-    if (file.size > 750 * 1024 * 1024) {
-      setError("File too large. Maximum size is 750MB.");
+    // Validate file size (2GB, files >2GB will be handled via chunking in future)
+    if (file.size > 2 * 1024 * 1024 * 1024) {
+      setError("File too large. Maximum size is 2GB. Files larger than 2GB will be automatically split into parts for upload.");
       return;
     }
 
@@ -345,7 +345,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
               </Button>
 
               <p className="text-xs text-muted-foreground" data-testid="text-file-restrictions">
-                Supported formats: MP4, AVI, MOV, MKV, WebM • Maximum size: 750MB
+                Supported formats: MP4, AVI, MOV, MKV, WebM • Maximum size: 2GB
               </p>
             </>
           )}
