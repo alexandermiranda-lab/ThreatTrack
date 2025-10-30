@@ -824,6 +824,13 @@ export class DatabaseStorage implements IStorage {
       .where(eq(videoAnalyses.id, id));
   }
 
+  async updateVideoAnalysisHash(id: string, fileHash: string): Promise<void> {
+    await db
+      .update(videoAnalyses)
+      .set({ fileHash })
+      .where(eq(videoAnalyses.id, id));
+  }
+
   async completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void> {
     await db
       .update(videoAnalyses)

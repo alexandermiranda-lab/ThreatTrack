@@ -87,25 +87,33 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
   };
 
   const uploadVideo = async (file: File) => {
-    const formData = new FormData();
-    formData.append('video', file);
-    
-    // Include route context if provided
-    if (routeContext) {
-      // Convert routeStartTime to ISO string if provided
-      if (routeContext.routeStartTime) {
-        formData.append('routeStartTime', new Date(routeContext.routeStartTime).toISOString());
+    // Step 1: Initialize upload and get signed URL
+    const initResponse = await fetch('/api/video-upload/init', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type,
+        fileSize: file.size,
+      }),
+    });
+
+    if (!initResponse.ok) {
+      let errorMessage = 'Failed to initialize upload';
+      try {
+        const errorData = await initResponse.json();
+        errorMessage = errorData.error || errorMessage;
+        throw new Error(errorMessage);
+      } catch (parseError) {
+        throw new Error(`${errorMessage}: ${initResponse.statusText || `Error ${initResponse.status}`}`);
       }
-      
-      // Add other context fields
-      if (routeContext.routeStartLocation) formData.append('routeStartLocation', routeContext.routeStartLocation);
-      if (routeContext.routeEndLocation) formData.append('routeEndLocation', routeContext.routeEndLocation);
-      if (routeContext.routeDuration) formData.append('routeDuration', routeContext.routeDuration);
-      if (routeContext.vehicleOccupants) formData.append('vehicleOccupants', routeContext.vehicleOccupants);
-      if (routeContext.finalDestination) formData.append('finalDestination', routeContext.finalDestination);
-      if (routeContext.userThreatConfidence) formData.append('userThreatConfidence', routeContext.userThreatConfidence);
     }
 
+    const { signedUrl, objectPath } = await initResponse.json();
+
+    // Step 2: Upload directly to Google Cloud Storage using signed URL
     const xhr = new XMLHttpRequest();
 
     xhr.upload.addEventListener('progress', (e) => {
@@ -115,40 +123,62 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       }
     });
 
-    const response = await new Promise<any>((resolve, reject) => {
-      xhr.open('POST', '/api/video-upload');
+    await new Promise<void>((resolve, reject) => {
+      xhr.open('PUT', signedUrl);
+      xhr.setRequestHeader('Content-Type', file.type);
       
       xhr.onload = () => {
-        try {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            // Try to parse JSON response
-            try {
-              const data = JSON.parse(xhr.responseText);
-              resolve(data);
-            } catch (parseError) {
-              // If response isn't JSON, reject with a clear error
-              reject(new Error('Server returned invalid response format'));
-            }
-          } else {
-            // Try to parse error response
-            try {
-              const errorData = JSON.parse(xhr.responseText);
-              reject(new Error(errorData.error || `Upload failed: ${xhr.statusText}`));
-            } catch (parseError) {
-              // If error response isn't JSON, use status text
-              reject(new Error(`Upload failed: ${xhr.statusText || 'Unknown error'}`));
-            }
-          }
-        } catch (err) {
-          reject(new Error('Upload processing error'));
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(new Error(`Upload to storage failed: ${xhr.statusText || 'Unknown error'}`));
         }
       };
       
-      xhr.onerror = () => reject(new Error('Network error'));
-      xhr.send(formData);
+      xhr.onerror = () => reject(new Error('Network error during upload'));
+      xhr.send(file);
     });
 
-    return response;
+    // Step 3: Finalize upload and create analysis
+    const finalizePayload: any = {
+      objectPath,
+      filename: file.name,
+      fileSize: file.size,
+    };
+
+    // Include route context if provided
+    if (routeContext) {
+      if (routeContext.routeStartTime) {
+        finalizePayload.routeStartTime = new Date(routeContext.routeStartTime).toISOString();
+      }
+      if (routeContext.routeStartLocation) finalizePayload.routeStartLocation = routeContext.routeStartLocation;
+      if (routeContext.routeEndLocation) finalizePayload.routeEndLocation = routeContext.routeEndLocation;
+      if (routeContext.routeDuration) finalizePayload.routeDuration = routeContext.routeDuration;
+      if (routeContext.vehicleOccupants) finalizePayload.vehicleOccupants = routeContext.vehicleOccupants;
+      if (routeContext.finalDestination) finalizePayload.finalDestination = routeContext.finalDestination;
+      if (routeContext.userThreatConfidence) finalizePayload.userThreatConfidence = routeContext.userThreatConfidence;
+    }
+
+    const finalizeResponse = await fetch('/api/video-upload/finalize', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(finalizePayload),
+    });
+
+    if (!finalizeResponse.ok) {
+      let errorMessage = 'Failed to finalize upload';
+      try {
+        const errorData = await finalizeResponse.json();
+        errorMessage = errorData.error || errorMessage;
+        throw new Error(errorMessage);
+      } catch (parseError) {
+        throw new Error(`${errorMessage}: ${finalizeResponse.statusText || `Error ${finalizeResponse.status}`}`);
+      }
+    }
+
+    return await finalizeResponse.json();
   };
 
   const handleFile = async (file: File) => {
@@ -159,9 +189,10 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       return;
     }
 
-    // Validate file size (2GB, files >2GB will be handled via chunking in future)
-    if (file.size > 2 * 1024 * 1024 * 1024) {
-      setError("File too large. Maximum size is 2GB. Files larger than 2GB will be automatically split into parts for upload.");
+    // Validate file size (now supports unlimited via direct-to-storage uploads)
+    // We'll keep a reasonable limit of 10GB for practical purposes
+    if (file.size > 10 * 1024 * 1024 * 1024) {
+      setError("File too large. Maximum size is 10GB. Please split very large files into smaller segments.");
       return;
     }
 
@@ -345,7 +376,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
               </Button>
 
               <p className="text-xs text-muted-foreground" data-testid="text-file-restrictions">
-                Supported formats: MP4, AVI, MOV, MKV, WebM • Maximum size: 2GB
+                Supported formats: MP4, AVI, MOV, MKV, WebM • Maximum size: 10GB
               </p>
             </>
           )}

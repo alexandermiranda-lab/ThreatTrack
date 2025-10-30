@@ -5133,6 +5133,164 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate signed URL for direct-to-storage upload (bypasses 20MB HTTP limit)
+  app.post("/api/video-upload/init", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
+    try {
+      const { filename, contentType, fileSize } = req.body;
+
+      if (!filename || !contentType) {
+        return res.status(400).json({ error: "Missing filename or contentType" });
+      }
+
+      const userId = req.user.id || req.user.claims?.sub;
+
+      // Get user to check role
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      // Super Admin and Admin have unlimited video access for testing
+      const isAdminUser = user.role === 'super_admin' || user.role === 'admin';
+
+      // Check subscription and video limits (skip for admins)
+      if (!isAdminUser) {
+        const subscription = await storage.getUserSubscription(userId);
+        if (!subscription) {
+          return res.status(403).json({ error: "Active subscription required to upload videos" });
+        }
+
+        const usage = await storage.getCurrentVideoUsage(userId);
+        
+        // Check for user-specific overrides FIRST, then fall back to plan defaults
+        const planOverride = await storage.getUserPlanOverride(userId);
+        const videoLimit = planOverride?.videoLimitOverride !== null && planOverride?.videoLimitOverride !== undefined
+          ? planOverride.videoLimitOverride
+          : subscription.plan.videoLimit;
+        
+        if (videoLimit !== -1) { // -1 means unlimited
+          const currentCount = usage?.videoCount || 0;
+          if (currentCount >= videoLimit) {
+            return res.status(403).json({ 
+              error: `Video limit reached. You have used ${currentCount} of ${videoLimit} videos this month.`,
+              limit: videoLimit,
+              used: currentCount
+            });
+          }
+        }
+      }
+
+      // Generate signed URL for direct upload
+      const uploadInfo = await objectStorageService.generateUploadSignedUrl(filename, contentType);
+
+      res.json({
+        ...uploadInfo,
+        fileSize,
+      });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to generate upload URL", details: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  });
+
+  // Finalize direct upload and create analysis
+  app.post("/api/video-upload/finalize", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
+    try {
+      const { objectPath, filename, fileSize } = req.body;
+      const userId = req.user.id || req.user.claims?.sub;
+
+      if (!objectPath || !filename) {
+        return res.status(400).json({ error: "Missing objectPath or filename" });
+      }
+
+      // Verify the file was actually uploaded
+      const exists = await objectStorageService.fileExists(objectPath);
+      if (!exists) {
+        return res.status(400).json({ error: "File not found in storage" });
+      }
+
+      // Get file metadata
+      const metadata = await objectStorageService.getFileMetadata(objectPath);
+      const fileSizeBytes = fileSize || parseInt(metadata.size || '0', 10);
+
+      // Calculate file hash for duplicate detection
+      // For direct uploads, we'll generate hash during processing instead of now
+      const fileHash = null; // Will be calculated during processing
+
+      // Extract route context from request body
+      const routeContext: any = {};
+      if (req.body.routeStartTime) routeContext.routeStartTime = new Date(req.body.routeStartTime);
+      if (req.body.routeStartLocation) routeContext.routeStartLocation = req.body.routeStartLocation;
+      if (req.body.routeEndLocation) routeContext.routeEndLocation = req.body.routeEndLocation;
+      if (req.body.routeDuration) routeContext.routeDuration = req.body.routeDuration;
+      if (req.body.vehicleOccupants) routeContext.vehicleOccupants = req.body.vehicleOccupants;
+      if (req.body.finalDestination) routeContext.finalDestination = req.body.finalDestination;
+      if (req.body.userThreatConfidence) routeContext.userThreatConfidence = req.body.userThreatConfidence;
+
+      // Create video analysis
+      const publicUrl = `/objects/${objectPath}`;
+      const analysis = await storage.createVideoAnalysis({
+        userId,
+        filename,
+        videoUrl: publicUrl,
+        fileHash,
+        fileSizeBytes,
+        status: "processing",
+        progress: 0,
+        ...routeContext,
+      });
+
+      // Increment video usage count
+      await storage.incrementVideoUsage(userId);
+
+      // Start processing in background (non-blocking)
+      (async () => {
+        try {
+          // Download the video from object storage for processing
+          const bucketId = objectStorageService.getBucketId();
+          const bucket = objectStorageClient.bucket(bucketId);
+          const file = bucket.file(objectPath);
+          
+          const tmpVideoPath = path.join('/tmp', `${analysis.id}.mp4`);
+          await file.download({ destination: tmpVideoPath });
+
+          console.log(`[${analysis.id}] Starting AI-powered video processing...`);
+          
+          // Calculate file hash now during processing
+          const { calculateFileHash } = await import('./videoHasher');
+          const calculatedHash = await calculateFileHash(tmpVideoPath);
+          await storage.updateVideoAnalysisHash(analysis.id, calculatedHash);
+
+          const { processVideoWithAI } = await import('./videoProcessor');
+          await processVideoWithAI(analysis.id, tmpVideoPath);
+
+          // Clean up temporary file
+          try {
+            await unlink(tmpVideoPath);
+          } catch (cleanupError) {
+            console.warn(`[${analysis.id}] Failed to cleanup temp file:`, cleanupError);
+          }
+        } catch (error) {
+          console.error(`[${analysis.id}] Error processing video:`, error);
+          await storage.updateVideoAnalysisStatus(analysis.id, "failed");
+        }
+      })();
+
+      res.json({
+        id: analysis.id,
+        status: "processing",
+        message: "Video uploaded successfully. AI analysis has begun.",
+      });
+    } catch (error) {
+      console.error("Error finalizing upload:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to finalize upload", details: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  });
+
   // Validate video and detect codec before processing
   app.post("/api/video-validate", upload.single('video'), isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {

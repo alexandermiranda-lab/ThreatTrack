@@ -136,6 +136,60 @@ export class ObjectStorageService {
 
     return `/objects/${objectPath}`;
   }
+
+  /**
+   * Generate a signed URL for direct client-to-storage upload
+   * This bypasses HTTP upload limits by allowing clients to upload directly to GCS
+   */
+  async generateUploadSignedUrl(
+    filename: string,
+    contentType: string
+  ): Promise<{ signedUrl: string; objectPath: string; publicUrl: string }> {
+    const bucketId = this.getBucketId();
+    const privateDir = this.getPrivateObjectDir();
+    const uniqueId = randomUUID();
+    const extension = filename.split('.').pop() || 'mp4';
+    const objectPath = `${privateDir}/${uniqueId}.${extension}`;
+
+    const bucket = objectStorageClient.bucket(bucketId);
+    const file = bucket.file(objectPath);
+
+    // Generate signed URL valid for 1 hour
+    const [signedUrl] = await file.getSignedUrl({
+      version: 'v4',
+      action: 'write',
+      expires: Date.now() + 60 * 60 * 1000, // 1 hour
+      contentType,
+    });
+
+    return {
+      signedUrl,
+      objectPath,
+      publicUrl: `/objects/${objectPath}`
+    };
+  }
+
+  /**
+   * Check if a file exists in object storage
+   */
+  async fileExists(objectPath: string): Promise<boolean> {
+    const bucketId = this.getBucketId();
+    const bucket = objectStorageClient.bucket(bucketId);
+    const file = bucket.file(objectPath);
+    const [exists] = await file.exists();
+    return exists;
+  }
+
+  /**
+   * Get file metadata from object storage
+   */
+  async getFileMetadata(objectPath: string): Promise<any> {
+    const bucketId = this.getBucketId();
+    const bucket = objectStorageClient.bucket(bucketId);
+    const file = bucket.file(objectPath);
+    const [metadata] = await file.getMetadata();
+    return metadata;
+  }
 }
 
 /**
