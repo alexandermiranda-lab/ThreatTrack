@@ -572,6 +572,8 @@ export class DatabaseStorage implements IStorage {
 
     return {
       ...user,
+      // Compute isAdmin based on role for proper frontend access control
+      isAdmin: user.role === 'super_admin' || user.role === 'administrator',
       subscription: subscription || null,
       videoUsage: videoUsage || null,
       planOverride: planOverride || null,
