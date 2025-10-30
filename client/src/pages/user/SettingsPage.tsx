@@ -401,6 +401,14 @@ export default function SettingsPage() {
   const hasPassword = !!user?.hasPassword;
   const is2FAEnabled = twoFactorStatus?.enabled || false;
 
+  // Debug logging
+  console.log('[Settings Debug]', {
+    hasPassword,
+    userHasPasswordField: user?.hasPassword,
+    userId: user?.id,
+    email: user?.email
+  });
+
   return (
     <div className="w-full py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       <div className="max-w-[1920px] mx-auto">
