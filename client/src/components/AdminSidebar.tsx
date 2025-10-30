@@ -26,6 +26,7 @@ import {
   DollarSign,
   Sliders,
   BookOpen,
+  ArrowLeft,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -231,6 +232,17 @@ export function AdminSidebar() {
             </div>
           </div>
           <Separator />
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            asChild
+            data-testid="button-back-to-dashboard"
+          >
+            <a href="/dashboard">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Dashboard
+            </a>
+          </Button>
           <Button
             variant="ghost"
             className="w-full justify-start"
