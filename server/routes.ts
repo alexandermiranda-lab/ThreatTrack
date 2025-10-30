@@ -5181,16 +5181,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Generate signed URL for direct upload
+      console.log(`[Upload Init] Generating signed URL for file: ${filename} (${fileSize} bytes)`);
       const uploadInfo = await objectStorageService.generateUploadSignedUrl(filename, contentType);
+      console.log(`[Upload Init] ✓ Signed URL generated successfully`);
 
       res.json({
         ...uploadInfo,
         fileSize,
       });
     } catch (error) {
-      console.error("Error generating upload URL:", error);
+      console.error("[Upload Init] ✗ Failed to generate signed URL:", error);
+      
+      // Provide detailed error context
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorName = error instanceof Error ? error.name : 'UnknownError';
+      
       if (!res.headersSent) {
-        res.status(500).json({ error: "Failed to generate upload URL", details: error instanceof Error ? error.message : String(error) });
+        res.status(500).json({ 
+          error: "Failed to generate direct upload URL",
+          errorType: errorName,
+          details: errorMessage,
+          suggestion: "This typically happens when GCS credentials are missing. The system will automatically fall back to HTTP upload (2GB limit).",
+        });
       }
     }
   });
@@ -5206,10 +5218,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Verify the file was actually uploaded
+      console.log(`[Upload Finalize] Verifying file exists: ${objectPath}`);
       const exists = await objectStorageService.fileExists(objectPath);
       if (!exists) {
-        return res.status(400).json({ error: "File not found in storage" });
+        console.error(`[Upload Finalize] ✗ File not found in storage: ${objectPath}`);
+        return res.status(400).json({ 
+          error: "File not found in storage",
+          details: `The file '${filename}' was not found at the expected storage location.`,
+          suggestion: "Please try uploading again. If this persists, use the traditional HTTP upload method."
+        });
       }
+      console.log(`[Upload Finalize] ✓ File verified in storage`);
 
       // Get file metadata
       const metadata = await objectStorageService.getFileMetadata(objectPath);
@@ -5284,9 +5303,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "Video uploaded successfully. AI analysis has begun.",
       });
     } catch (error) {
-      console.error("Error finalizing upload:", error);
+      console.error("[Upload Finalize] ✗ Error finalizing upload:", error);
+      
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorName = error instanceof Error ? error.name : 'UnknownError';
+      
       if (!res.headersSent) {
-        res.status(500).json({ error: "Failed to finalize upload", details: error instanceof Error ? error.message : String(error) });
+        res.status(500).json({ 
+          error: "Failed to finalize direct upload",
+          errorType: errorName,
+          details: errorMessage,
+          suggestion: "The file may have been uploaded but processing failed. Please try using the traditional HTTP upload method."
+        });
       }
     }
   });

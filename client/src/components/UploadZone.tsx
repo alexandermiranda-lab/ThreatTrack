@@ -123,6 +123,18 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       try {
         const errorData = await initResponse.json();
         errorMessage = errorData.error || errorMessage;
+        
+        // Build comprehensive error message
+        if (errorData.details) {
+          errorMessage += `\n\nDetails: ${errorData.details}`;
+        }
+        if (errorData.errorType) {
+          errorMessage += `\n\nError Type: ${errorData.errorType}`;
+        }
+        if (errorData.suggestion) {
+          errorMessage += `\n\n💡 ${errorData.suggestion}`;
+        }
+        
         throw new Error(errorMessage);
       } catch (parseError) {
         throw new Error(`${errorMessage}: ${initResponse.statusText || `Error ${initResponse.status}`}`);
@@ -190,6 +202,18 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       try {
         const errorData = await finalizeResponse.json();
         errorMessage = errorData.error || errorMessage;
+        
+        // Build comprehensive error message
+        if (errorData.details) {
+          errorMessage += `\n\nDetails: ${errorData.details}`;
+        }
+        if (errorData.errorType) {
+          errorMessage += `\n\nError Type: ${errorData.errorType}`;
+        }
+        if (errorData.suggestion) {
+          errorMessage += `\n\n💡 ${errorData.suggestion}`;
+        }
+        
         throw new Error(errorMessage);
       } catch (parseError) {
         throw new Error(`${errorMessage}: ${finalizeResponse.statusText || `Error ${finalizeResponse.status}`}`);
@@ -241,7 +265,18 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
           } else {
             try {
               const errorData = JSON.parse(xhr.responseText);
-              reject(new Error(errorData.error || `Upload failed: ${xhr.statusText}`));
+              // Build comprehensive error message
+              let errorMsg = errorData.error || `Upload failed: ${xhr.statusText}`;
+              if (errorData.details) {
+                errorMsg += `\n\nDetails: ${errorData.details}`;
+              }
+              if (errorData.errorType) {
+                errorMsg += `\n\nError Type: ${errorData.errorType}`;
+              }
+              if (errorData.suggestion) {
+                errorMsg += `\n\n💡 Suggestion: ${errorData.suggestion}`;
+              }
+              reject(new Error(errorMsg));
             } catch (parseError) {
               reject(new Error(`Upload failed (HTTP ${xhr.status}): ${xhr.statusText || xhr.responseText || 'Unknown error'}`));
             }
@@ -445,7 +480,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
           {error && (
             <Alert variant="destructive" className="max-w-md" data-testid="alert-error">
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription className="whitespace-pre-line">{error}</AlertDescription>
             </Alert>
           )}
 
