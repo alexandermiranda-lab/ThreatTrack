@@ -243,7 +243,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
               const errorData = JSON.parse(xhr.responseText);
               reject(new Error(errorData.error || `Upload failed: ${xhr.statusText}`));
             } catch (parseError) {
-              reject(new Error(`Upload failed: ${xhr.statusText || 'Unknown error'}`));
+              reject(new Error(`Upload failed (HTTP ${xhr.status}): ${xhr.statusText || xhr.responseText || 'Unknown error'}`));
             }
           }
         } catch (err) {
