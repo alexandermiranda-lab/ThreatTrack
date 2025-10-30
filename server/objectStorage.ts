@@ -140,6 +140,7 @@ export class ObjectStorageService {
   /**
    * Generate a signed URL for direct client-to-storage upload
    * This bypasses HTTP upload limits by allowing clients to upload directly to GCS
+   * Uses Replit's sidecar service for signing (works in dev and production)
    */
   async generateUploadSignedUrl(
     filename: string,
@@ -151,15 +152,13 @@ export class ObjectStorageService {
     const extension = filename.split('.').pop() || 'mp4';
     const objectPath = `${privateDir}/${uniqueId}.${extension}`;
 
-    const bucket = objectStorageClient.bucket(bucketId);
-    const file = bucket.file(objectPath);
-
-    // Generate signed URL valid for 1 hour
-    const [signedUrl] = await file.getSignedUrl({
-      version: 'v4',
-      action: 'write',
-      expires: Date.now() + 60 * 60 * 1000, // 1 hour
-      contentType,
+    // Use Replit's sidecar endpoint for signing URLs
+    // This works in both development and production environments
+    const signedUrl = await this.signObjectURL({
+      bucketName: bucketId,
+      objectName: objectPath,
+      method: 'PUT',
+      ttlSec: 3600, // 1 hour
     });
 
     return {
@@ -167,6 +166,50 @@ export class ObjectStorageService {
       objectPath,
       publicUrl: `/objects/${objectPath}`
     };
+  }
+
+  /**
+   * Sign an object URL using Replit's sidecar service
+   * This bypasses the need for service account credentials
+   */
+  private async signObjectURL({
+    bucketName,
+    objectName,
+    method,
+    ttlSec,
+  }: {
+    bucketName: string;
+    objectName: string;
+    method: 'GET' | 'PUT' | 'DELETE' | 'HEAD';
+    ttlSec: number;
+  }): Promise<string> {
+    const request = {
+      bucket_name: bucketName,
+      object_name: objectName,
+      method,
+      expires_at: new Date(Date.now() + ttlSec * 1000).toISOString(),
+    };
+    
+    const response = await fetch(
+      `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(request),
+      }
+    );
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(
+        `Failed to sign object URL (HTTP ${response.status}): ${errorText}. Make sure you're running on Replit.`
+      );
+    }
+
+    const { signed_url: signedURL } = await response.json();
+    return signedURL;
   }
 
   /**
