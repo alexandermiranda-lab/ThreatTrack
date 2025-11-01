@@ -26,6 +26,7 @@ import { sql, eq, desc, and, lte } from "drizzle-orm";
 import { users, userSubscriptions, videoAnalyses, detectedVehicles, threatRegistry, auditLogs } from "@shared/schema";
 import { z } from "zod";
 import { progressBroadcaster } from "./websocket";
+import { getLocationFromRequest } from "./ipLocation";
 
 // Helper function to get the base URL for file sharing
 function getBaseUrl(): string {
@@ -128,6 +129,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
     res.status(401).json({ error: "Unauthorized" });
   };
+
+  // Middleware to capture session info for users who don't have it yet
+  const captureSessionInfoIfMissing = async (req: any, res: any, next: any) => {
+    try {
+      // Get user ID from either auth method
+      let userId: string | undefined;
+      if (req.user?.claims?.sub) {
+        userId = req.user.claims.sub;
+      } else if (req.user?.id) {
+        userId = req.user.id;
+      }
+
+      // Skip if not authenticated
+      if (!userId) {
+        return next();
+      }
+
+      // Check if user has session data
+      const preferences = await storage.getUserPreferences(userId);
+      
+      // If no session data, capture it now
+      if (!preferences?.sessionStartedAt) {
+        const locationInfo = await getLocationFromRequest(req);
+        await storage.upsertUserPreferences(userId, {
+          sessionStartedAt: new Date(),
+          sessionLocation: locationInfo?.formatted || null,
+          sessionIp: locationInfo?.ip || null,
+        });
+        console.log(`[SessionTracking] Captured session info for user ${userId}`);
+      }
+    } catch (error) {
+      console.warn('[SessionTracking] Failed to capture session info:', error);
+      // Non-critical error, continue
+    }
+    
+    next();
+  };
+
+  // Apply session tracking middleware to all authenticated routes
+  app.use(captureSessionInfoIfMissing);
 
   // Combined admin check
   const isAdminCombined = async (req: any, res: any, next: any) => {
