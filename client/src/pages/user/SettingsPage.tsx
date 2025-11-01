@@ -51,6 +51,7 @@ import {
   Plus,
   Edit,
   Trash2,
+  Globe,
 } from "lucide-react";
 import { format } from "date-fns";
 import type { UserPreferences, StatusTag } from "@shared/schema";
@@ -690,6 +691,48 @@ export default function SettingsPage() {
                       List
                     </div>
                   </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Timezone */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Globe className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium">Timezone</p>
+                <p className="text-sm text-muted-foreground">
+                  Display upload and analysis times in your local timezone
+                </p>
+              </div>
+            </div>
+            <div className="w-48">
+              <Select
+                value={preferences?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone}
+                onValueChange={(value) => updatePreferencesMutation.mutate({ timezone: value })}
+                data-testid="select-timezone"
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="America/New_York">Eastern (ET)</SelectItem>
+                  <SelectItem value="America/Chicago">Central (CT)</SelectItem>
+                  <SelectItem value="America/Denver">Mountain (MT)</SelectItem>
+                  <SelectItem value="America/Los_Angeles">Pacific (PT)</SelectItem>
+                  <SelectItem value="America/Anchorage">Alaska (AKT)</SelectItem>
+                  <SelectItem value="Pacific/Honolulu">Hawaii (HST)</SelectItem>
+                  <SelectItem value="Europe/London">London (GMT)</SelectItem>
+                  <SelectItem value="Europe/Paris">Paris (CET)</SelectItem>
+                  <SelectItem value="Europe/Berlin">Berlin (CET)</SelectItem>
+                  <SelectItem value="Asia/Tokyo">Tokyo (JST)</SelectItem>
+                  <SelectItem value="Asia/Shanghai">Shanghai (CST)</SelectItem>
+                  <SelectItem value="Asia/Dubai">Dubai (GST)</SelectItem>
+                  <SelectItem value="Australia/Sydney">Sydney (AEST)</SelectItem>
+                  <SelectItem value="UTC">UTC</SelectItem>
                 </SelectContent>
               </Select>
             </div>
