@@ -1196,7 +1196,7 @@ export default function AnalysisDetailPage() {
             </Card>
 
             {/* Processing Timeline Card */}
-            {(analysis.uploadStartedAt || analysis.uploadCompletedAt || analysis.analysisStartedAt || analysis.createdAt) && (
+            {(analysis.uploadStartedAt || analysis.uploadCompletedAt || analysis.analysisStartedAt) && (
               <Card>
                 <CardHeader>
                   <CardTitle>Processing Timeline</CardTitle>

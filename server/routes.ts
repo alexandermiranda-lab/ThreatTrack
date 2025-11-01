@@ -5185,13 +5185,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const uploadInfo = await objectStorageService.generateUploadSignedUrl(filename, contentType);
       console.log(`[Upload Init] ✓ Signed URL generated successfully`);
 
-      // Return upload start timestamp for tracking
-      const uploadStartedAt = new Date();
-
       res.json({
         ...uploadInfo,
         fileSize,
-        uploadStartedAt: uploadStartedAt.toISOString(),
       });
     } catch (error) {
       console.error("[Upload Init] ✗ Failed to generate signed URL:", error);
@@ -5503,6 +5499,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.body.finalDestination) routeContext.finalDestination = req.body.finalDestination;
       if (req.body.userThreatConfidence) routeContext.userThreatConfidence = req.body.userThreatConfidence;
 
+      // Record upload timing
+      const uploadCompletedAt = new Date();
+      const parsedUploadStartedAt = req.body.uploadStartedAt ? new Date(req.body.uploadStartedAt) : null;
+
       // Create video analysis with route context, hash, and file size
       const analysis = await storage.createVideoAnalysis({
         userId,
@@ -5512,6 +5512,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fileSizeBytes,
         status: "processing",
         progress: 0,
+        uploadStartedAt: parsedUploadStartedAt,
+        uploadCompletedAt,
         ...routeContext,
       });
 

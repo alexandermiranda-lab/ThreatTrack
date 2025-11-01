@@ -105,6 +105,9 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
   };
 
   const uploadViaDirectStorage = async (file: File) => {
+    // Capture upload start time on the client
+    const uploadStartedAt = new Date().toISOString();
+    
     // Step 1: Initialize upload and get signed URL
     const initResponse = await fetch('/api/video-upload/init', {
       method: 'POST',
@@ -141,7 +144,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       }
     }
 
-    const { signedUrl, objectPath, uploadStartedAt } = await initResponse.json();
+    const { signedUrl, objectPath } = await initResponse.json();
 
     // Step 2: Upload directly to Google Cloud Storage using signed URL
     const xhr = new XMLHttpRequest();
@@ -225,9 +228,13 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
   };
 
   const uploadViaHttp = async (file: File) => {
+    // Capture upload start time on the client
+    const uploadStartedAt = new Date().toISOString();
+    
     // Traditional HTTP upload (original method)
     const formData = new FormData();
     formData.append('video', file);
+    formData.append('uploadStartedAt', uploadStartedAt);
     
     // Include route context if provided
     if (routeContext) {

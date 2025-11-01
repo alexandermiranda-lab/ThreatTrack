@@ -102,7 +102,7 @@ export default function SettingsPage() {
   const [deleteTagId, setDeleteTagId] = useState<string | null>(null);
 
   // Fetch 2FA status
-  const { data: twoFactorStatus } = useQuery({
+  const { data: twoFactorStatus } = useQuery<{ enabled: boolean }>({
     queryKey: ["/api/user/2fa/status"],
     enabled: !!user,
   });
