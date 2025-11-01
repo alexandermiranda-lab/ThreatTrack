@@ -26,6 +26,17 @@ export function LiveAnalysisFeed({ analysisId }: LiveAnalysisFeedProps) {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const formatETA = (ms: number) => {
+    if (ms < 1000) return `${ms}ms`;
+    const seconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    if (minutes > 0) {
+      return `${minutes}m ${remainingSeconds}s`;
+    }
+    return `${seconds}s`;
+  };
+
   return (
     <Card className="w-full" data-testid="card-live-analysis-feed">
       <CardHeader className="pb-3">
@@ -86,9 +97,9 @@ export function LiveAnalysisFeed({ analysisId }: LiveAnalysisFeedProps) {
                 @ {formatTimestamp(progress.currentFrame.timestamp)}
               </Badge>
             </div>
-            {progress.currentFrame.eta && (
+            {progress.currentFrame.etaMs && (
               <p className="text-xs text-muted-foreground">
-                Estimated time remaining: {progress.currentFrame.eta}
+                Estimated time remaining: {formatETA(progress.currentFrame.etaMs)}
               </p>
             )}
             <Progress

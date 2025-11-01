@@ -11,7 +11,7 @@ export interface FrameProgress {
   frameNumber: number;
   totalFrames: number;
   timestamp: number;
-  eta?: string;
+  etaMs?: number;
 }
 
 export interface Detection {
@@ -102,7 +102,8 @@ export function useVideoProgress(analysisId: string | undefined) {
             case 'detection':
               setState(prev => ({
                 ...prev,
-                detections: [...prev.detections, progressEvent.data as Detection]
+                // Limit detections to last 100 to prevent memory bloat
+                detections: [...prev.detections, progressEvent.data as Detection].slice(-100)
               }));
               break;
               

@@ -127,23 +127,23 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       const frameStartTime = Date.now();
       
       // Calculate estimated time remaining based on average time per frame
-      let estimatedRemaining = '';
+      let estimatedMs: number | undefined;
       if (i > 0) {
         const avgTimePerFrame = totalFrameTime / i;
         const remainingFrames = frames.length - i;
-        const estimatedMs = avgTimePerFrame * remainingFrames;
-        estimatedRemaining = ` | ETA: ${tracker.formatDuration(estimatedMs)}`;
+        estimatedMs = avgTimePerFrame * remainingFrames;
       }
       
-      tracker.logProgress(`Analyzing frame ${i + 1}/${frames.length} at ${frame.timestamp}s${estimatedRemaining}`);
+      const estimatedStr = estimatedMs ? ` | ETA: ${tracker.formatDuration(estimatedMs)}` : '';
+      tracker.logProgress(`Analyzing frame ${i + 1}/${frames.length} at ${frame.timestamp}s${estimatedStr}`);
       
-      // Emit frame progress
+      // Emit frame progress with raw milliseconds
       progressBroadcaster.emitFrame(
         analysisId,
         i + 1,
         frames.length,
         frame.timestamp,
-        estimatedRemaining ? tracker.formatDuration(Number(estimatedRemaining.split('ETA: ')[1]?.replace(/[^\d]/g, '') || 0)) : undefined
+        estimatedMs
       );
 
       try {
