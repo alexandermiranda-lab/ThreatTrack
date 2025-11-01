@@ -94,7 +94,7 @@ class VideoProgressBroadcaster {
   }
 
   private unsubscribeAll(ws: AuthenticatedWebSocket) {
-    for (const [analysisId, clients] of this.clients.entries()) {
+    for (const [analysisId, clients] of Array.from(this.clients.entries())) {
       clients.delete(ws);
       if (clients.size === 0) {
         this.clients.delete(analysisId);
