@@ -25,6 +25,7 @@ import { db } from "./db";
 import { sql, eq, desc, and, lte } from "drizzle-orm";
 import { users, userSubscriptions, videoAnalyses, detectedVehicles, threatRegistry, auditLogs } from "@shared/schema";
 import { z } from "zod";
+import { progressBroadcaster } from "./websocket";
 
 // Helper function to get the base URL for file sharing
 function getBaseUrl(): string {
@@ -6233,6 +6234,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+  
+  // Initialize WebSocket server for real-time video processing progress
+  progressBroadcaster.initialize(httpServer);
 
   return httpServer;
 }
