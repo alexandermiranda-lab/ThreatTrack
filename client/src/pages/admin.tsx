@@ -9,6 +9,7 @@ import { Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Route, Switch, useLocation } from "wouter";
+import { UserHeaderInfo } from "@/components/UserHeaderInfo";
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
 import ThreatTypesPage from "@/pages/admin/ThreatTypesPage";
 import ThreatTuningPage from "@/pages/admin/ThreatTuningPage";
@@ -121,19 +122,9 @@ export default function AdminDashboard() {
               
               <div className="flex-1" />
               
-              {/* Search and Actions */}
+              {/* User Info and Actions */}
               <div className="flex items-center gap-2">
-                <div className="relative hidden md:block">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search..."
-                    className="w-64 pl-9"
-                    data-testid="input-search"
-                  />
-                </div>
-                <Button size="icon" variant="ghost" data-testid="button-notifications">
-                  <Bell className="w-5 h-5" />
-                </Button>
+                <UserHeaderInfo />
               </div>
             </div>
           </header>
