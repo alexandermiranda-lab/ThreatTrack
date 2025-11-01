@@ -15,6 +15,7 @@ import {
   StorageUploadError 
 } from "./errors";
 import os from 'os';
+import { stat } from 'fs/promises';
 
 /**
  * Performance tracker for timing video processing steps
@@ -84,26 +85,32 @@ class PerformanceTracker {
 }
 
 /**
- * Monitor memory usage and throw error if approaching limits
+ * Monitor memory usage and log warnings if approaching limits
+ * Only monitors process memory (not system-wide) to avoid false positives
  */
 function checkMemoryUsage(analysisId: string, videoSize?: number) {
   const memUsage = process.memoryUsage();
-  const totalMemory = os.totalmem();
-  const freeMemory = os.freemem();
-  const usedMemory = totalMemory - freeMemory;
-  const memoryPercentage = (usedMemory / totalMemory) * 100;
+  const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
+  const rssMB = Math.round(memUsage.rss / 1024 / 1024);
+  const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
   
-  console.log(`[${analysisId}] 💾 Memory Usage: ${Math.round(memUsage.heapUsed / 1024 / 1024)}MB heap / ${Math.round(usedMemory / 1024 / 1024)}MB system (${memoryPercentage.toFixed(1)}% of ${Math.round(totalMemory / 1024 / 1024)}MB total)`);
+  // Log current process memory usage for monitoring
+  console.log(`[${analysisId}] 💾 Memory Usage: ${heapUsedMB}MB heap / ${rssMB}MB RSS (${heapTotalMB}MB heap total)`);
   
-  // Alert if memory usage is critically high (>90%)
-  if (memoryPercentage > 90) {
-    console.error(`[${analysisId}] ⚠️  CRITICAL: System memory usage is ${memoryPercentage.toFixed(1)}%`);
+  // V8 heap size limit is typically ~2GB on 32-bit or 4GB on 64-bit systems
+  // We'll warn if heap usage exceeds reasonable thresholds for this process
+  const heapLimitMB = 6000; // Conservative limit for 8GB RAM Reserved VM
+  const heapPercentage = (heapUsedMB / heapLimitMB) * 100;
+  
+  // Critical alert if process heap is very high (>85% of safe limit)
+  if (heapPercentage > 85) {
+    console.error(`[${analysisId}] ⚠️  CRITICAL: Process heap usage is ${heapUsedMB}MB (${heapPercentage.toFixed(1)}% of safe limit)`);
     throw new OutOfMemoryError(videoSize || 0);
   }
   
-  // Warning if memory usage is high (>75%)
-  if (memoryPercentage > 75) {
-    console.warn(`[${analysisId}] ⚠️  WARNING: High system memory usage (${memoryPercentage.toFixed(1)}%)`);
+  // Warning if heap usage is getting high (>70%)
+  if (heapPercentage > 70) {
+    console.warn(`[${analysisId}] ⚠️  WARNING: High process heap usage (${heapUsedMB}MB, ${heapPercentage.toFixed(1)}% of safe limit)`);
   }
 }
 
@@ -118,6 +125,17 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     console.log(`[${analysisId}] 🚀 Starting AI-powered video analysis`);
     console.log(`[${analysisId}] Video Path: ${videoPath}`);
     console.log(`[${analysisId}] Environment: ${process.env.NODE_ENV || 'development'}`);
+    
+    // Get video file size for memory monitoring
+    let videoSize = 0;
+    try {
+      const fileStats = await stat(videoPath);
+      videoSize = fileStats.size;
+      const sizeMB = Math.round(videoSize / (1024 * 1024));
+      console.log(`[${analysisId}] 📁 Video file size: ${sizeMB}MB`);
+    } catch (statError) {
+      console.warn(`[${analysisId}] Could not get video file size:`, statError);
+    }
     
     // Record analysis start time
     const analysisStartedAt = new Date();
@@ -135,7 +153,7 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     });
     
     // Check initial memory usage
-    checkMemoryUsage(analysisId);
+    checkMemoryUsage(analysisId, videoSize);
     
     // Update status to processing
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 5);
@@ -163,7 +181,7 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     tracker.endStep("Extract Frames", { frameCount: frames.length });
     
     // Check memory after frame extraction
-    checkMemoryUsage(analysisId);
+    checkMemoryUsage(analysisId, videoSize);
     
     // Apply frame sampling optimization (analyze every Nth frame)
     const samplingRate = settings.frameSamplingRate || 1;
