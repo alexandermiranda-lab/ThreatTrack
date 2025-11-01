@@ -7,6 +7,14 @@ import { drawBoundingBox } from "./imageAnnotator";
 import path from 'path';
 import { progressBroadcaster } from "./websocket";
 import { getVideoProcessingSettings } from "./seedVideoSettings";
+import { 
+  categorizeError, 
+  OutOfMemoryError, 
+  VideoTooLargeError,
+  StorageDownloadError,
+  StorageUploadError 
+} from "./errors";
+import os from 'os';
 
 /**
  * Performance tracker for timing video processing steps
@@ -76,6 +84,30 @@ class PerformanceTracker {
 }
 
 /**
+ * Monitor memory usage and throw error if approaching limits
+ */
+function checkMemoryUsage(analysisId: string, videoSize?: number) {
+  const memUsage = process.memoryUsage();
+  const totalMemory = os.totalmem();
+  const freeMemory = os.freemem();
+  const usedMemory = totalMemory - freeMemory;
+  const memoryPercentage = (usedMemory / totalMemory) * 100;
+  
+  console.log(`[${analysisId}] 💾 Memory Usage: ${Math.round(memUsage.heapUsed / 1024 / 1024)}MB heap / ${Math.round(usedMemory / 1024 / 1024)}MB system (${memoryPercentage.toFixed(1)}% of ${Math.round(totalMemory / 1024 / 1024)}MB total)`);
+  
+  // Alert if memory usage is critically high (>90%)
+  if (memoryPercentage > 90) {
+    console.error(`[${analysisId}] ⚠️  CRITICAL: System memory usage is ${memoryPercentage.toFixed(1)}%`);
+    throw new OutOfMemoryError(videoSize || 0);
+  }
+  
+  // Warning if memory usage is high (>75%)
+  if (memoryPercentage > 75) {
+    console.warn(`[${analysisId}] ⚠️  WARNING: High system memory usage (${memoryPercentage.toFixed(1)}%)`);
+  }
+}
+
+/**
  * Process a video file using real AI vision analysis
  * Extracts frames, analyzes each with GPT-4 Vision, and stores results
  */
@@ -102,6 +134,9 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       batchAnalysis: settings.enableBatchAnalysis
     });
     
+    // Check initial memory usage
+    checkMemoryUsage(analysisId);
+    
     // Update status to processing
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 5);
     progressBroadcaster.emitStatus(analysisId, "processing", 5, "Starting video analysis");
@@ -126,6 +161,9 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     });
     
     tracker.endStep("Extract Frames", { frameCount: frames.length });
+    
+    // Check memory after frame extraction
+    checkMemoryUsage(analysisId);
     
     // Apply frame sampling optimization (analyze every Nth frame)
     const samplingRate = settings.frameSamplingRate || 1;
@@ -360,15 +398,24 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     
   } catch (error) {
     const totalElapsed = tracker.getTotalElapsed();
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     console.error(`[${analysisId}] ❌ Error processing video after ${tracker.formatDuration(totalElapsed)}:`, error);
     
+    // Categorize the error for better user-facing messages
+    const categorizedError = categorizeError(error);
+    const userMessage = categorizedError.userMessage;
+    const errorCategory = categorizedError.category;
+    
+    // Log detailed error information
+    console.error(`[${analysisId}] Error Category: ${errorCategory}`);
+    console.error(`[${analysisId}] User Message: ${userMessage}`);
+    console.error(`[${analysisId}] Technical Details:`, categorizedError.message);
+    
     // Save error details to database for user visibility
-    await storage.updateVideoAnalysisStatus(analysisId, "failed", 0, errorMessage);
+    await storage.updateVideoAnalysisStatus(analysisId, "failed", 0, userMessage);
     
-    // Emit error event via WebSocket
-    progressBroadcaster.emitError(analysisId, errorMessage);
+    // Emit error event via WebSocket with user-friendly message
+    progressBroadcaster.emitError(analysisId, userMessage);
     
-    throw error;
+    throw categorizedError;
   }
 }
