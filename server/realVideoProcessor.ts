@@ -203,6 +203,15 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     let successfulFrames = 0;
     let failedFrames = 0;
     const frameErrors: { frameNumber: number; error: string; type: string }[] = [];
+    
+    // Timeline of analysis events for historical review
+    const analysisTimeline: Array<{
+      timestamp: string;
+      type: 'frame_start' | 'frame_complete' | 'frame_error' | 'detection';
+      frameNumber?: number;
+      videoTimestamp?: number;
+      data?: any;
+    }> = [];
 
     tracker.startStep("Analyze All Frames");
     for (let i = 0; i < framesToAnalyze.length; i++) {
@@ -219,6 +228,15 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       
       const estimatedStr = estimatedMs ? ` | ETA: ${tracker.formatDuration(estimatedMs)}` : '';
       tracker.logProgress(`Analyzing frame ${i + 1}/${framesToAnalyze.length} at ${frame.timestamp}s${estimatedStr}`);
+      
+      // Record frame start in timeline
+      analysisTimeline.push({
+        timestamp: new Date().toISOString(),
+        type: 'frame_start',
+        frameNumber: frame.frameNumber,
+        videoTimestamp: frame.timestamp,
+        data: { progress: i + 1, total: framesToAnalyze.length }
+      });
       
       // Emit frame progress with raw milliseconds
       progressBroadcaster.emitFrame(
@@ -313,12 +331,37 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
             confidence: detection.confidence,
             timestamp: frame.timestamp
           });
+          
+          // Record detection in timeline
+          analysisTimeline.push({
+            timestamp: new Date().toISOString(),
+            type: 'detection',
+            frameNumber: frame.frameNumber,
+            videoTimestamp: frame.timestamp,
+            data: {
+              vehicleType: detection.vehicleType,
+              licensePlate: detection.licensePlate?.plateNumber,
+              confidence: detection.confidence
+            }
+          });
         }
         
         // Track total frame processing time
         const frameDuration = Date.now() - frameStartTime;
         totalFrameTime += frameDuration;
         successfulFrames++;
+        
+        // Record successful frame completion in timeline
+        analysisTimeline.push({
+          timestamp: new Date().toISOString(),
+          type: 'frame_complete',
+          frameNumber: frame.frameNumber,
+          videoTimestamp: frame.timestamp,
+          data: { 
+            detections: detections.length,
+            processingTimeMs: frameDuration 
+          }
+        });
         
         tracker.logProgress(`Frame ${i + 1} complete`, {
           frameDuration: tracker.formatDuration(frameDuration),
@@ -353,6 +396,19 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
         tracker.logProgress(`Frame ${i + 1} failed (${errorType})`, { 
           continueProcessing: true,
           successRate: `${successfulFrames}/${i + 1}`
+        });
+        
+        // Record frame error in timeline
+        analysisTimeline.push({
+          timestamp: new Date().toISOString(),
+          type: 'frame_error',
+          frameNumber: frame.frameNumber,
+          videoTimestamp: frame.timestamp,
+          data: {
+            errorType,
+            errorMessage: errorMessage.substring(0, 200),
+            processingTimeMs: frameDuration
+          }
         });
         
         // Emit error event for this frame
@@ -486,7 +542,9 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
           type: e.type,
           message: e.error.substring(0, 200) // First 200 chars
         }))
-      } : null
+      } : null,
+      // Analysis timeline for historical review - complete frame-by-frame progress
+      analysisTimeline: analysisTimeline.length > 0 ? analysisTimeline : null
     };
     await storage.updateVideoAnalysisMetrics(analysisId, processingMetrics);
     
