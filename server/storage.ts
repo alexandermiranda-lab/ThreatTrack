@@ -825,10 +825,14 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async updateVideoAnalysisStatus(id: string, status: string, progress: number): Promise<void> {
+  async updateVideoAnalysisStatus(id: string, status: string, progress: number, errorMessage?: string): Promise<void> {
     await db
       .update(videoAnalyses)
-      .set({ status, progress })
+      .set({ 
+        status, 
+        progress,
+        ...(errorMessage !== undefined && { errorMessage })
+      })
       .where(eq(videoAnalyses.id, id));
   }
 
