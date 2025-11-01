@@ -13,6 +13,8 @@ Ask before making major changes.
 ### UI/UX Decisions
 The frontend uses React, TypeScript, Wouter, and TanStack Query. Shadcn UI (Radix UI + Tailwind CSS) provides a dark-mode optimized interface. Recharts is used for data visualization. The design system features a dark mode palette with Inter and JetBrains Mono typography, using "Intelligence Analysis" for branding. A custom SVG logo (eagle in a shield) is used across the platform for distinctive branding.
 
+**Session Information Display**: The top right navbar displays real-time information including current date/time (updates every second), user settings icon, and user avatar with dropdown menu showing location, session duration, profile link, and logout button. This header is consistent across all authenticated pages (both user and admin interfaces).
+
 ### Technical Implementations
 The backend is built with Node.js and Express, using Drizzle ORM with a PostgreSQL database (Neon). Video processing leverages FFmpeg for frame extraction and GPT-4 Vision (via Replit AI Integrations) for AI analysis (vehicle detection, OCR, confidence scoring). GPT-4o powers the AI Analysis Agent for comprehensive threat assessment reports.
 
@@ -45,6 +47,7 @@ Key architectural decisions include:
 - **Video Processing Performance Logging**: Comprehensive timing and performance tracking system for video analysis pipeline. Includes detailed step-by-step timing logs, dynamic ETA calculations based on actual performance, per-frame analysis metrics (AI calls, thumbnail uploads, DB operations), and a final performance summary showing duration and percentage breakdown of each processing stage. This system enables production performance monitoring and bottleneck identification.
 - **Real-Time Video Progress System**: WebSocket-based live tracking of video analysis progress. Users see frame-by-frame updates with detected vehicles, license plates, confidence scores, and dynamic ETA calculations. Features ownership validation to prevent unauthorized access to analysis streams, memory-optimized detection limiting (last 100 items), and graceful handling of connection failures. Provides real-time status updates, completion summaries, and error notifications during video processing.
 - **Video Processing Optimization System**: Database-backed configuration system (`system_settings` table) for tuning video processing performance. Supports configurable frame sampling rates (analyze every Nth frame), frame extraction intervals, and batch processing settings. Processing metrics (totalDuration, framesAnalyzed, samplingRate, stepTimings) stored in `processingMetrics` JSONB column for historical performance analysis. Default configuration: 2s frame interval, 30 max frames, sampling rate 1x (configurable to 2x-4x for 50-75% speed improvements with minimal accuracy loss).
+- **Session Tracking & Location System**: IP-based session tracking with geolocation (city/country via ipapi.co). Captures session start time, IP address, and location at login for both Replit Auth and Local Auth flows. Session information (location, duration) is displayed in the user header dropdown and stored in `user_preferences` table (`session_started_at`, `session_location`, `session_ip` columns).
 
 ## Deployment Requirements
 
