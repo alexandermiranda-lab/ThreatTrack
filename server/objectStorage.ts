@@ -2,6 +2,11 @@
 import { Storage, File } from "@google-cloud/storage";
 import { Response } from "express";
 import { randomUUID } from "crypto";
+import { 
+  StorageUploadError, 
+  StorageDownloadError, 
+  StoragePathError 
+} from './errors';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -52,58 +57,73 @@ export class ObjectStorageService {
   }
 
   async uploadFile(buffer: Buffer, filename: string, contentType: string): Promise<string> {
-    const bucketId = this.getBucketId();
-    const privateDir = this.getPrivateObjectDir();
-    const uniqueId = randomUUID();
-    const extension = filename.split('.').pop() || 'mp4';
-    const objectPath = `${privateDir}/${uniqueId}.${extension}`;
+    try {
+      const bucketId = this.getBucketId();
+      const privateDir = this.getPrivateObjectDir();
+      const uniqueId = randomUUID();
+      const extension = filename.split('.').pop() || 'mp4';
+      const objectPath = `${privateDir}/${uniqueId}.${extension}`;
 
-    const bucket = objectStorageClient.bucket(bucketId);
-    const file = bucket.file(objectPath);
+      const bucket = objectStorageClient.bucket(bucketId);
+      const file = bucket.file(objectPath);
 
-    await file.save(buffer, {
-      contentType,
-      metadata: {
-        originalName: filename,
-      },
-    });
+      await file.save(buffer, {
+        contentType,
+        metadata: {
+          originalName: filename,
+        },
+      });
 
-    return `/objects/${objectPath}`;
+      return `/objects/${objectPath}`;
+    } catch (error) {
+      console.error('[ObjectStorage] Upload error:', error);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      throw new StorageUploadError(filename, errorMessage);
+    }
   }
 
   async getObjectEntityFile(objectPath: string): Promise<File> {
-    const bucketId = this.getBucketId();
-    const bucket = objectStorageClient.bucket(bucketId);
-    
-    console.log('[ObjectStorage] Original path:', objectPath);
-    
-    // Remove leading /objects/ from path (including double slashes)
-    let filePath = objectPath.replace(/^\/objects\/+/, '');
-    console.log('[ObjectStorage] After removing /objects/:', filePath);
-    
-    // Try to find the file - check if it exists as-is first (for old uploads)
-    let file = bucket.file(filePath);
-    let [exists] = await file.exists();
-    
-    if (exists) {
-      console.log('[ObjectStorage] File found at original path:', filePath);
-      return file;
+    try {
+      const bucketId = this.getBucketId();
+      const bucket = objectStorageClient.bucket(bucketId);
+      
+      console.log('[ObjectStorage] Original path:', objectPath);
+      
+      // Remove leading /objects/ from path (including double slashes)
+      let filePath = objectPath.replace(/^\/objects\/+/, '');
+      console.log('[ObjectStorage] After removing /objects/:', filePath);
+      
+      // Try to find the file - check if it exists as-is first (for old uploads)
+      let file = bucket.file(filePath);
+      let [exists] = await file.exists();
+      
+      if (exists) {
+        console.log('[ObjectStorage] File found at original path:', filePath);
+        return file;
+      }
+      
+      // If not found, try stripping the bucket ID (for new format or corrected paths)
+      let cleanPath = filePath.replace(`${bucketId}/`, '').replace(`/${bucketId}/`, '').replace(/^\/+/, '');
+      console.log('[ObjectStorage] Trying cleaned path:', cleanPath);
+      
+      file = bucket.file(cleanPath);
+      [exists] = await file.exists();
+      
+      if (exists) {
+        console.log('[ObjectStorage] File found at cleaned path:', cleanPath);
+        return file;
+      }
+      
+      console.error('[ObjectStorage] File not found. Tried paths:', filePath, 'and', cleanPath);
+      throw new StoragePathError(objectPath);
+    } catch (error) {
+      if (error instanceof StoragePathError) {
+        throw error;
+      }
+      console.error('[ObjectStorage] Download error:', error);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      throw new StorageDownloadError(objectPath, errorMessage);
     }
-    
-    // If not found, try stripping the bucket ID (for new format or corrected paths)
-    let cleanPath = filePath.replace(`${bucketId}/`, '').replace(`/${bucketId}/`, '').replace(/^\/+/, '');
-    console.log('[ObjectStorage] Trying cleaned path:', cleanPath);
-    
-    file = bucket.file(cleanPath);
-    [exists] = await file.exists();
-    
-    if (exists) {
-      console.log('[ObjectStorage] File found at cleaned path:', cleanPath);
-      return file;
-    }
-    
-    console.error('[ObjectStorage] File not found. Tried paths:', filePath, 'and', cleanPath);
-    throw new ObjectNotFoundError();
   }
 
   downloadObject(file: File, res: Response): void {
@@ -126,15 +146,21 @@ export class ObjectStorageService {
     buffer: Buffer,
     contentType: string
   ): Promise<string> {
-    const bucketId = this.getBucketId();
-    const bucket = objectStorageClient.bucket(bucketId);
-    const file = bucket.file(objectPath);
+    try {
+      const bucketId = this.getBucketId();
+      const bucket = objectStorageClient.bucket(bucketId);
+      const file = bucket.file(objectPath);
 
-    await file.save(buffer, {
-      contentType,
-    });
+      await file.save(buffer, {
+        contentType,
+      });
 
-    return `/objects/${objectPath}`;
+      return `/objects/${objectPath}`;
+    } catch (error) {
+      console.error('[ObjectStorage] Upload buffer error:', error);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      throw new StorageUploadError(objectPath, errorMessage);
+    }
   }
 
   /**
