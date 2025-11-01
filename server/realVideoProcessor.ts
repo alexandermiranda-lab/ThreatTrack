@@ -206,6 +206,9 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     let totalAITime = 0;
     let totalUploadTime = 0;
     let totalDBTime = 0;
+    let successfulFrames = 0;
+    let failedFrames = 0;
+    const frameErrors: { frameNumber: number; error: string; type: string }[] = [];
 
     tracker.startStep("Analyze All Frames");
     for (let i = 0; i < framesToAnalyze.length; i++) {
@@ -321,16 +324,47 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
         // Track total frame processing time
         const frameDuration = Date.now() - frameStartTime;
         totalFrameTime += frameDuration;
+        successfulFrames++;
         
         tracker.logProgress(`Frame ${i + 1} complete`, {
           frameDuration: tracker.formatDuration(frameDuration),
           avgPerFrame: tracker.formatDuration(totalFrameTime / (i + 1))
         });
       } catch (frameError) {
-        console.error(`[${analysisId}] ❌ Error analyzing frame ${i + 1}:`, frameError);
+        failedFrames++;
         const frameDuration = Date.now() - frameStartTime;
         totalFrameTime += frameDuration;
-        // Continue with next frame
+        
+        // Categorize the error type for better debugging
+        let errorType = 'Unknown Error';
+        let errorMessage = frameError instanceof Error ? frameError.message : String(frameError);
+        
+        if (frameError instanceof Error) {
+          const errorName = frameError.constructor.name;
+          if (errorName.includes('Timeout')) errorType = 'API Timeout';
+          else if (errorName.includes('RateLimit')) errorType = 'Rate Limit';
+          else if (errorName.includes('Auth')) errorType = 'Authentication';
+          else if (errorName.includes('Storage')) errorType = 'Storage Error';
+          else if (errorName.includes('Memory')) errorType = 'Out of Memory';
+          else errorType = errorName;
+        }
+        
+        frameErrors.push({
+          frameNumber: frame.frameNumber,
+          error: errorMessage,
+          type: errorType
+        });
+        
+        console.error(`[${analysisId}] ❌ Error analyzing frame ${i + 1} (${errorType}):`, errorMessage);
+        tracker.logProgress(`Frame ${i + 1} failed (${errorType})`, { 
+          continueProcessing: true,
+          successRate: `${successfulFrames}/${i + 1}`
+        });
+        
+        // Emit error event for this frame
+        progressBroadcaster.emitError(analysisId, `Frame ${frame.frameNumber} failed: ${errorType}`);
+        
+        // Continue with next frame - don't fail entire video for single frame failures
       }
 
       // Update progress
@@ -338,13 +372,36 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       await storage.updateVideoAnalysisStatus(analysisId, "processing", progress);
     }
     
+    // Check if we have at least SOME successful frames
+    if (successfulFrames === 0 && framesToAnalyze.length > 0) {
+      const errorSummary = frameErrors.length > 0
+        ? `All ${failedFrames} frames failed. First error: ${frameErrors[0].type} - ${frameErrors[0].error}`
+        : `All ${failedFrames} frames failed with unknown errors`;
+      
+      throw new Error(`Video processing failed: ${errorSummary}`);
+    }
+    
+    // Log warning if more than 50% of frames failed
+    if (failedFrames > successfulFrames) {
+      console.warn(`[${analysisId}] ⚠️  High failure rate: ${failedFrames}/${framesToAnalyze.length} frames failed`);
+      console.warn(`[${analysisId}] Error breakdown:`, 
+        frameErrors.reduce((acc, e) => {
+          acc[e.type] = (acc[e.type] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>)
+      );
+    }
+    
     tracker.endStep("Analyze All Frames", {
       totalFrames: framesToAnalyze.length,
       extractedFrames: frames.length,
+      successfulFrames,
+      failedFrames,
+      successRate: `${Math.round((successfulFrames / framesToAnalyze.length) * 100)}%`,
       samplingRate: `${samplingRate}x`,
       framesSkipped: skippedFrames,
       totalDetections,
-      avgAITime: tracker.formatDuration(totalAITime / Math.max(1, framesToAnalyze.length)),
+      avgAITime: tracker.formatDuration(totalAITime / Math.max(1, successfulFrames)),
       avgUploadTime: tracker.formatDuration(totalUploadTime / Math.max(1, totalDetections)),
       avgDBTime: tracker.formatDuration(totalDBTime / Math.max(1, totalDetections))
     });
