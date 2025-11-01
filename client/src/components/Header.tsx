@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LogoIcon } from "@/components/LogoIcon";
+import { UserHeaderInfo } from "@/components/UserHeaderInfo";
 
 export function Header() {
   const { isAuthenticated } = useAuth();
@@ -61,9 +62,7 @@ export function Header() {
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-3 flex-shrink-0">
             {isAuthenticated ? (
-              <Button asChild data-testid="button-dashboard-header">
-                <Link href="/dashboard">Dashboard</Link>
-              </Button>
+              <UserHeaderInfo />
             ) : (
               <>
                 <Button variant="ghost" asChild data-testid="button-signin-header">
