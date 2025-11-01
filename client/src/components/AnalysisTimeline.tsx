@@ -11,14 +11,7 @@ import {
   Film
 } from "lucide-react";
 import { format } from "date-fns";
-
-interface TimelineEvent {
-  timestamp: string;
-  type: 'frame_start' | 'frame_complete' | 'frame_error' | 'detection';
-  frameNumber?: number;
-  videoTimestamp?: number;
-  data?: any;
-}
+import type { TimelineEvent } from "@shared/types";
 
 interface AnalysisTimelineProps {
   timeline: TimelineEvent[];

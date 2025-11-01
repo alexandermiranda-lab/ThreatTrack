@@ -72,6 +72,7 @@ import {
   Check,
 } from "lucide-react";
 import type { AnalysisWithVehicles, VehicleWithPlates, UserPreferences } from "@shared/schema";
+import type { ProcessingMetrics } from "@shared/types";
 import { format } from "date-fns";
 import { VehicleFrequencyTimeline } from "@/components/VehicleFrequencyTimeline";
 import { VehicleGrid } from "@/components/VehicleGrid";
@@ -1717,9 +1718,9 @@ export default function AnalysisDetailPage() {
 
           {/* Timeline Tab */}
           <TabsContent value="timeline" className="space-y-4">
-            {analysis.status === "completed" && analysis.processingMetrics?.analysisTimeline ? (
+            {analysis.status === "completed" && (analysis.processingMetrics as ProcessingMetrics)?.analysisTimeline ? (
               <AnalysisTimeline 
-                timeline={analysis.processingMetrics.analysisTimeline}
+                timeline={(analysis.processingMetrics as ProcessingMetrics).analysisTimeline!}
                 totalFrames={analysis.frameCount || undefined}
               />
             ) : (
