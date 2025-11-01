@@ -137,12 +137,6 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       console.warn(`[${analysisId}] Could not get video file size:`, statError);
     }
     
-    // Record analysis start time
-    const analysisStartedAt = new Date();
-    await storage.db.update(storage.videoAnalyses)
-      .set({ analysisStartedAt })
-      .where(storage.eq(storage.videoAnalyses.id, analysisId));
-    
     // Load video processing optimization settings
     const settings = await getVideoProcessingSettings();
     console.log(`[${analysisId}] 🔧 Processing Settings:`, {
