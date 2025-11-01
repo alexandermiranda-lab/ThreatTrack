@@ -5,6 +5,7 @@ import {
   OpenAIAuthError, 
   OpenAIAPIError 
 } from './errors';
+import { withRetry } from './retryUtils';
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -72,18 +73,21 @@ export async function analyzeFrameForVehicles(
     const base64Image = imageBuffer.toString('base64');
     const imageDataUrl = `data:image/jpeg;base64,${base64Image}`;
 
-    // Create a timeout promise (30 seconds)
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new OpenAITimeoutError('GPT-4 Vision API call timed out after 30 seconds')), 30000);
-    });
+    // Wrap OpenAI API call with retry logic for transient failures
+    const response = await withRetry(
+      async () => {
+        // Create a timeout promise (30 seconds)
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new OpenAITimeoutError('GPT-4 Vision API call timed out after 30 seconds')), 30000);
+        });
 
-    // Race between API call and timeout
-    const apiCallPromise = openai.chat.completions.create({
-      model: 'gpt-4o',
-      messages: [
-        {
-          role: 'system',
-          content: `You are an expert vehicle detection and license plate recognition system for surveillance analysis. Your goal is to provide CONSISTENT and ACCURATE vehicle identification across multiple frames.
+        // Race between API call and timeout
+        const apiCallPromise = openai.chat.completions.create({
+          model: 'gpt-4o',
+          messages: [
+            {
+              role: 'system',
+              content: `You are an expert vehicle detection and license plate recognition system for surveillance analysis. Your goal is to provide CONSISTENT and ACCURATE vehicle identification across multiple frames.
 
 CRITICAL CONSISTENCY RULES:
 1. Always use BOTH vehicleType (category) AND vehicleModel (specific make/model) consistently
@@ -153,29 +157,38 @@ Return ONLY valid JSON array format with no additional text:
 
 If no vehicles are detected, return an empty array: []
 If a license plate is not visible or readable, set licensePlate to null.`,
-        },
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: 'Analyze this surveillance camera frame and detect all vehicles with their details and license plates.',
             },
             {
-              type: 'image_url',
-              image_url: {
-                url: imageDataUrl,
-                detail: 'high',
-              },
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: 'Analyze this surveillance camera frame and detect all vehicles with their details and license plates.',
+                },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: imageDataUrl,
+                    detail: 'high',
+                  },
+                },
+              ],
             },
           ],
-        },
-      ],
-      max_tokens: 2000,
-      temperature: 0.3, // Lower temperature for more consistent structured output
-    });
+          max_tokens: 2000,
+          temperature: 0.3, // Lower temperature for more consistent structured output
+        });
 
-    const response = await Promise.race([apiCallPromise, timeoutPromise]);
+        return await Promise.race([apiCallPromise, timeoutPromise]);
+      },
+      {
+        maxRetries: 2,
+        initialDelayMs: 2000,
+        maxDelayMs: 5000,
+      },
+      'OpenAI Vision API call'
+    );
+    
     const elapsed = Date.now() - startTime;
     console.log(`[AI] GPT-4 Vision API call completed in ${elapsed}ms`);
 
