@@ -19,10 +19,8 @@ import {
   FileVideo,
   FileText,
   CreditCard,
-  User,
   Settings,
   Shield,
-  LogOut,
   Activity,
   Share2,
   AlertTriangle,
@@ -140,16 +138,6 @@ export function UserSidebar() {
     enabled: !!user,
   });
 
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/logout", { method: "POST" });
-      window.location.href = "/";
-    } catch (error) {
-      console.error("Logout error:", error);
-      window.location.href = "/";
-    }
-  };
-
   const usage = usageData?.usage?.videoCount || 0;
   const limit = usageData?.limit || 0;
   const remaining = usageData?.remaining || 0;
@@ -258,35 +246,6 @@ export function UserSidebar() {
             </div>
           </div>
         )}
-
-        <Separator />
-
-        {/* User Profile & Logout */}
-        <div className="p-4 space-y-2">
-          <div className="flex items-center gap-3 px-2 py-1.5 rounded-md">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center ring-1 ring-primary/20">
-              <User className="w-4 h-4 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-sidebar-foreground truncate">
-                {user?.firstName || user?.email || "User"}
-              </p>
-              <p className="text-xs text-sidebar-foreground/60 truncate">
-                {user?.email}
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleLogout}
-            className="w-full justify-start gap-2"
-            data-testid="button-logout"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out
-          </Button>
-        </div>
       </SidebarFooter>
     </Sidebar>
   );

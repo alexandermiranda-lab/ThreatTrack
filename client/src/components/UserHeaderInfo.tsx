@@ -44,7 +44,10 @@ export function UserHeaderInfo() {
     if (!preferences?.sessionStartedAt) return;
 
     const updateDuration = () => {
-      const start = new Date(preferences.sessionStartedAt);
+      const sessionStart = preferences.sessionStartedAt;
+      if (!sessionStart) return;
+      
+      const start = new Date(sessionStart);
       const now = new Date();
       const diffMs = now.getTime() - start.getTime();
       
