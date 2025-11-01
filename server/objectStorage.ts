@@ -7,6 +7,7 @@ import {
   StorageDownloadError, 
   StoragePathError 
 } from './errors';
+import { withRetry } from './retryUtils';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -67,12 +68,23 @@ export class ObjectStorageService {
       const bucket = objectStorageClient.bucket(bucketId);
       const file = bucket.file(objectPath);
 
-      await file.save(buffer, {
-        contentType,
-        metadata: {
-          originalName: filename,
+      // Wrap upload with retry logic for transient network failures
+      await withRetry(
+        async () => {
+          await file.save(buffer, {
+            contentType,
+            metadata: {
+              originalName: filename,
+            },
+          });
         },
-      });
+        {
+          maxRetries: 3,
+          initialDelayMs: 1000,
+          maxDelayMs: 5000,
+        },
+        `Upload file ${filename} to object storage`
+      );
 
       return `/objects/${objectPath}`;
     } catch (error) {
@@ -151,9 +163,20 @@ export class ObjectStorageService {
       const bucket = objectStorageClient.bucket(bucketId);
       const file = bucket.file(objectPath);
 
-      await file.save(buffer, {
-        contentType,
-      });
+      // Wrap upload with retry logic for transient network failures
+      await withRetry(
+        async () => {
+          await file.save(buffer, {
+            contentType,
+          });
+        },
+        {
+          maxRetries: 3,
+          initialDelayMs: 1000,
+          maxDelayMs: 5000,
+        },
+        `Upload buffer to ${objectPath}`
+      );
 
       return `/objects/${objectPath}`;
     } catch (error) {
