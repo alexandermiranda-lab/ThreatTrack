@@ -79,6 +79,7 @@ import { ResizableVideoPlayer } from "@/components/ResizableVideoPlayer";
 import { StatisticsPanel } from "@/components/StatisticsPanel";
 import { ThreatAnalysis } from "@/components/ThreatAnalysis";
 import { LiveAnalysisFeed } from "@/components/LiveAnalysisFeed";
+import { AnalysisTimeline } from "@/components/AnalysisTimeline";
 import { formatTimestampWithTimezone, formatDuration } from "@/lib/dateUtils";
 
 export default function AnalysisDetailPage() {
@@ -913,7 +914,7 @@ export default function AnalysisDetailPage() {
 
         {/* Main Content Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-7">
+          <TabsList className="grid w-full grid-cols-8">
             <TabsTrigger value="threats" data-testid="tab-threats">
               <Shield className="w-4 h-4 mr-2" />
               Threats
@@ -941,6 +942,10 @@ export default function AnalysisDetailPage() {
             <TabsTrigger value="analyst-review" data-testid="tab-analyst-review">
               <UserCheck className="w-4 h-4 mr-2" />
               Analyst Review
+            </TabsTrigger>
+            <TabsTrigger value="timeline" data-testid="tab-timeline">
+              <Clock className="w-4 h-4 mr-2" />
+              Timeline
             </TabsTrigger>
           </TabsList>
 
@@ -1708,6 +1713,37 @@ export default function AnalysisDetailPage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Timeline Tab */}
+          <TabsContent value="timeline" className="space-y-4">
+            {analysis.status === "completed" && analysis.processingMetrics?.analysisTimeline ? (
+              <AnalysisTimeline 
+                timeline={analysis.processingMetrics.analysisTimeline}
+                totalFrames={analysis.frameCount || undefined}
+              />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-primary" />
+                    Analysis Timeline
+                  </CardTitle>
+                  <CardDescription>
+                    Frame-by-frame processing history
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="py-16 text-center">
+                  <Clock className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">
+                    {analysis.status === "completed" 
+                      ? "No timeline data available for this analysis"
+                      : "Timeline data will be available after analysis completes"
+                    }
+                  </p>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
 
