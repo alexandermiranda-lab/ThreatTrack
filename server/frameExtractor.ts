@@ -3,6 +3,11 @@ import { promisify } from 'util';
 import { writeFile, mkdir, unlink } from 'fs/promises';
 import path from 'path';
 import { existsSync } from 'fs';
+import { 
+  FrameExtractionError, 
+  VideoCodecError, 
+  VideoCorruptionError 
+} from './errors';
 
 const execAsync = promisify(exec);
 
@@ -66,7 +71,24 @@ export async function extractFrames(
     return frames;
   } catch (error) {
     console.error('Error extracting frames:', error);
-    throw new Error(`Failed to extract frames: ${error instanceof Error ? error.message : String(error)}`);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const lowerMessage = errorMessage.toLowerCase();
+    
+    // Categorize FFmpeg errors
+    if (lowerMessage.includes('invalid data') || lowerMessage.includes('corrupt')) {
+      throw new VideoCorruptionError(errorMessage);
+    }
+    if (lowerMessage.includes('codec') || lowerMessage.includes('not supported')) {
+      // Try to extract codec name from error
+      const codecMatch = errorMessage.match(/codec[:\s]+([^\s,]+)/i);
+      const codec = codecMatch ? codecMatch[1] : 'unknown';
+      throw new VideoCodecError(codec);
+    }
+    if (lowerMessage.includes('no such file') || lowerMessage.includes('not found')) {
+      throw new FrameExtractionError(`Video file not found: ${videoPath}`);
+    }
+    
+    throw new FrameExtractionError(errorMessage);
   }
 }
 
