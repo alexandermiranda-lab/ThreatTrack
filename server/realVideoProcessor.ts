@@ -60,6 +60,10 @@ class PerformanceTracker {
     return `${seconds}s`;
   }
   
+  getStepTimings(): Map<string, number> {
+    return this.stepTimes;
+  }
+  
   logSummary() {
     const totalElapsed = this.getTotalElapsed();
     console.log(`[${this.analysisId}] 📊 Performance Summary:`);
@@ -320,12 +324,32 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     console.log(`[${analysisId}] ✅ Video analysis completed successfully!`);
     tracker.logSummary();
     
+    // Save processing metrics to database
+    const processingMetrics = {
+      totalDurationMs: tracker.getTotalElapsed(),
+      framesAnalyzed: framesToAnalyze.length,
+      framesExtracted: frames.length,
+      frameSamplingRate: samplingRate,
+      framesSkipped: skippedFrames,
+      totalDetections,
+      avgTimePerFrameMs: Math.round(totalFrameTime / Math.max(1, framesToAnalyze.length)),
+      avgAITimeMs: Math.round(totalAITime / Math.max(1, framesToAnalyze.length)),
+      avgUploadTimeMs: Math.round(totalUploadTime / Math.max(1, totalDetections)),
+      avgDBTimeMs: Math.round(totalDBTime / Math.max(1, totalDetections)),
+      stepTimings: Object.fromEntries(tracker.getStepTimings()),
+      completedAt: new Date().toISOString()
+    };
+    await storage.updateVideoAnalysisMetrics(analysisId, processingMetrics);
+    
     // Emit completion event
     progressBroadcaster.emitComplete(analysisId, {
       totalDetections,
-      totalFrames: frames.length,
+      totalFrames: framesToAnalyze.length,
+      extractedFrames: frames.length,
+      samplingRate: `${samplingRate}x`,
       duration: tracker.getTotalElapsed(),
-      avgTimePerFrame: totalFrameTime / frames.length
+      avgTimePerFrame: totalFrameTime / Math.max(1, framesToAnalyze.length),
+      processingMetrics
     });
     
   } catch (error) {

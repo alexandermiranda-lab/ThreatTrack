@@ -170,6 +170,7 @@ export const videoAnalyses = pgTable("video_analyses", {
   progress: integer("progress").notNull().default(0), // 0-100
   duration: real("duration"), // video duration in seconds
   frameCount: integer("frame_count"),
+  processingMetrics: jsonb("processing_metrics"), // performance metrics: {totalDuration, framesAnalyzed, framesExtracted, samplingRate, stepTimings: {stepName: durationMs}}
   // Analysis configuration tracking
   configurationId: varchar("configuration_id").references(() => analysisConfigurations.id), // which configuration was used
   parentAnalysisId: varchar("parent_analysis_id"), // if re-analysis, reference to original

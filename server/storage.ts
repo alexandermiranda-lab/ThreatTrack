@@ -188,6 +188,7 @@ export interface IStorage {
   updateVideoAnalysisStatus(id: string, status: string, progress: number): Promise<void>;
   completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void>;
   updateVideoAnalysisAIReport(id: string, aiReport: string): Promise<void>;
+  updateVideoAnalysisMetrics(id: string, metrics: any): Promise<void>;
   deleteVideoAnalysis(id: string): Promise<void>;
   
   // Video Duplicate Detection
@@ -855,6 +856,13 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(videoAnalyses)
       .set({ aiAnalysisReport: aiReport })
+      .where(eq(videoAnalyses.id, id));
+  }
+
+  async updateVideoAnalysisMetrics(id: string, metrics: any): Promise<void> {
+    await db
+      .update(videoAnalyses)
+      .set({ processingMetrics: metrics })
       .where(eq(videoAnalyses.id, id));
   }
 
