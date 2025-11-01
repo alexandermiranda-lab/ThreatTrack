@@ -141,7 +141,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       }
     }
 
-    const { signedUrl, objectPath } = await initResponse.json();
+    const { signedUrl, objectPath, uploadStartedAt } = await initResponse.json();
 
     // Step 2: Upload directly to Google Cloud Storage using signed URL
     const xhr = new XMLHttpRequest();
@@ -174,6 +174,7 @@ export function UploadZone({ onUploadComplete, routeContext }: UploadZoneProps) 
       objectPath,
       filename: file.name,
       fileSize: file.size,
+      uploadStartedAt,
     };
 
     // Include route context if provided
