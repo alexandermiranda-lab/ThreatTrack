@@ -5,6 +5,7 @@ import { analyzeFrameForVehicles } from "./aiVisionAnalyzer";
 import { uploadObject } from "./objectStorage";
 import { drawBoundingBox } from "./imageAnnotator";
 import path from 'path';
+import { progressBroadcaster } from "./websocket";
 
 /**
  * Performance tracker for timing video processing steps
@@ -83,6 +84,7 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     
     // Update status to processing
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 5);
+    progressBroadcaster.emitStatus(analysisId, "processing", 5, "Starting video analysis");
 
     // Get video metadata
     tracker.startStep("Extract Video Metadata");
@@ -105,6 +107,7 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     
     tracker.endStep("Extract Frames", { frameCount: frames.length });
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 25);
+    progressBroadcaster.emitStatus(analysisId, "processing", 25, `Extracted ${frames.length} frames, starting AI analysis`);
 
     if (frames.length === 0) {
       throw new Error('No frames could be extracted from video');
@@ -133,6 +136,15 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       }
       
       tracker.logProgress(`Analyzing frame ${i + 1}/${frames.length} at ${frame.timestamp}s${estimatedRemaining}`);
+      
+      // Emit frame progress
+      progressBroadcaster.emitFrame(
+        analysisId,
+        i + 1,
+        frames.length,
+        frame.timestamp,
+        estimatedRemaining ? tracker.formatDuration(Number(estimatedRemaining.split('ETA: ')[1]?.replace(/[^\d]/g, '') || 0)) : undefined
+      );
 
       try {
         // Analyze frame with GPT-4 Vision
@@ -209,6 +221,15 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
             await storage.createLicensePlate(plateData);
             tracker.logProgress(`Detected plate: ${plateData.plateNumber}`);
           }
+          
+          // Emit detection event
+          progressBroadcaster.emitDetection(analysisId, {
+            frameNumber: frame.frameNumber,
+            vehicleType: detection.vehicleType,
+            licensePlate: detection.licensePlate?.plateNumber,
+            confidence: detection.confidence,
+            timestamp: frame.timestamp
+          });
         }
         
         // Track total frame processing time
@@ -276,10 +297,22 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     console.log(`[${analysisId}] ✅ Video analysis completed successfully!`);
     tracker.logSummary();
     
+    // Emit completion event
+    progressBroadcaster.emitComplete(analysisId, {
+      totalDetections,
+      totalFrames: frames.length,
+      duration: tracker.getTotalElapsed(),
+      avgTimePerFrame: totalFrameTime / frames.length
+    });
+    
   } catch (error) {
     const totalElapsed = tracker.getTotalElapsed();
     console.error(`[${analysisId}] ❌ Error processing video after ${tracker.formatDuration(totalElapsed)}:`, error);
     await storage.updateVideoAnalysisStatus(analysisId, "failed", 0);
+    
+    // Emit error event
+    progressBroadcaster.emitError(analysisId, error instanceof Error ? error.message : 'Unknown error');
+    
     throw error;
   }
 }
