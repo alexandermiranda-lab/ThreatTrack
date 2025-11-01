@@ -15,6 +15,7 @@ import { useLocation } from "wouter";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
+import { UserHeaderInfo } from "@/components/UserHeaderInfo";
 
 interface UserLayoutProps {
   children: ReactNode;
@@ -104,8 +105,9 @@ export function UserLayout({ children }: UserLayoutProps) {
               </BreadcrumbList>
             </Breadcrumb>
 
-            {/* Theme Toggle */}
-            <div className="ml-auto">
+            {/* User Info, Theme Toggle in top right */}
+            <div className="ml-auto flex items-center gap-2">
+              <UserHeaderInfo />
               <Button
                 variant="ghost"
                 size="icon"
