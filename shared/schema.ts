@@ -1898,3 +1898,24 @@ export type ThreatRegistryWithAppearances = ThreatRegistry & {
   registeredByUser?: User;
   assignedToUser?: User;
 };
+
+// System Settings (video processing optimization configuration)
+export const systemSettings = pgTable("system_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  settingKey: varchar("setting_key", { length: 100 }).notNull().unique(),
+  settingValue: jsonb("setting_value").notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 50 }).notNull().default("general"), // 'general', 'video_processing', 'security', etc.
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: varchar("updated_by").references(() => users.id, { onDelete: 'set null' }),
+});
+
+export const insertSystemSettingSchema = createInsertSchema(systemSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+export const updateSystemSettingSchema = insertSystemSettingSchema.partial();
+
+export type SystemSetting = typeof systemSettings.$inferSelect;
+export type InsertSystemSetting = z.infer<typeof insertSystemSettingSchema>;
+export type UpdateSystemSetting = z.infer<typeof updateSystemSettingSchema>;

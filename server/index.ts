@@ -6,6 +6,7 @@ import { seedThreatManagement } from "./seedThreatManagement";
 import { seedThreatTuning } from "./seedThreatTuning";
 import { seedInvestigationTemplates } from "./seedInvestigationTemplates";
 import { seedCommunityCategories } from "./seedCommunityCategories";
+import { seedVideoProcessingSettings } from "./seedVideoSettings";
 
 const app = express();
 // Increase payload size limits to support large video uploads (2GB max, files >2GB split into 1GB chunks)
@@ -49,6 +50,7 @@ app.use((req, res, next) => {
   await seedThreatTuning();
   await seedInvestigationTemplates();
   await seedCommunityCategories();
+  await seedVideoProcessingSettings();
   
   // Migrate existing full accounts to have community memberships
   const { migrateCommunityMemberships } = await import("./migrateCommunityMemberships");

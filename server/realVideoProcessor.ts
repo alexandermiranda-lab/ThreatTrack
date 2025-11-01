@@ -6,6 +6,7 @@ import { uploadObject } from "./objectStorage";
 import { drawBoundingBox } from "./imageAnnotator";
 import path from 'path';
 import { progressBroadcaster } from "./websocket";
+import { getVideoProcessingSettings } from "./seedVideoSettings";
 
 /**
  * Performance tracker for timing video processing steps
@@ -82,6 +83,15 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     console.log(`[${analysisId}] Video Path: ${videoPath}`);
     console.log(`[${analysisId}] Environment: ${process.env.NODE_ENV || 'development'}`);
     
+    // Load video processing optimization settings
+    const settings = await getVideoProcessingSettings();
+    console.log(`[${analysisId}] 🔧 Processing Settings:`, {
+      frameInterval: `${settings.frameExtractionInterval}s`,
+      maxFrames: settings.maxFrames,
+      samplingRate: `every ${settings.frameSamplingRate} frame(s)`,
+      batchAnalysis: settings.enableBatchAnalysis
+    });
+    
     // Update status to processing
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 5);
     progressBroadcaster.emitStatus(analysisId, "processing", 5, "Starting video analysis");
@@ -96,18 +106,28 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       fps: metadata.frameRate
     });
 
-    // Extract frames from video
+    // Extract frames from video using configured settings
     tracker.startStep("Extract Frames");
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 15);
     
     const frames = await extractFrames(videoPath, {
-      interval: 2, // Extract frame every 2 seconds
-      maxFrames: 30, // Maximum 30 frames (1 minute of footage at 2s intervals)
+      interval: settings.frameExtractionInterval,
+      maxFrames: settings.maxFrames,
     });
     
     tracker.endStep("Extract Frames", { frameCount: frames.length });
+    
+    // Apply frame sampling optimization (analyze every Nth frame)
+    const samplingRate = settings.frameSamplingRate || 1;
+    const framesToAnalyze = frames.filter((_, index) => index % samplingRate === 0);
+    
+    const skippedFrames = frames.length - framesToAnalyze.length;
+    if (skippedFrames > 0) {
+      console.log(`[${analysisId}] ⚡ Frame Sampling: Analyzing ${framesToAnalyze.length}/${frames.length} frames (skipping ${skippedFrames}, ${((skippedFrames/frames.length)*100).toFixed(1)}% reduction)`);
+    }
+    
     await storage.updateVideoAnalysisStatus(analysisId, "processing", 25);
-    progressBroadcaster.emitStatus(analysisId, "processing", 25, `Extracted ${frames.length} frames, starting AI analysis`);
+    progressBroadcaster.emitStatus(analysisId, "processing", 25, `Extracted ${frames.length} frames, analyzing ${framesToAnalyze.length} with AI`);
 
     if (frames.length === 0) {
       throw new Error('No frames could be extracted from video');
@@ -122,26 +142,26 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     let totalDBTime = 0;
 
     tracker.startStep("Analyze All Frames");
-    for (let i = 0; i < frames.length; i++) {
-      const frame = frames[i];
+    for (let i = 0; i < framesToAnalyze.length; i++) {
+      const frame = framesToAnalyze[i];
       const frameStartTime = Date.now();
       
       // Calculate estimated time remaining based on average time per frame
       let estimatedMs: number | undefined;
       if (i > 0) {
         const avgTimePerFrame = totalFrameTime / i;
-        const remainingFrames = frames.length - i;
+        const remainingFrames = framesToAnalyze.length - i;
         estimatedMs = avgTimePerFrame * remainingFrames;
       }
       
       const estimatedStr = estimatedMs ? ` | ETA: ${tracker.formatDuration(estimatedMs)}` : '';
-      tracker.logProgress(`Analyzing frame ${i + 1}/${frames.length} at ${frame.timestamp}s${estimatedStr}`);
+      tracker.logProgress(`Analyzing frame ${i + 1}/${framesToAnalyze.length} at ${frame.timestamp}s${estimatedStr}`);
       
       // Emit frame progress with raw milliseconds
       progressBroadcaster.emitFrame(
         analysisId,
         i + 1,
-        frames.length,
+        framesToAnalyze.length,
         frame.timestamp,
         estimatedMs
       );
@@ -153,7 +173,7 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
         const aiDuration = Date.now() - aiStartTime;
         totalAITime += aiDuration;
         
-        tracker.logProgress(`Frame ${i + 1} AI analysis complete`, { 
+        tracker.logProgress(`Frame ${i + 1}/${framesToAnalyze.length} AI analysis complete`, { 
           detections: detections.length,
           aiDuration: tracker.formatDuration(aiDuration)
         });
@@ -253,9 +273,12 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     }
     
     tracker.endStep("Analyze All Frames", {
-      totalFrames: frames.length,
+      totalFrames: framesToAnalyze.length,
+      extractedFrames: frames.length,
+      samplingRate: `${samplingRate}x`,
+      framesSkipped: skippedFrames,
       totalDetections,
-      avgAITime: tracker.formatDuration(totalAITime / frames.length),
+      avgAITime: tracker.formatDuration(totalAITime / Math.max(1, framesToAnalyze.length)),
       avgUploadTime: tracker.formatDuration(totalUploadTime / Math.max(1, totalDetections)),
       avgDBTime: tracker.formatDuration(totalDBTime / Math.max(1, totalDetections))
     });
