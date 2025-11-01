@@ -1,4 +1,10 @@
 import OpenAI from 'openai';
+import { 
+  OpenAITimeoutError, 
+  OpenAIRateLimitError, 
+  OpenAIAuthError, 
+  OpenAIAPIError 
+} from './errors';
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -68,7 +74,7 @@ export async function analyzeFrameForVehicles(
 
     // Create a timeout promise (30 seconds)
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error('GPT-4 Vision API call timed out after 30 seconds')), 30000);
+      setTimeout(() => reject(new OpenAITimeoutError('GPT-4 Vision API call timed out after 30 seconds')), 30000);
     });
 
     // Race between API call and timeout
@@ -273,12 +279,35 @@ If a license plate is not visible or readable, set licensePlate to null.`,
     const elapsed = Date.now() - startTime;
     console.error(`[AI] Error analyzing frame with AI (after ${elapsed}ms):`, error);
     
-    // If it's a timeout, return empty array instead of throwing
-    if (error instanceof Error && error.message.includes('timed out')) {
-      console.warn('[AI] Timeout - returning empty detections for this frame');
-      return [];
+    // Categorize OpenAI-specific errors
+    if (error instanceof OpenAITimeoutError) {
+      throw error;
     }
     
-    throw error;
+    // Check for rate limiting (429 status code)
+    if (error && typeof error === 'object' && 'status' in error) {
+      const statusError = error as any;
+      if (statusError.status === 429 || statusError.code === 'rate_limit_exceeded') {
+        throw new OpenAIRateLimitError(statusError.message || 'Rate limit exceeded');
+      }
+      if (statusError.status === 401 || statusError.code === 'invalid_api_key') {
+        throw new OpenAIAuthError(statusError.message || 'Invalid API key');
+      }
+    }
+    
+    // Check error message for common patterns
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    if (errorMessage.toLowerCase().includes('rate limit')) {
+      throw new OpenAIRateLimitError(errorMessage);
+    }
+    if (errorMessage.toLowerCase().includes('unauthorized') || errorMessage.toLowerCase().includes('api key')) {
+      throw new OpenAIAuthError(errorMessage);
+    }
+    if (errorMessage.toLowerCase().includes('timeout') || errorMessage.toLowerCase().includes('timed out')) {
+      throw new OpenAITimeoutError(errorMessage);
+    }
+    
+    // Generic OpenAI API error
+    throw new OpenAIAPIError(errorMessage);
   }
 }
