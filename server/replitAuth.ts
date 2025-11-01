@@ -3,10 +3,11 @@ import { Strategy, type VerifyFunction } from "openid-client/passport";
 
 import passport from "passport";
 import session from "express-session";
-import type { Express, RequestHandler } from "express";
+import type { Express, RequestHandler, Request } from "express";
 import memoize from "memoizee";
 import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
+import { getLocationFromRequest } from "./ipLocation";
 
 if (!process.env.REPLIT_DOMAINS) {
   throw new Error("Environment variable REPLIT_DOMAINS not provided");
@@ -56,6 +57,7 @@ function updateUserSession(
 
 async function upsertUser(
   claims: any,
+  req?: Request,
 ) {
   await storage.upsertUser({
     id: claims["sub"],
@@ -64,6 +66,21 @@ async function upsertUser(
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
   });
+
+  // Track session start and location on login
+  if (req) {
+    try {
+      const locationInfo = await getLocationFromRequest(req);
+      await storage.upsertUserPreferences(claims["sub"], {
+        sessionStartedAt: new Date(),
+        sessionLocation: locationInfo?.formatted || null,
+        sessionIp: locationInfo?.ip || null,
+      });
+    } catch (error) {
+      console.warn('Failed to track session info:', error);
+      // Non-critical error, continue with login
+    }
+  }
 }
 
 export async function setupAuth(app: Express) {
@@ -109,9 +126,38 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/callback", (req, res, next) => {
-    passport.authenticate(`replitauth:${req.hostname}`, {
-      successReturnToOrRedirect: "/",
-      failureRedirect: "/api/login",
+    passport.authenticate(`replitauth:${req.hostname}`, async (err: any, user: any) => {
+      if (err) {
+        return next(err);
+      }
+      if (!user) {
+        return res.redirect("/api/login");
+      }
+
+      // Log the user in
+      req.logIn(user, async (loginErr) => {
+        if (loginErr) {
+          return next(loginErr);
+        }
+
+        // Track session info after successful login
+        try {
+          const claims = (user as any).claims;
+          if (claims && claims.sub) {
+            const locationInfo = await getLocationFromRequest(req);
+            await storage.upsertUserPreferences(claims.sub, {
+              sessionStartedAt: new Date(),
+              sessionLocation: locationInfo?.formatted || null,
+              sessionIp: locationInfo?.ip || null,
+            });
+          }
+        } catch (error) {
+          console.warn('Failed to track session info on login:', error);
+          // Non-critical error, continue with redirect
+        }
+
+        return res.redirect("/");
+      });
     })(req, res, next);
   });
 

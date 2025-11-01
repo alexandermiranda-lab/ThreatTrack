@@ -6,6 +6,8 @@ import { users } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import type { Express } from "express";
 import { logActivity, ActivityActions, EntityTypes } from "./activityLogger";
+import { getLocationFromRequest } from "./ipLocation";
+import { storage } from "./storage";
 
 export function setupLocalAuth(app: Express) {
   // Configure passport local strategy
@@ -140,6 +142,19 @@ export function setupLocalAuth(app: Express) {
           },
           req,
         });
+
+        // Track session info after successful login
+        try {
+          const locationInfo = await getLocationFromRequest(req);
+          await storage.upsertUserPreferences(user.id, {
+            sessionStartedAt: new Date(),
+            sessionLocation: locationInfo?.formatted || null,
+            sessionIp: locationInfo?.ip || null,
+          });
+        } catch (error) {
+          console.warn('Failed to track session info on login:', error);
+          // Non-critical error, continue with login response
+        }
         
         return res.json({ 
           message: "Login successful",

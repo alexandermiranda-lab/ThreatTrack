@@ -384,6 +384,10 @@ export const userPreferences = pgTable("user_preferences", {
   notifyOnCompletion: boolean("notify_on_completion").notNull().default(true), // notify when analysis completes
   // User timezone preference (IANA timezone, e.g., 'America/New_York', 'Europe/London', 'Asia/Tokyo')
   timezone: text("timezone").notNull().default('America/New_York'), // default to Eastern Time
+  // Session tracking
+  sessionStartedAt: timestamp("session_started_at"), // when user logged in
+  sessionLocation: text("session_location"), // city and country from IP (e.g., "New York, United States")
+  sessionIp: varchar("session_ip", { length: 45 }), // IPv4 or IPv6 address
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
