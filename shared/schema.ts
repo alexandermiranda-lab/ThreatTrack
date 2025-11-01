@@ -212,6 +212,7 @@ export const videoAnalyses = pgTable("video_analyses", {
   publicPortalModerationNotes: text("public_portal_moderation_notes"),
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
+  errorMessage: text("error_message"), // error details if status is 'failed'
   // Upload and analysis timing tracking
   uploadStartedAt: timestamp("upload_started_at"), // when upload began
   uploadCompletedAt: timestamp("upload_completed_at"), // when upload finished
