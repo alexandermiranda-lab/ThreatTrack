@@ -826,13 +826,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateVideoAnalysisStatus(id: string, status: string, progress: number, errorMessage?: string): Promise<void> {
+    const updates: any = { status, progress };
+    
+    // Error message logic:
+    // - If status is "failed" and errorMessage is provided: set it
+    // - If status is not "failed": clear it (recovery case)
+    // - If status is "failed" but errorMessage is undefined: don't modify it (preserve existing)
+    if (status === "failed" && errorMessage !== undefined) {
+      updates.errorMessage = errorMessage;
+    } else if (status !== "failed") {
+      updates.errorMessage = null;
+    }
+    
     await db
       .update(videoAnalyses)
-      .set({ 
-        status, 
-        progress,
-        ...(errorMessage !== undefined && { errorMessage })
-      })
+      .set(updates)
       .where(eq(videoAnalyses.id, id));
   }
 
@@ -852,6 +860,7 @@ export class DatabaseStorage implements IStorage {
         frameCount,
         duration,
         completedAt: new Date(),
+        errorMessage: null, // Clear any previous error message
       })
       .where(eq(videoAnalyses.id, id));
   }
