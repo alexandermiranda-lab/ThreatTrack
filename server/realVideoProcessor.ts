@@ -372,11 +372,22 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       await storage.updateVideoAnalysisStatus(analysisId, "processing", progress);
     }
     
-    // Check if we have at least SOME successful frames
+    // Check if we have at least SOME successful frames - require minimum 20% success rate
+    const successRate = framesToAnalyze.length > 0 ? (successfulFrames / framesToAnalyze.length) : 0;
+    
     if (successfulFrames === 0 && framesToAnalyze.length > 0) {
       const errorSummary = frameErrors.length > 0
         ? `All ${failedFrames} frames failed. First error: ${frameErrors[0].type} - ${frameErrors[0].error}`
         : `All ${failedFrames} frames failed with unknown errors`;
+      
+      throw new Error(`Video processing failed: ${errorSummary}`);
+    }
+    
+    if (successRate < 0.2 && framesToAnalyze.length >= 5) {
+      // If less than 20% success rate with at least 5 frames attempted, fail the analysis
+      const errorSummary = frameErrors.length > 0
+        ? `High failure rate: only ${successfulFrames}/${framesToAnalyze.length} frames succeeded. Most common error: ${frameErrors[0].type}`
+        : `High failure rate: only ${successfulFrames}/${framesToAnalyze.length} frames succeeded`;
       
       throw new Error(`Video processing failed: ${errorSummary}`);
     }
@@ -449,7 +460,12 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     }
     tracker.logSummary();
     
-    // Save processing metrics to database
+    // Save processing metrics to database with partial failure details
+    const errorBreakdown = frameErrors.reduce((acc, e) => {
+      acc[e.type] = (acc[e.type] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    
     const processingMetrics = {
       totalDurationMs: tracker.getTotalElapsed(),
       framesAnalyzed: framesToAnalyze.length,
@@ -465,22 +481,56 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       avgUploadTimeMs: Math.round(totalUploadTime / Math.max(1, totalDetections)),
       avgDBTimeMs: Math.round(totalDBTime / Math.max(1, totalDetections)),
       stepTimings: Object.fromEntries(tracker.getStepTimings()),
-      completedAt: new Date().toISOString()
+      completedAt: new Date().toISOString(),
+      // Partial failure metadata for monitoring and debugging
+      partialFailure: failedFrames > 0 ? {
+        failedFrameCount: failedFrames,
+        failedFrameNumbers: frameErrors.map(e => e.frameNumber),
+        errorBreakdown,
+        errorSamples: frameErrors.slice(0, 5).map(e => ({
+          frame: e.frameNumber,
+          type: e.type,
+          message: e.error.substring(0, 200) // First 200 chars
+        }))
+      } : null
     };
     await storage.updateVideoAnalysisMetrics(analysisId, processingMetrics);
     
-    // Emit completion event with partial failure info
+    // Emit completion event with detailed partial failure info
+    const warnings: string[] = [];
+    if (failedFrames > 0) {
+      warnings.push(`${failedFrames} of ${framesToAnalyze.length} frames failed to process (${Math.round((failedFrames / framesToAnalyze.length) * 100)}%)`);
+      
+      // Add top error types
+      const topErrors = Object.entries(errorBreakdown)
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 3);
+      
+      if (topErrors.length > 0) {
+        warnings.push(`Most common errors: ${topErrors.map(([type, count]) => `${type} (${count})`).join(', ')}`);
+      }
+    }
+    
     progressBroadcaster.emitComplete(analysisId, {
       totalDetections,
       totalFrames: framesToAnalyze.length,
       extractedFrames: frames.length,
       successfulFrames,
       failedFrames,
+      successRate: Math.round((successfulFrames / framesToAnalyze.length) * 100),
       samplingRate: `${samplingRate}x`,
       duration: tracker.getTotalElapsed(),
       avgTimePerFrame: totalFrameTime / Math.max(1, framesToAnalyze.length),
       processingMetrics,
-      warnings: failedFrames > 0 ? [`${failedFrames} frames failed to process`] : []
+      warnings,
+      partialFailure: failedFrames > 0 ? {
+        errorBreakdown,
+        errorSamples: frameErrors.slice(0, 3).map(e => ({
+          frame: e.frameNumber,
+          type: e.type,
+          message: e.error.substring(0, 150)
+        }))
+      } : null
     });
     
   } catch (error) {
