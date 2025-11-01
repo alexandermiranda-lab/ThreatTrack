@@ -212,6 +212,10 @@ export const videoAnalyses = pgTable("video_analyses", {
   publicPortalModerationNotes: text("public_portal_moderation_notes"),
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
+  // Upload and analysis timing tracking
+  uploadStartedAt: timestamp("upload_started_at"), // when upload began
+  uploadCompletedAt: timestamp("upload_completed_at"), // when upload finished
+  analysisStartedAt: timestamp("analysis_started_at"), // when AI analysis began
 });
 
 // Detected vehicles
@@ -378,6 +382,8 @@ export const userPreferences = pgTable("user_preferences", {
   defaultConfigurationId: varchar("default_configuration_id").references(() => analysisConfigurations.id), // preferred analysis configuration
   autoArchiveAfterDays: integer("auto_archive_after_days"), // auto-archive analyses after N days, null = never
   notifyOnCompletion: boolean("notify_on_completion").notNull().default(true), // notify when analysis completes
+  // User timezone preference (IANA timezone, e.g., 'America/New_York', 'Europe/London', 'Asia/Tokyo')
+  timezone: text("timezone").notNull().default('America/New_York'), // default to Eastern Time
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
