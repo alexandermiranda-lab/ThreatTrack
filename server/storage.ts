@@ -185,7 +185,7 @@ export interface IStorage {
   getVideoAnalysesByUserId(userId: string): Promise<VideoAnalysis[]>;
   getVideoAnalysisWithVehicles(id: string): Promise<AnalysisWithVehicles | undefined>;
   getStuckVideoAnalyses(): Promise<VideoAnalysis[]>;
-  updateVideoAnalysisStatus(id: string, status: string, progress: number): Promise<void>;
+  updateVideoAnalysisStatus(id: string, status: string, progress: number, errorMessage?: string): Promise<void>;
   completeVideoAnalysis(id: string, frameCount: number, duration: number): Promise<void>;
   updateVideoAnalysisAIReport(id: string, aiReport: string): Promise<void>;
   updateVideoAnalysisMetrics(id: string, metrics: any): Promise<void>;

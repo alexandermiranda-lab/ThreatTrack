@@ -360,11 +360,14 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     
   } catch (error) {
     const totalElapsed = tracker.getTotalElapsed();
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     console.error(`[${analysisId}] ❌ Error processing video after ${tracker.formatDuration(totalElapsed)}:`, error);
-    await storage.updateVideoAnalysisStatus(analysisId, "failed", 0);
     
-    // Emit error event
-    progressBroadcaster.emitError(analysisId, error instanceof Error ? error.message : 'Unknown error');
+    // Save error details to database for user visibility
+    await storage.updateVideoAnalysisStatus(analysisId, "failed", 0, errorMessage);
+    
+    // Emit error event via WebSocket
+    progressBroadcaster.emitError(analysisId, errorMessage);
     
     throw error;
   }
