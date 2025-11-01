@@ -43,6 +43,7 @@ Key architectural decisions include:
 - **Activity Logging System**: Comprehensive audit trail capturing user actions, stored in `audit_logs` table with Admin UI for viewing and filtering.
 - **File Hash & Duplicate Detection System**: SHA-256 file hashing for unique video identification, enabling duplicate detection across the platform while maintaining user privacy.
 - **Video Processing Performance Logging**: Comprehensive timing and performance tracking system for video analysis pipeline. Includes detailed step-by-step timing logs, dynamic ETA calculations based on actual performance, per-frame analysis metrics (AI calls, thumbnail uploads, DB operations), and a final performance summary showing duration and percentage breakdown of each processing stage. This system enables production performance monitoring and bottleneck identification.
+- **Real-Time Video Progress System**: WebSocket-based live tracking of video analysis progress. Users see frame-by-frame updates with detected vehicles, license plates, confidence scores, and dynamic ETA calculations. Features ownership validation to prevent unauthorized access to analysis streams, memory-optimized detection limiting (last 100 items), and graceful handling of connection failures. Provides real-time status updates, completion summaries, and error notifications during video processing.
 
 ## Deployment Requirements
 
