@@ -483,6 +483,35 @@ export default function ThreatsPage() {
 
         {/* Threat Patterns Tab - Intelligence Analysis */}
         <TabsContent value="patterns" className="space-y-4">
+          {/* Pattern Detection Requirements Alert */}
+          {(timePatterns.length === 0 && locationClusters.length === 0 && behavioralPatterns.length === 0) && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/20 p-4">
+              <div className="flex gap-3">
+                <AlertTriangle className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <h4 className="font-semibold text-blue-900 dark:text-blue-100">
+                    Pattern Detection Needs More Data
+                  </h4>
+                  <p className="text-sm text-blue-800 dark:text-blue-200">
+                    To detect surveillance patterns, the system needs multiple analyses with metadata. Here's what's needed:
+                  </p>
+                  <ul className="text-sm text-blue-800 dark:text-blue-200 space-y-1 ml-4">
+                    <li>• At least 2-3 completed video analyses</li>
+                    <li>• Location metadata (GPS coordinates or location names)</li>
+                    <li>• Recording timestamps (when videos were captured)</li>
+                    <li>• Same vehicles appearing across multiple analyses</li>
+                  </ul>
+                  <p className="text-sm text-blue-800 dark:text-blue-200 mt-2">
+                    <strong>Tip:</strong> Add metadata when uploading videos, then patterns will automatically appear here.{' '}
+                    <Link href="/documentation#threats" className="underline hover:text-blue-950 dark:hover:text-blue-50">
+                      Learn more in the documentation
+                    </Link>
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Time-Based Patterns */}
           <Card>
             <CardHeader>

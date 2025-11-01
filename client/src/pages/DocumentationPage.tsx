@@ -1056,6 +1056,77 @@ export default function DocumentationPage() {
               </div>
 
               <div>
+                <h3 className="text-lg font-semibold mb-3">Pattern Detection</h3>
+                <p className="text-sm text-muted-foreground mb-3">
+                  The system automatically detects surveillance patterns across your analyses. Pattern detection requires multiple videos with proper metadata.
+                </p>
+                
+                <Alert className="mb-4">
+                  <Info className="h-4 w-4" />
+                  <AlertTitle>What's Needed for Pattern Detection</AlertTitle>
+                  <AlertDescription>
+                    <ul className="mt-2 space-y-1 text-sm">
+                      <li>• At least 2-3 completed video analyses</li>
+                      <li>• Location metadata (GPS coordinates or location names)</li>
+                      <li>• Recording timestamps (when video was captured)</li>
+                      <li>• Same vehicles appearing across multiple analyses</li>
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+
+                <div className="space-y-4">
+                  <div className="p-3 rounded-lg border">
+                    <div className="flex items-start gap-2 mb-2">
+                      <Clock className="w-4 h-4 text-primary mt-0.5" />
+                      <h4 className="font-semibold">Time-Based Patterns</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Detects vehicles appearing at recurring time windows (e.g., every Tuesday at 3 PM).
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      <strong>Requires:</strong> Multiple analyses with "Recorded At" timestamps showing when surveillance footage was captured.
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-lg border">
+                    <div className="flex items-start gap-2 mb-2">
+                      <Target className="w-4 h-4 text-primary mt-0.5" />
+                      <h4 className="font-semibold">Location Clusters</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Identifies vehicles appearing across multiple locations, indicating potential surveillance networks.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      <strong>Requires:</strong> Analyses with GPS coordinates (latitude/longitude) or location names filled in.
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-lg border">
+                    <div className="flex items-start gap-2 mb-2">
+                      <Network className="w-4 h-4 text-primary mt-0.5" />
+                      <h4 className="font-semibold">Behavioral Patterns</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Analyzes vehicle behavior for suspicious patterns like evasive driving, frequent returns, or coordinated movements.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      <strong>Requires:</strong> Multiple analyses to establish behavioral baselines and detect anomalies.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 p-3 rounded-lg bg-muted/50">
+                  <p className="text-sm font-medium mb-2">How to Enable Pattern Detection:</p>
+                  <ol className="space-y-1 text-sm text-muted-foreground">
+                    <li>1. Upload videos and add metadata during upload (location, timestamp)</li>
+                    <li>2. Complete at least 2-3 video analyses</li>
+                    <li>3. Ensure same vehicles appear in multiple videos</li>
+                    <li>4. Visit <strong>Threat Intelligence</strong> to view detected patterns</li>
+                  </ol>
+                </div>
+              </div>
+
+              <div>
                 <h3 className="text-lg font-semibold mb-3">Analyst Review Request</h3>
                 <p className="text-sm text-muted-foreground mb-3">
                   Request professional threat analyst review for complex or high-priority cases.
