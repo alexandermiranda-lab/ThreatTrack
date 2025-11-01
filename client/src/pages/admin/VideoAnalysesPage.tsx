@@ -212,44 +212,61 @@ export default function VideoAnalysesPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredAnalyses.map((analysis) => (
-                    <TableRow key={analysis.id} data-testid={`row-analysis-${analysis.id}`}>
-                      <TableCell className="font-medium max-w-xs truncate">
-                        <div className="flex items-center gap-2">
-                          <Video className="w-4 h-4 text-muted-foreground" />
-                          {analysis.filename}
-                        </div>
-                      </TableCell>
-                      <TableCell>{getStatusBadge(analysis.status)}</TableCell>
-                      <TableCell>
-                        {analysis.status === "processing" ? (
+                    <>
+                      <TableRow key={analysis.id} data-testid={`row-analysis-${analysis.id}`}>
+                        <TableCell className="font-medium max-w-xs truncate">
                           <div className="flex items-center gap-2">
-                            <div className="w-full bg-muted rounded-full h-2 max-w-[100px]">
-                              <div
-                                className="bg-primary h-2 rounded-full transition-all"
-                                style={{ width: `${analysis.progress}%` }}
-                              />
-                            </div>
-                            <span className="text-sm text-muted-foreground">
-                              {analysis.progress}%
-                            </span>
+                            <Video className="w-4 h-4 text-muted-foreground" />
+                            {analysis.filename}
                           </div>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
-                        {formatDuration(analysis.duration)}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
-                        {analysis.frameCount || "—"}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
-                        {format(new Date(analysis.uploadedAt), "MMM d, yyyy HH:mm")}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                        {analysis.userId ? `${analysis.userId.slice(0, 8)}...` : "—"}
-                      </TableCell>
-                    </TableRow>
+                        </TableCell>
+                        <TableCell>{getStatusBadge(analysis.status)}</TableCell>
+                        <TableCell>
+                          {analysis.status === "processing" ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-full bg-muted rounded-full h-2 max-w-[100px]">
+                                <div
+                                  className="bg-primary h-2 rounded-full transition-all"
+                                  style={{ width: `${analysis.progress}%` }}
+                                />
+                              </div>
+                              <span className="text-sm text-muted-foreground">
+                                {analysis.progress}%
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatDuration(analysis.duration)}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {analysis.frameCount || "—"}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {format(new Date(analysis.uploadedAt), "MMM d, yyyy HH:mm")}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                          {analysis.userId ? `${analysis.userId.slice(0, 8)}...` : "—"}
+                        </TableCell>
+                      </TableRow>
+                      {analysis.status === "failed" && analysis.errorMessage && (
+                        <TableRow key={`${analysis.id}-error`}>
+                          <TableCell colSpan={7} className="bg-destructive/10 border-l-4 border-l-destructive">
+                            <div className="flex items-start gap-2 py-1">
+                              <AlertCircle className="w-4 h-4 text-destructive mt-0.5 flex-shrink-0" />
+                              <div className="flex-1">
+                                <p className="text-sm font-medium text-destructive">Error Details:</p>
+                                <p className="text-sm text-muted-foreground" data-testid={`text-error-${analysis.id}`}>
+                                  {analysis.errorMessage}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </>
                   ))}
                 </TableBody>
               </Table>

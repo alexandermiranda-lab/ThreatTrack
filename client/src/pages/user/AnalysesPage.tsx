@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -42,6 +43,7 @@ import {
   Upload,
   MoreVertical,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 import { format } from "date-fns";
 import { Link } from "wouter";
@@ -379,10 +381,20 @@ export default function AnalysesPage() {
                       </div>
                     )}
                     {analysis.status === "failed" && (
-                      <Button variant="outline" size="sm" className="w-full" disabled>
-                        <XCircle className="w-4 h-4 mr-2" />
-                        Analysis Failed
-                      </Button>
+                      <div className="space-y-2">
+                        <Button variant="outline" size="sm" className="w-full" disabled>
+                          <XCircle className="w-4 h-4 mr-2" />
+                          Analysis Failed
+                        </Button>
+                        {analysis.errorMessage && (
+                          <Alert variant="destructive" className="py-2">
+                            <AlertCircle className="w-4 h-4" />
+                            <AlertDescription className="text-xs" data-testid={`text-error-${analysis.id}`}>
+                              {analysis.errorMessage}
+                            </AlertDescription>
+                          </Alert>
+                        )}
+                      </div>
                     )}
                   </div>
                 </CardContent>

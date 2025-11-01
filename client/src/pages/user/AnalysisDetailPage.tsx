@@ -545,6 +545,17 @@ export default function AnalysisDetailPage() {
             </div>
           </div>
 
+          {/* Error Message for Failed Analysis */}
+          {analysis.status === "failed" && analysis.errorMessage && (
+            <Alert variant="destructive">
+              <AlertCircle className="w-4 h-4" />
+              <AlertTitle>Analysis Failed</AlertTitle>
+              <AlertDescription data-testid="text-error-message">
+                {analysis.errorMessage}
+              </AlertDescription>
+            </Alert>
+          )}
+
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between border-t pt-4">
               {/* Primary Action Buttons */}
