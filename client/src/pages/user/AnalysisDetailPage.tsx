@@ -71,7 +71,7 @@ import {
   Info,
   Check,
 } from "lucide-react";
-import type { AnalysisWithVehicles, VehicleWithPlates } from "@shared/schema";
+import type { AnalysisWithVehicles, VehicleWithPlates, UserPreferences } from "@shared/schema";
 import { format } from "date-fns";
 import { VehicleFrequencyTimeline } from "@/components/VehicleFrequencyTimeline";
 import { VehicleGrid } from "@/components/VehicleGrid";
@@ -79,6 +79,7 @@ import { ResizableVideoPlayer } from "@/components/ResizableVideoPlayer";
 import { StatisticsPanel } from "@/components/StatisticsPanel";
 import { ThreatAnalysis } from "@/components/ThreatAnalysis";
 import { LiveAnalysisFeed } from "@/components/LiveAnalysisFeed";
+import { formatTimestampWithTimezone, formatDuration } from "@/lib/dateUtils";
 
 export default function AnalysisDetailPage() {
   const { id } = useParams();
@@ -99,6 +100,11 @@ export default function AnalysisDetailPage() {
   const [duplicateSearchDialogOpen, setDuplicateSearchDialogOpen] = useState(false);
   const [duplicateSearchResults, setDuplicateSearchResults] = useState<any>(null);
   const [searchingDuplicates, setSearchingDuplicates] = useState(false);
+
+  // Fetch user preferences for timezone
+  const { data: preferences } = useQuery<UserPreferences>({
+    queryKey: ["/api/user/preferences"],
+  });
 
   // Fetch analysis with vehicles
   const { data: analysis, isLoading } = useQuery<AnalysisWithVehicles>({
@@ -1188,6 +1194,84 @@ export default function AnalysisDetailPage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Processing Timeline Card */}
+            {(analysis.uploadStartedAt || analysis.uploadCompletedAt || analysis.analysisStartedAt || analysis.createdAt) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Processing Timeline</CardTitle>
+                  <CardDescription>Upload and analysis timing information</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {analysis.uploadStartedAt && (
+                    <div className="flex items-start gap-3">
+                      <Clock className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Upload Started</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-upload-started">
+                          {formatTimestampWithTimezone(analysis.uploadStartedAt, preferences?.timezone)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.uploadCompletedAt && (
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Upload Completed</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-upload-completed">
+                          {formatTimestampWithTimezone(analysis.uploadCompletedAt, preferences?.timezone)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.uploadStartedAt && analysis.uploadCompletedAt && (
+                    <div className="flex items-start gap-3">
+                      <Clock className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Upload Duration</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-upload-duration">
+                          {formatDuration(analysis.uploadStartedAt, analysis.uploadCompletedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.analysisStartedAt && (
+                    <div className="flex items-start gap-3">
+                      <Sparkles className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Analysis Started</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-analysis-started">
+                          {formatTimestampWithTimezone(analysis.analysisStartedAt, preferences?.timezone)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.analysisStartedAt && analysis.completedAt && (
+                    <div className="flex items-start gap-3">
+                      <Clock className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Analysis Duration</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-analysis-duration">
+                          {formatDuration(analysis.analysisStartedAt, analysis.completedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {analysis.completedAt && (
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="w-4 h-4 text-muted-foreground mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Analysis Completed</p>
+                        <p className="text-sm text-muted-foreground" data-testid="text-analysis-completed">
+                          {formatTimestampWithTimezone(analysis.completedAt, preferences?.timezone)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Enhanced File Hash Card - More Prominent */}
             {analysis.fileHash && (
