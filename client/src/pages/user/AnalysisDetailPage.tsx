@@ -78,6 +78,7 @@ import { VehicleGrid } from "@/components/VehicleGrid";
 import { ResizableVideoPlayer } from "@/components/ResizableVideoPlayer";
 import { StatisticsPanel } from "@/components/StatisticsPanel";
 import { ThreatAnalysis } from "@/components/ThreatAnalysis";
+import { LiveAnalysisFeed } from "@/components/LiveAnalysisFeed";
 
 export default function AnalysisDetailPage() {
   const { id } = useParams();
@@ -809,6 +810,11 @@ export default function AnalysisDetailPage() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Live Analysis Feed - Show while processing */}
+        {analysis.status === "processing" && (
+          <LiveAnalysisFeed analysisId={analysis.id} />
         )}
 
         {/* Version History */}
