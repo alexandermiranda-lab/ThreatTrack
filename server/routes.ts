@@ -5185,9 +5185,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const uploadInfo = await objectStorageService.generateUploadSignedUrl(filename, contentType);
       console.log(`[Upload Init] ✓ Signed URL generated successfully`);
 
+      // Return upload start timestamp for tracking
+      const uploadStartedAt = new Date();
+
       res.json({
         ...uploadInfo,
         fileSize,
+        uploadStartedAt: uploadStartedAt.toISOString(),
       });
     } catch (error) {
       console.error("[Upload Init] ✗ Failed to generate signed URL:", error);
@@ -5210,12 +5214,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Finalize direct upload and create analysis
   app.post("/api/video-upload/finalize", isAuthenticatedCombined, requireFullAccount, async (req: any, res) => {
     try {
-      const { objectPath, filename, fileSize } = req.body;
+      const { objectPath, filename, fileSize, uploadStartedAt } = req.body;
       const userId = req.user.id || req.user.claims?.sub;
 
       if (!objectPath || !filename) {
         return res.status(400).json({ error: "Missing objectPath or filename" });
       }
+
+      // Record upload timing
+      const uploadCompletedAt = new Date();
+      const parsedUploadStartedAt = uploadStartedAt ? new Date(uploadStartedAt) : null;
 
       // Verify the file was actually uploaded
       console.log(`[Upload Finalize] Verifying file exists: ${objectPath}`);
@@ -5258,6 +5266,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fileSizeBytes,
         status: "processing",
         progress: 0,
+        uploadStartedAt: parsedUploadStartedAt,
+        uploadCompletedAt,
         ...routeContext,
       });
 
