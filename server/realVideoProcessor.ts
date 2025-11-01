@@ -439,8 +439,14 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       // Don't fail the entire analysis if AI report generation fails
     }
     
-    // Log final performance summary
-    console.log(`[${analysisId}] ✅ Video analysis completed successfully!`);
+    // Log final performance summary with graceful degradation info
+    if (failedFrames > 0) {
+      console.log(`[${analysisId}] ⚠️  Video analysis completed with partial success!`);
+      console.log(`[${analysisId}] Successfully analyzed: ${successfulFrames}/${framesToAnalyze.length} frames (${Math.round((successfulFrames / framesToAnalyze.length) * 100)}%)`);
+      console.log(`[${analysisId}] Failed frames: ${failedFrames}`);
+    } else {
+      console.log(`[${analysisId}] ✅ Video analysis completed successfully!`);
+    }
     tracker.logSummary();
     
     // Save processing metrics to database
@@ -450,9 +456,12 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
       framesExtracted: frames.length,
       frameSamplingRate: samplingRate,
       framesSkipped: skippedFrames,
+      successfulFrames,
+      failedFrames,
+      successRate: Math.round((successfulFrames / framesToAnalyze.length) * 100),
       totalDetections,
       avgTimePerFrameMs: Math.round(totalFrameTime / Math.max(1, framesToAnalyze.length)),
-      avgAITimeMs: Math.round(totalAITime / Math.max(1, framesToAnalyze.length)),
+      avgAITimeMs: Math.round(totalAITime / Math.max(1, successfulFrames)),
       avgUploadTimeMs: Math.round(totalUploadTime / Math.max(1, totalDetections)),
       avgDBTimeMs: Math.round(totalDBTime / Math.max(1, totalDetections)),
       stepTimings: Object.fromEntries(tracker.getStepTimings()),
@@ -460,15 +469,18 @@ export async function processVideoWithAI(analysisId: string, videoPath: string) 
     };
     await storage.updateVideoAnalysisMetrics(analysisId, processingMetrics);
     
-    // Emit completion event
+    // Emit completion event with partial failure info
     progressBroadcaster.emitComplete(analysisId, {
       totalDetections,
       totalFrames: framesToAnalyze.length,
       extractedFrames: frames.length,
+      successfulFrames,
+      failedFrames,
       samplingRate: `${samplingRate}x`,
       duration: tracker.getTotalElapsed(),
       avgTimePerFrame: totalFrameTime / Math.max(1, framesToAnalyze.length),
-      processingMetrics
+      processingMetrics,
+      warnings: failedFrames > 0 ? [`${failedFrames} frames failed to process`] : []
     });
     
   } catch (error) {
